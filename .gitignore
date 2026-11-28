@@ -1,0 +1,4 @@
+dist/
+.idea/
+.web-extension-id
+web-ext-artifacts/

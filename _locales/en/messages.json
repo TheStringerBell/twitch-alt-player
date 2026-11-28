@@ -111,7 +111,7 @@
 	},
 	"J0133":
 	{
-		"message": "Alternate Player for Twitch.tv extension settings.json"
+		"message": "Twitch Alt Player (fMP4 fork) extension settings.json"
 	},
 	"J0136":
 	{
@@ -187,7 +187,7 @@
 	},
 	"J0201":
 	{
-		"message": "Your browser is unable to play the video or audio. If this shit happens on all Twitch.tv channels, then your browser does not support H.264 or AAC. In this case, please remove the “Alternate Player for Twitch.tv” extension from your browser."
+		"message": "Your browser is unable to play the video or audio. If this shit happens on all Twitch.tv channels, then your browser does not support H.264 or AAC. In this case, please remove the “Twitch Alt Player (fMP4 fork)” extension from your browser."
 	},
 	"J0203":
 	{
@@ -195,7 +195,7 @@
 	},
 	"J0204":
 	{
-		"message": "This version of the “Alternate Player for Twitch.tv” extension does not work in your browser. Please remove the extension from your browser and install the correct version.\n\nVersion for Google Chrome:\nhttps://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf\n\nVersion for Mozilla Firefox:\nhttps://addons.mozilla.org/firefox/addon/twitch_5/\n\nVersion for Microsoft Edge:\nhttps://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk"
+		"message": "This version of the “Twitch Alt Player (fMP4 fork)” extension does not work in your browser. Please remove the extension from your browser and install the correct version.\n\nVersion for Google Chrome:\nhttps://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf\n\nVersion for Mozilla Firefox:\nhttps://addons.mozilla.org/firefox/addon/twitch_5/\n\nVersion for Microsoft Edge:\nhttps://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk"
 	},
 	"J0206":
 	{
@@ -216,7 +216,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -227,7 +227,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			},
 			"ADDRESS":
 			{
@@ -250,7 +250,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -261,7 +261,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -272,7 +272,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -383,7 +383,7 @@
 	},
 	"A0529":
 	{
-		"message": "Found a bug in the Alternate Player for Twitch.tv extension? Have any ideas on how to improve it? Send a message to the extension developer."
+		"message": "Found a bug in the Twitch Alt Player (fMP4 fork) extension? Have any ideas on how to improve it? Send a message to the extension developer."
 	},
 	"F0530":
 	{
@@ -392,7 +392,7 @@
 	},
 	"A0531":
 	{
-		"message": "If you liked the Alternate Player for Twitch.tv extension, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development."
+		"message": "If you liked the Twitch Alt Player (fMP4 fork) extension, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development."
 	},
 	"A0532":
 	{
@@ -673,7 +673,7 @@
 	},
 	"J0600":
 	{
-		"message": "Right click toggles auto start of Alternate Player.\u2002Left click starts Alternate Player."
+		"message": "Right click toggles auto start of Alt Player.\u2002Left click starts Alt Player."
 	},
 	"F0604":
 	{
@@ -912,7 +912,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -944,7 +944,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -955,7 +955,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -974,7 +974,7 @@
 		{
 			"SUBJECT":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -1002,7 +1002,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -1060,7 +1060,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			},
 			"EXTENSION_AUTHOR":
 			{
@@ -1128,7 +1128,7 @@
 	},
 	"J1035":
 	{
-		"message": "The “Alternate Player for Twitch.tv” extension is available for the Microsoft Edge browser",
+		"message": "The “Twitch Alt Player (fMP4 fork)” extension is available for the Microsoft Edge browser",
 		"description": "Заголовок новости."
 	},
 	"F1037":
@@ -1158,7 +1158,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Alternate Player for Twitch.tv</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>new address</a>.</p>",
+		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Twitch Alt Player (fMP4 fork)</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>new address</a>.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1334,7 +1334,7 @@
 	},
 	"F1510":
 	{
-		"message": "<p>If you have problems with the Alternate Player for Twitch.tv extension, click “Contact the extension developer” in the player menu.</p>",
+		"message": "<p>If you have problems with the Twitch Alt Player (fMP4 fork) extension, click “Contact the extension developer” in the player menu.</p>",
 		"description": "Часть справки. Копия F0528."
 	},
 	"F1511":
@@ -1376,7 +1376,7 @@
 	},
 	"F1572":
 	{
-		"message": "<p>Due to browser limitations, only BetterTTV and FrankerFaceZ browser extensions can work in chat. The Alternate Player for Twitch.tv extension during its installation required your permission to <b>read</b> the list of installed extensions. This is necessary in order to load into the chat only those extensions that you have installed and enabled in your browser.</p>",
+		"message": "<p>Due to browser limitations, only BetterTTV and FrankerFaceZ browser extensions can work in chat. The Twitch Alt Player (fMP4 fork) extension during its installation required your permission to <b>read</b> the list of installed extensions. This is necessary in order to load into the chat only those extensions that you have installed and enabled in your browser.</p>",
 		"description": "Часть справки для Chrome. Копия description_xx.txt."
 	},
 	"F1573":

@@ -394,8 +394,11 @@ const м_Отладка = (() => {
 				}
 				//! This request sends a crash report or user feedback to the extension developer. The user can
 				//! view the contents of оОтчет and refuse to send it. See https://coolcmd.github.io/privacy.html
-								оЗапрос.open('POST', 'http://r90354g8.beget.tech/tw5/report3.php');
-				оЗапрос.send(оДанные);
+				// Fork: never send reports to the original developer, they are about code they didn't write.
+				// Behave as if the report was sent (the player restarts).
+				console.warn('[Alt Player fork] Report not sent (reporting is disabled in this fork)');
+				чКод = 200;
+				оЗапрос.dispatchEvent(new ProgressEvent('loadend'));
 			});
 		});
 	}
@@ -2254,6 +2257,8 @@ const м_Новости = (() => {
 		});
 	}
 	function проверитьПоддержкуТекущейВерсииРасширения() {
+		// Fork: the original author's version.json describes the original extension, not this fork.
+		return;
 		const ИНТЕРВАЛ_ПРОВЕРКИ = 1e3 * 60 * 60 * 24 * 6;
 		let результатПроверки = м_Настройки.Получить('чПроверкаВерсии');
 		if (результатПроверки === -1 || результатПроверки === -2) {

@@ -111,7 +111,7 @@
 	},
 	"J0133":
 	{
-		"message": "Настройки расширения Alternate Player for Twitch.tv.json"
+		"message": "Настройки расширения Twitch Alt Player (fMP4 fork).json"
 	},
 	"J0136":
 	{
@@ -187,7 +187,7 @@
 	},
 	"J0201":
 	{
-		"message": "Ваш браузер не смог воспроизвести видео или звук. Если это происходит на всех каналах сайта Twitch.tv, значит ваш браузер не поддерживает H.264 или AAC. В этом случае, пожалуйста, удалите из вашего браузера расширение “Alternate Player for Twitch.tv”."
+		"message": "Ваш браузер не смог воспроизвести видео или звук. Если это происходит на всех каналах сайта Twitch.tv, значит ваш браузер не поддерживает H.264 или AAC. В этом случае, пожалуйста, удалите из вашего браузера расширение “Twitch Alt Player (fMP4 fork)”."
 	},
 	"J0203":
 	{
@@ -195,7 +195,7 @@
 	},
 	"J0204":
 	{
-		"message": "Эта версия расширения “Alternate Player for Twitch.tv” не работает в вашем браузере. Пожалуйста, удалите расширение из вашего браузера и установите правильную версию.\n\nВерсия для Google Chrome:\nhttps://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf\n\nВерсия для Mozilla Firefox:\nhttps://addons.mozilla.org/firefox/addon/twitch_5/\n\nВерсия для Microsoft Edge:\nhttps://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk"
+		"message": "Эта версия расширения “Twitch Alt Player (fMP4 fork)” не работает в вашем браузере. Пожалуйста, удалите расширение из вашего браузера и установите правильную версию.\n\nВерсия для Google Chrome:\nhttps://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf\n\nВерсия для Mozilla Firefox:\nhttps://addons.mozilla.org/firefox/addon/twitch_5/\n\nВерсия для Microsoft Edge:\nhttps://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk"
 	},
 	"J0206":
 	{
@@ -216,7 +216,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -227,7 +227,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			},
 			"ADDRESS":
 			{
@@ -250,7 +250,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -261,7 +261,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -272,7 +272,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -383,7 +383,7 @@
 	},
 	"A0529":
 	{
-		"message": "Нашли ошибку в расширении Alternate Player for Twitch.tv? Есть идеи как его улучшить? Отправьте сообщение разработчику расширения."
+		"message": "Нашли ошибку в расширении Twitch Alt Player (fMP4 fork)? Есть идеи как его улучшить? Отправьте сообщение разработчику расширения."
 	},
 	"F0530":
 	{
@@ -392,7 +392,7 @@
 	},
 	"A0531":
 	{
-		"message": "Если вам понравилось расширение Alternate Player for Twitch.tv, то вы можете отблагодарить разработчика, пожертвовав ему немного денег. Это также послужит отличной мотивацией не забрасывать разработку расширения."
+		"message": "Если вам понравилось расширение Twitch Alt Player (fMP4 fork), то вы можете отблагодарить разработчика, пожертвовав ему немного денег. Это также послужит отличной мотивацией не забрасывать разработку расширения."
 	},
 	"A0532":
 	{
@@ -912,7 +912,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -944,7 +944,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -955,7 +955,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		},
 		"description": "Заголовок формы для отправки отзыва."
@@ -975,7 +975,7 @@
 		{
 			"SUBJECT":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		}
 	},
@@ -1003,7 +1003,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			}
 		},
 		"description": "Заголовок формы для отправки отчета об ошибке."
@@ -1062,7 +1062,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Alternate Player for Twitch.tv"
+				"content": "Twitch Alt Player (fMP4 fork)"
 			},
 			"EXTENSION_AUTHOR":
 			{
@@ -1133,7 +1133,7 @@
 	},
 	"J1035":
 	{
-		"message": "Расширение “Alternate Player for Twitch.tv” доступно для браузера Microsoft Edge",
+		"message": "Расширение “Twitch Alt Player (fMP4 fork)” доступно для браузера Microsoft Edge",
 		"description": "Заголовок новости."
 	},
 	"F1037":
@@ -1163,7 +1163,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Некоторое время назад компания Google удалила расширение из своего Интернет-магазина, потому что владельцам сайта Twitch.tv не понравилось имя расширения. Поэтому я изменил имя расширения с <cite>Twitch 5</cite> на <cite>Alternate Player for Twitch.tv</cite>. Это единственное изменение. Разрабатывает расширение по-прежнему <cite>Alexander Choporov (CoolCmd)</cite>. Расширение ждёт вас в Интернет-магазине Google по <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>новому адресу</a>.</p>",
+		"message": "<p>Некоторое время назад компания Google удалила расширение из своего Интернет-магазина, потому что владельцам сайта Twitch.tv не понравилось имя расширения. Поэтому я изменил имя расширения с <cite>Twitch 5</cite> на <cite>Twitch Alt Player (fMP4 fork)</cite>. Это единственное изменение. Разрабатывает расширение по-прежнему <cite>Alexander Choporov (CoolCmd)</cite>. Расширение ждёт вас в Интернет-магазине Google по <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>новому адресу</a>.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1341,7 +1341,7 @@
 	},
 	"F1510":
 	{
-		"message": "<p>Если вас не устраивает работа расширения Alternate Player for Twitch.tv, то в меню проигрывателя щёлкните “Связаться с разработчиком расширения”.</p>",
+		"message": "<p>Если вас не устраивает работа расширения Twitch Alt Player (fMP4 fork), то в меню проигрывателя щёлкните “Связаться с разработчиком расширения”.</p>",
 		"description": "Часть справки. Копия F0528."
 	},
 	"F1511":
@@ -1386,7 +1386,7 @@
 	},
 	"F1572":
 	{
-		"message": "<p>Из-за ограничений браузера, в чате могут работать только расширения браузера BetterTTV и FrankerFaceZ. Расширение Alternate Player for Twitch.tv во время своей установки требовало у вас разрешение на <b>чтение</b> списка установленных расширений. Это необходимо, чтобы загружать в чат только те расширения, которые вы самостоятельно установили в свой браузер.</p>",
+		"message": "<p>Из-за ограничений браузера, в чате могут работать только расширения браузера BetterTTV и FrankerFaceZ. Расширение Twitch Alt Player (fMP4 fork) во время своей установки требовало у вас разрешение на <b>чтение</b> списка установленных расширений. Это необходимо, чтобы загружать в чат только те расширения, которые вы самостоятельно установили в свой браузер.</p>",
 		"description": "Часть справки для Chrome. Копия description_xx.txt."
 	},
 	"F1573":
