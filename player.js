@@ -1387,7 +1387,7 @@ const м_Статистика = (() => {
 		if (оДанные.hasOwnProperty('мбМедиасегмент')) {
 			if (оСегмент.лРазрыв) {
 				if (оДанные.лЕстьВидео) {
-					let сСжатиеВидео = 'H.264' + ` ${ПолучитьНазваниеПрофиляH264(оДанные.nProfileIndication, оДанные.nConstraintSetFlag)}` + ` L${(оДанные.nLevelIndication / 10).toFixed(1)}` + ` RF${оДанные.nMaxNumberReferenceFrames}`;
+					let сСжатиеВидео = оДанные.сСжатиеВидео ? оДанные.сСжатиеВидео : 'H.264' + ` ${ПолучитьНазваниеПрофиляH264(оДанные.nProfileIndication, оДанные.nConstraintSetFlag)}` + ` L${(оДанные.nLevelIndication / 10).toFixed(1)}` + ` RF${оДанные.nMaxNumberReferenceFrames}`;
 					if (оДанные.чДиапазон !== -1) {
 						сСжатиеВидео += оДанные.чДиапазон === 0 ? ' 16-235' : ' 0-255';
 					}
@@ -3525,6 +3525,7 @@ const м_Проигрыватель = (() => {
 	let _oMediaElement;
 	let _oMediaSource;
 	let _oMediaSourceBuffer = null;
+	let _сКодекиБуфера = '';
 	let _лЕстьВидеодорожка = false;
 	let _чВоспроизведениеНачиналось = 0;
 	let _лАсинхроннаяОперация = false;
@@ -3719,6 +3720,7 @@ const м_Проигрыватель = (() => {
 		м_Управление.ИзменитьСостояние(чНовоеСостояние);
 		_оПоведение = _оПрямаяТрансляция;
 		_oMediaSourceBuffer = null;
+		_сКодекиБуфера = '';
 		подключитьMediaSourceКMediaElement();
 	}
 	function СледитьЗаОшибками() {
@@ -3948,6 +3950,20 @@ const м_Проигрыватель = (() => {
 		});
 	}
 	function ДобавитьСегментИнициализации(оСегмент) {
+		// Switching quality can switch codecs (e.g. 1440p HEVC/AV1 <-> 720p H.264).
+		const сКодеки = оСегмент.пДанные.сКодеки;
+		if (сКодеки && сКодеки !== _сКодекиБуфера) {
+			м_Журнал.Окак(`[Проигрыватель] Меняю кодеки ${_сКодекиБуфера} ==> ${сКодеки}`);
+			try {
+				_oMediaSourceBuffer.changeType(сКодеки);
+			} catch (пИсключение) {
+				if (ЭтоОбъект(пИсключение) && пИсключение.name === 'NotSupportedError') {
+					м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0201');
+				}
+				throw пИсключение;
+			}
+			_сКодекиБуфера = сКодеки;
+		}
 		return ДобавитьСегмент(оСегмент, оСегмент.пДанные.мбСегментИнициализации, 'сегмент инициализации');
 	}
 	function ДобавитьМедиасегмент(оСегмент) {
@@ -4174,6 +4190,7 @@ const м_Проигрыватель = (() => {
 		Проверить(оСегмент.лРазрыв && оСегмент.пДанные.сКодеки);
 		try {
 			_oMediaSourceBuffer = _oMediaSource.addSourceBuffer(оСегмент.пДанные.сКодеки);
+			_сКодекиБуфера = оСегмент.пДанные.сКодеки;
 		} catch (пИсключение) {
 			if (ЭтоОбъект(пИсключение) && пИсключение.name === 'NotSupportedError') {
 				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0201');
@@ -5779,7 +5796,7 @@ const м_Twitch = (() => {
 			} else {
 				Проверить(_сИдКанала === String(оТокен.channel_id));
 			}
-			let сАдрес = `${лБезHttps ? 'http' : 'https'}://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(_сКодКанала)}.m3u8` + '?allow_audio_only=true' + '&allow_source=true' + '&cdm=wv' + '&platform=web' + '&player_backend=mediaplayer' + '&reassignments_supported=true' + '&supported_codecs=h264' + '&transcode_mode=cbr_v1' + `&token=${encodeURIComponent(сТокен)}` + `&sig=${encodeURIComponent(сПодпись)}`;
+			let сАдрес = `${лБезHttps ? 'http' : 'https'}://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(_сКодКанала)}.m3u8` + '?allow_audio_only=true' + '&allow_source=true' + '&cdm=wv' + '&platform=web' + '&player_backend=mediaplayer' + '&reassignments_supported=true' + '&supported_codecs=' + получитьПоддерживаемыеКодеки() + '&transcode_mode=cbr_v1' + `&token=${encodeURIComponent(сТокен)}` + `&sig=${encodeURIComponent(сПодпись)}`;
 			if (!лБезРекламы) {
 				_playSessionId = создатьУникальныйИдентификатор(32);
 				сАдрес += `&play_session_id=${_playSessionId}`;
@@ -5788,6 +5805,29 @@ const м_Twitch = (() => {
 			}
 			return сАдрес;
 		});
+	}
+	function получитьПоддерживаемыеКодеки() {
+		// Ask Twitch for AV1/HEVC (used for 1440p and Enhanced Broadcasting) only if this browser can play them through MSE.
+		if (!получитьПоддерживаемыеКодеки._сКодеки) {
+			const мсКодеки = [];
+			const лПоддерживается = сКодек => {
+				try {
+					return MediaSource.isTypeSupported(`video/mp4;codecs="${сКодек}"`);
+				} catch (пИсключение) {
+					return false;
+				}
+			};
+			if (лПоддерживается('av01.0.08M.08')) {
+				мсКодеки.push('av1');
+			}
+			if (лПоддерживается('hvc1.1.6.L120.90') || лПоддерживается('hev1.1.6.L120.90')) {
+				мсКодеки.push('h265');
+			}
+			мсКодеки.push('h264');
+			получитьПоддерживаемыеКодеки._сКодеки = мсКодеки.join(',');
+			м_Журнал.Окак(`[Twitch] Поддерживаемые кодеки: ${получитьПоддерживаемыеКодеки._сКодеки}`);
+		}
+		return получитьПоддерживаемыеКодеки._сКодеки;
 	}
 	function очиститьТокенGql() {
 		_сТокенGql = '';
