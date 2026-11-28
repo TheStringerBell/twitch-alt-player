@@ -6138,12 +6138,64 @@ const m_Twitch = (() => {
 		});
 		return oListVariants;
 	}
+	function getFollowedLive(oCancelPromise) {
+		if (!_sTokenViewer) {
+			return Promise.resolve(null);
+		}
+		const sRequest = `query($first: Int!) {
+				currentUser {
+					followedLiveUsers(first: $first) {
+						edges {
+							node {
+								login
+								displayName
+								profileImageURL(width: 50)
+								stream {
+									title
+									viewersCount
+									game {
+										displayName
+									}
+								}
+							}
+						}
+					}
+				}
+			}`;
+		const oVariables = {
+			first: 100
+		};
+		return sendRequestGql(oCancelPromise, sRequest, oVariables, true, false, true, 'отслеживаемые каналы').catch(vReason => {
+			if (vReason !== 'DENIED_IN_ACCESS') {
+				throw vReason;
+			}
+			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, true, true, 'отслеживаемые каналы');
+		}).then(oResult => {
+			const aoEdges = chain(oResult, 'data', 'currentUser', 'followedLiveUsers', 'edges');
+			if (!Array.isArray(aoEdges)) {
+				throw 'В ответе сервера нет отслеживаемых каналов';
+			}
+			return aoEdges.map(oEdge => oEdge && oEdge.node).filter(oNode => oNode && IsNonEmptyString(oNode.login)).map(oNode => ({
+				sCode: oNode.login.toLowerCase(),
+				sName: oNode.displayName || oNode.login,
+				sAvatar: oNode.profileImageURL || 'player.svg#svg-missingavatar',
+				sTitle: chain(oNode, 'stream', 'title') || '',
+				sCategory: chain(oNode, 'stream', 'game', 'displayName') || '',
+				cViewers: chain(oNode, 'stream', 'viewersCount') || 0
+			})).sort((o1, o2) => o2.cViewers - o1.cViewers);
+		});
+	}
+	function getCodeChannel() {
+		return _sCodeChannel;
+	}
 	function openChat() {
 		return GetUrlPanelChat();
 	}
 	function closeChat() {}
 	return {
 		isAdSegment,
+		getFollowedLive,
+		getCodeChannel,
 		sendDataWatchingInAds,
 		GetAbsoluteUrlListVariants,
 		GetAbsoluteUrlListSegments,
@@ -6159,6 +6211,98 @@ const m_Twitch = (() => {
 		closeChat,
 		launch
 	};
+})();
+
+const m_Followed = (() => {
+	let _oCancel = null;
+	function showMessage(sCode) {
+		const elList = NodeById('followed-list');
+		elList.textContent = '';
+		const elMsg = document.createElement('div');
+		elMsg.className = 'followed-msg';
+		elMsg.textContent = Text(sCode);
+		elList.appendChild(elMsg);
+	}
+	function render(aoChannels) {
+		const elList = NodeById('followed-list');
+		elList.textContent = '';
+		NodeById('followed-count').textContent = aoChannels.length ? m_i18n.FormatNum(aoChannels.length) : '';
+		if (!aoChannels.length) {
+			showMessage('F0736');
+			return;
+		}
+		const sCurrent = m_Twitch.getCodeChannel();
+		const elFragment = document.createDocumentFragment();
+		for (const {sCode, sName, sAvatar, sTitle, sCategory, cViewers} of aoChannels) {
+			const elItem = document.createElement('a');
+			elItem.className = sCode === sCurrent ? 'followed-item followed-current' : 'followed-item';
+			elItem.href = GetUrlOurPlayer(sCode);
+			elItem.title = sCategory ? `${sTitle}\n${sCategory}` : sTitle;
+			const elAvatar = document.createElement('img');
+			elAvatar.className = 'followed-avatar';
+			elAvatar.decoding = 'async';
+			elAvatar.loading = 'lazy';
+			elAvatar.src = sAvatar;
+			const elInfo = document.createElement('div');
+			elInfo.className = 'followed-info';
+			const elName = document.createElement('div');
+			elName.className = 'followed-name';
+			elName.textContent = sName;
+			const elCategory = document.createElement('div');
+			elCategory.className = 'followed-game';
+			elCategory.textContent = sCategory || sTitle;
+			elInfo.append(elName, elCategory);
+			const elViewers = document.createElement('div');
+			elViewers.className = 'followed-viewers';
+			elViewers.textContent = m_i18n.FormatNum(cViewers);
+			elItem.append(elAvatar, elInfo, elViewers);
+			elFragment.appendChild(elItem);
+		}
+		elList.appendChild(elFragment);
+	}
+	function cancel() {
+		if (_oCancel) {
+			_oCancel.Cancel();
+			_oCancel = null;
+		}
+	}
+	m_Event.AddHandler('wnd-opened-followed', () => {
+		cancel();
+		if (!NodeById('followed-list').firstChild) {
+			showMessage('F0734');
+		}
+		const oCancel = _oCancel = new CancelPromise();
+		m_Twitch.getFollowedLive(oCancel).then(aoChannels => {
+			if (oCancel !== _oCancel) {
+				return;
+			}
+			_oCancel = null;
+			if (aoChannels === null) {
+				NodeById('followed-count').textContent = '';
+				showMessage('F0735');
+			} else {
+				render(aoChannels);
+			}
+		}).catch(vReason => {
+			if (oCancel !== _oCancel) {
+				return;
+			}
+			_oCancel = null;
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось загрузить отслеживаемые каналы. ${vReason}`);
+				showMessage('F0737');
+			} else if (vReason !== CancelPromise.REASON) {
+				m_Debug.CaughtException(vReason);
+			}
+		});
+	});
+	m_Event.AddHandler('wnd-closed-followed', cancel);
+	m_Event.AddHandler('control-leftclick', oEvent => {
+		if (oEvent.target.classList.contains('followed-item')) {
+			m_Window.doClose(false);
+		}
+	});
+	return {};
 })();
 
 function FinishWork(bFast) {

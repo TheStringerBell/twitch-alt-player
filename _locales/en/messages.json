@@ -1400,5 +1400,29 @@
 	{
 		"message": "<p>There are <a href='https://support.mozilla.org/kb/about-picture-picture-firefox'>three ways</a> to enter Picture-in-Picture mode. You can open multiple Picture-in-Picture windows. Pause in this window is not yet available.</p>",
 		"description": "Часть справки для Firefox. См. также F1068."
+	},
+	"A0732":
+	{
+		"message": "Followed channels that are live now. Click one to switch to it here, middle-click to open it in a new tab."
+	},
+	"F0733":
+	{
+		"message": "Followed live channels"
+	},
+	"F0734":
+	{
+		"message": "Loading…"
+	},
+	"F0735":
+	{
+		"message": "Log in on Twitch.tv to see your followed channels."
+	},
+	"F0736":
+	{
+		"message": "None of your followed channels are live right now."
+	},
+	"F0737":
+	{
+		"message": "Could not load followed channels. Try again later."
 	}
 }
