@@ -6171,9 +6171,11 @@ const m_Twitch = (() => {
 			}
 			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, true, true, 'отслеживаемые каналы');
 		}).then(oResult => {
+			console.log('[Alt Player] followed channels response', oResult);
 			const aoEdges = chain(oResult, 'data', 'currentUser', 'followedLiveUsers', 'edges');
 			if (!Array.isArray(aoEdges)) {
-				throw 'В ответе сервера нет отслеживаемых каналов';
+				const sErrors = Array.isArray(oResult && oResult.errors) ? oResult.errors.map(({message}) => message).join('; ') : '';
+				throw sErrors ? `GQL: ${sErrors}` : `No data in response: ${JSON.stringify(oResult).slice(0, 300)}`;
 			}
 			return aoEdges.map(oEdge => oEdge && oEdge.node).filter(oNode => oNode && IsNonEmptyString(oNode.login)).map(oNode => ({
 				sCode: oNode.login.toLowerCase(),
@@ -6288,9 +6290,14 @@ const m_Followed = (() => {
 				return;
 			}
 			_oCancel = null;
+			console.warn('[Alt Player] followed channels failed:', vReason);
 			if (typeof vReason == 'string') {
 				m_Log.Warn(`[Twitch] Не удалось загрузить отслеживаемые каналы. ${vReason}`);
 				showMessage('F0737');
+				const elDetail = document.createElement('div');
+				elDetail.className = 'followed-msg';
+				elDetail.textContent = vReason;
+				NodeById('followed-list').appendChild(elDetail);
 			} else if (vReason !== CancelPromise.REASON) {
 				m_Debug.CaughtException(vReason);
 			}
