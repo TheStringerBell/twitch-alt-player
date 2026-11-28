@@ -6142,50 +6142,110 @@ const m_Twitch = (() => {
 		if (!_sTokenViewer) {
 			return Promise.resolve(null);
 		}
-		const sRequest = `query($first: Int!) {
-				currentUser {
-					followedLiveUsers(first: $first) {
-						edges {
-							node {
+		const sFieldsUser = `
 								login
 								displayName
 								profileImageURL(width: 50)
-								stream {
+								broadcastSettings {
 									title
-									viewersCount
 									game {
 										displayName
 									}
 								}
+								stream {
+									id
+									viewersCount
+								}`;
+		function request(sRequest, oVariables) {
+			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, false, true, 'отслеживаемые каналы').catch(vReason => {
+				if (vReason !== 'DENIED_IN_ACCESS') {
+					throw vReason;
+				}
+				return sendRequestGql(oCancelPromise, sRequest, oVariables, true, true, true, 'отслеживаемые каналы');
+			}).then(oResult => {
+				console.log('[Alt Player] followed channels response', oVariables, oResult);
+				return oResult;
+			});
+		}
+		function describeErrors(oResult) {
+			const sErrors = Array.isArray(oResult && oResult.errors) ? oResult.errors.map(oError => [ oError.message, Array.isArray(oError.path) ? oError.path.join('.') : '' ].filter(Boolean).join(' @ ')).join('; ') : '';
+			return sErrors ? `GQL: ${sErrors}` : `No data in response: ${JSON.stringify(oResult).slice(0, 300)}`;
+		}
+		function viaFollowedLive() {
+			return request(`query($first: Int!) {
+					currentUser {
+						followedLiveUsers(first: $first) {
+							edges {
+								node {${sFieldsUser}
+								}
 							}
 						}
 					}
+				}`, {
+				first: 50
+			}).then(oResult => {
+				const aoEdges = chain(oResult, 'data', 'currentUser', 'followedLiveUsers', 'edges');
+				if (!Array.isArray(aoEdges)) {
+					throw describeErrors(oResult);
 				}
-			}`;
-		const oVariables = {
-			first: 100
-		};
-		return sendRequestGql(oCancelPromise, sRequest, oVariables, true, false, true, 'отслеживаемые каналы').catch(vReason => {
-			if (vReason !== 'DENIED_IN_ACCESS') {
+				return aoEdges.map(oEdge => oEdge && oEdge.node);
+			});
+		}
+		function viaFollows() {
+			const MAX_PAGES = 20;
+			const aoUsers = [];
+			function loadPage(sCursor, nPage) {
+				return request(`query($first: Int!, $after: Cursor) {
+						currentUser {
+							follows(first: $first, after: $after) {
+								edges {
+									cursor
+									node {${sFieldsUser}
+									}
+								}
+								pageInfo {
+									hasNextPage
+								}
+							}
+						}
+					}`, {
+					first: 100,
+					after: sCursor
+				}).then(oResult => {
+					const oFollows = chain(oResult, 'data', 'currentUser', 'follows');
+					if (!oFollows || !Array.isArray(oFollows.edges)) {
+						throw describeErrors(oResult);
+					}
+					for (const oEdge of oFollows.edges) {
+						if (oEdge && oEdge.node && oEdge.node.stream) {
+							aoUsers.push(oEdge.node);
+						}
+					}
+					const oLast = oFollows.edges[oFollows.edges.length - 1];
+					if (chain(oFollows, 'pageInfo', 'hasNextPage') && oLast && oLast.cursor && nPage + 1 < MAX_PAGES) {
+						return loadPage(oLast.cursor, nPage + 1);
+					}
+					return aoUsers;
+				});
+			}
+			return loadPage(null, 0);
+		}
+		return viaFollowedLive().catch(vReason => {
+			if (typeof vReason != 'string' || vReason === 'DENIED_IN_ACCESS') {
 				throw vReason;
 			}
-			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, true, true, 'отслеживаемые каналы');
-		}).then(oResult => {
-			console.log('[Alt Player] followed channels response', oResult);
-			const aoEdges = chain(oResult, 'data', 'currentUser', 'followedLiveUsers', 'edges');
-			if (!Array.isArray(aoEdges)) {
-				const sErrors = Array.isArray(oResult && oResult.errors) ? oResult.errors.map(({message}) => message).join('; ') : '';
-				throw sErrors ? `GQL: ${sErrors}` : `No data in response: ${JSON.stringify(oResult).slice(0, 300)}`;
-			}
-			return aoEdges.map(oEdge => oEdge && oEdge.node).filter(oNode => oNode && IsNonEmptyString(oNode.login)).map(oNode => ({
-				sCode: oNode.login.toLowerCase(),
-				sName: oNode.displayName || oNode.login,
-				sAvatar: oNode.profileImageURL || 'player.svg#svg-missingavatar',
-				sTitle: chain(oNode, 'stream', 'title') || '',
-				sCategory: chain(oNode, 'stream', 'game', 'displayName') || '',
-				cViewers: chain(oNode, 'stream', 'viewersCount') || 0
-			})).sort((o1, o2) => o2.cViewers - o1.cViewers);
-		});
+			console.warn('[Alt Player] followedLiveUsers failed, falling back to follows:', vReason);
+			return viaFollows().catch(vReason2 => {
+				throw typeof vReason2 == 'string' ? `${vReason} | fallback: ${vReason2}` : vReason2;
+			});
+		}).then(aoNodes => aoNodes.filter(oNode => oNode && IsNonEmptyString(oNode.login) && oNode.stream).map(oNode => ({
+			sCode: oNode.login.toLowerCase(),
+			sName: oNode.displayName || oNode.login,
+			sAvatar: oNode.profileImageURL || 'player.svg#svg-missingavatar',
+			sTitle: chain(oNode, 'broadcastSettings', 'title') || '',
+			sCategory: chain(oNode, 'broadcastSettings', 'game', 'displayName') || '',
+			cViewers: chain(oNode, 'stream', 'viewersCount') || 0
+		})).sort((o1, o2) => o2.cViewers - o1.cViewers));
 	}
 	function getCodeChannel() {
 		return _sCodeChannel;
