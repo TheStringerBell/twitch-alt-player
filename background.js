@@ -43,9 +43,17 @@ for (const option of Object.keys(chrome.webRequest.OnHeadersReceivedOptions)) {
 	}
 }
 
+const ourOrigin = chrome.runtime.getURL('');
+
 //! Removes HTTP response headers that prevent the document from loading into <iframe>.
 chrome.webRequest.onHeadersReceived.addListener(response => {
 	if (response.frameId <= 0 || response.parentFrameId !== 0) {
+		return;
+	}
+	// Only for frames inside our own player page. Otherwise any website could embed these
+	// logged-in Twitch pages (clickjacking, and reading the followed list).
+	const ancestor = Array.isArray(response.frameAncestors) && response.frameAncestors.length ? response.frameAncestors[response.frameAncestors.length - 1].url : response.documentUrl || response.initiator || response.originUrl;
+	if (!ancestor || !ancestor.startsWith(ourOrigin)) {
 		return;
 	}
 	return {

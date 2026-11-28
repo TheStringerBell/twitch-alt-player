@@ -5,7 +5,8 @@
 // so we let the site load the list itself and read it from its GQL responses.
 if (window.top !== window && location.search.includes('tw5followed')) {
 	const elScript = document.createElement('script');
-	elScript.textContent = `'use strict';(${() => {
+	const targetOrigin = chrome.runtime.getURL('').replace(/\/$/, '');
+	elScript.textContent = `'use strict';(${(targetOrigin) => {
 		const users = new Map();
 		let seenFollowed = false;
 		let timer = 0;
@@ -58,7 +59,7 @@ if (window.top !== window && location.search.includes('tw5followed')) {
 			window.parent.postMessage({
 				tw5followed: true,
 				users: Array.from(users.values())
-			}, '*');
+			}, targetOrigin);
 		}
 		function scan(json) {
 			walk(json, false, 0);
@@ -78,7 +79,7 @@ if (window.top !== window && location.search.includes('tw5followed')) {
 			} catch (_) {}
 			return promise;
 		};
-	}})();`;
+	}})(${JSON.stringify(targetOrigin)});`;
 	(document.head || document.documentElement).appendChild(elScript);
 	elScript.remove();
 }
