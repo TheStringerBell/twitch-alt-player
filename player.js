@@ -6139,131 +6139,49 @@ const m_Twitch = (() => {
 		return oListVariants;
 	}
 	function getFollowedLive(oCancelPromise) {
+		const WAIT_LIST = 25e3;
 		if (!_sTokenViewer) {
 			return Promise.resolve(null);
 		}
-		const sFieldsUser = `
-								login
-								displayName
-								profileImageURL(width: 50)
-								broadcastSettings {
-									title
-									game {
-										displayName
-									}
-								}
-								stream {
-									id
-									viewersCount
-								}`;
-		function request(sRequest, oVariables, bIntegrity = false) {
-			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, bIntegrity, true, 'отслеживаемые каналы').then(oResult => {
-				console.log('[Alt Player] followed channels response', oVariables, oResult);
-				return oResult;
-			});
-		}
-		function describeErrors(oResult) {
-			const sErrors = Array.isArray(oResult && oResult.errors) ? oResult.errors.map(oError => [ oError.message, Array.isArray(oError.path) ? oError.path.join('.') : '' ].filter(Boolean).join(' @ ')).join('; ') : '';
-			return sErrors ? `GQL: ${sErrors}` : `No data in response: ${JSON.stringify(oResult).slice(0, 300)}`;
-		}
-		function viaFollowedLive() {
-			return request(`query($first: Int!) {
-					currentUser {
-						followedLiveUsers(first: $first) {
-							edges {
-								node {${sFieldsUser}
-								}
-							}
-						}
-					}
-				}`, {
-				first: 50
-			}).then(oResult => {
-				const aoEdges = chain(oResult, 'data', 'currentUser', 'followedLiveUsers', 'edges');
-				if (!Array.isArray(aoEdges)) {
-					throw describeErrors(oResult);
+		return new Promise((fnResolve, fnReject) => {
+			const elIframe = document.createElement('iframe');
+			let nTimer = 0;
+			function finish() {
+				clearTimeout(nTimer);
+				window.removeEventListener('message', handleMessage);
+				elIframe.remove();
+			}
+			const handleMessage = AddHandlerExceptions(oEvent => {
+				if (oEvent.origin !== 'https://www.twitch.tv' || oEvent.source !== elIframe.contentWindow || !oEvent.data || oEvent.data.tw5followed !== true || !Array.isArray(oEvent.data.users)) {
+					return;
 				}
-				return aoEdges.map(oEdge => oEdge && oEdge.node);
+				finish();
+				fnResolve(oEvent.data.users.filter(oUser => oUser && IsNonEmptyString(oUser.login)).map(oUser => ({
+					sCode: oUser.login.toLowerCase(),
+					sName: String(oUser.displayName || oUser.login),
+					sAvatar: IsNonEmptyString(oUser.profileImageURL) && oUser.profileImageURL.startsWith('https://') ? oUser.profileImageURL : 'player.svg#svg-missingavatar',
+					sTitle: String(oUser.title || ''),
+					sCategory: String(oUser.game || ''),
+					cViewers: Number.isFinite(oUser.viewers) ? oUser.viewers : 0
+				})).sort((o1, o2) => o2.cViewers - o1.cViewers));
 			});
-		}
-		function viaFollows() {
-			const MAX_PAGES = 20;
-			const aoUsers = [];
-			function loadPage(sCursor, nPage) {
-				return request(`query($first: Int!, $after: Cursor) {
-						currentUser {
-							follows(first: $first, after: $after) {
-								edges {
-									cursor
-									node {${sFieldsUser}
-									}
-								}
-								pageInfo {
-									hasNextPage
-								}
-							}
-						}
-					}`, {
-					first: 100,
-					after: sCursor
-				}).then(oResult => {
-					const oFollows = chain(oResult, 'data', 'currentUser', 'follows');
-					if (!oFollows || !Array.isArray(oFollows.edges)) {
-						throw describeErrors(oResult);
-					}
-					for (const oEdge of oFollows.edges) {
-						if (oEdge && oEdge.node && oEdge.node.stream) {
-							aoUsers.push(oEdge.node);
-						}
-					}
-					const oLast = oFollows.edges[oFollows.edges.length - 1];
-					if (chain(oFollows, 'pageInfo', 'hasNextPage') && oLast && oLast.cursor && nPage + 1 < MAX_PAGES) {
-						return loadPage(oLast.cursor, nPage + 1);
-					}
-					return aoUsers;
+			window.addEventListener('message', handleMessage);
+			nTimer = setTimeout(AddHandlerExceptions(() => {
+				finish();
+				fnReject('Twitch page did not deliver the followed list in time');
+			}), WAIT_LIST);
+			if (oCancelPromise) {
+				oCancelPromise.ReplaceHandler(() => {
+					finish();
+					fnReject(CancelPromise.REASON);
 				});
 			}
-			return loadPage(null, 0);
-		}
-		function diagnose() {
-			const aTests = [
-				[ 'me', '{ currentUser { id login } }', false ],
-				[ 'live-login', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', false ],
-				[ 'live-sorted', '{ currentUser { followedLiveUsers(first: 5, sort: VIEWER_COUNT) { edges { node { login } } } } }', false ],
-				[ 'follows-login', '{ currentUser { follows(first: 5) { edges { node { login } } } } }', false ],
-				[ 'user-follows', `query($id: ID!) { user(id: $id) { follows(first: 5) { edges { node { login } } } } }`, false ],
-				[ 'user-live', `query($id: ID!) { user(id: $id) { followedLiveUsers(first: 5) { edges { node { login } } } } }`, false ]
-			];
-			const asResults = [];
-			return aTests.reduce((oPromise, [sName, sRequest, bIntegrity]) => oPromise.then(() => request(sRequest, sName === 'user-follows' ? {
-				id: _sIdViewer
-			} : {}, bIntegrity).then(oResult => {
-				asResults.push(`${sName}=${oResult.errors ? describeErrors(oResult) : 'OK'}`);
-			}, vReason => {
-				asResults.push(`${sName}=EXC ${String(vReason)}`);
-			})), Promise.resolve()).then(() => asResults.join(', '));
-		}
-		return viaFollowedLive().catch(vReason => {
-			if (typeof vReason != 'string') {
-				throw vReason;
-			}
-			console.warn('[Alt Player] followedLiveUsers failed, falling back to follows:', vReason);
-			return viaFollows().catch(vReason2 => {
-				if (typeof vReason2 != 'string') {
-					throw vReason2;
-				}
-				return diagnose().then(sDiagnosis => {
-					throw `${vReason} | fallback: ${vReason2} | diag: ${sDiagnosis}`;
-				});
-			});
-		}).then(aoNodes => aoNodes.filter(oNode => oNode && IsNonEmptyString(oNode.login) && oNode.stream).map(oNode => ({
-			sCode: oNode.login.toLowerCase(),
-			sName: oNode.displayName || oNode.login,
-			sAvatar: oNode.profileImageURL || 'player.svg#svg-missingavatar',
-			sTitle: chain(oNode, 'broadcastSettings', 'title') || '',
-			sCategory: chain(oNode, 'broadcastSettings', 'game', 'displayName') || '',
-			cViewers: chain(oNode, 'stream', 'viewersCount') || 0
-		})).sort((o1, o2) => o2.cViewers - o1.cViewers));
+			elIframe.src = 'https://www.twitch.tv/directory/following/live?tw5followed=1';
+			elIframe.className = 'followed-grabber';
+			elIframe.setAttribute('aria-hidden', 'true');
+			elIframe.tabIndex = -1;
+			document.body.appendChild(elIframe);
+		});
 	}
 	function getCodeChannel() {
 		return _sCodeChannel;

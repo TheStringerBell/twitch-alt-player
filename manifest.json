@@ -16,7 +16,7 @@
   },
   "name": "Twitch Alt Player (fMP4 fork)",
   "short_name": "Alt Player",
-  "version": "2026.11.28.7",
+  "version": "2026.11.28.8",
   "description": "__MSG_M0001__",
   "icons": {
     "128": "manifest.svg"
@@ -47,6 +47,16 @@
     ]
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://www.twitch.tv/directory/following*"
+      ],
+      "js": [
+        "followedgrab.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://www.twitch.tv/*"

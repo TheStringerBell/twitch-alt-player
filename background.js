@@ -55,7 +55,7 @@ chrome.webRequest.onHeadersReceived.addListener(response => {
 		})
 	};
 }, {
-	urls: [ 'https://www.twitch.tv/popout/*/chat', 'https://www.twitch.tv/embed/*/chat', 'https://www.twitch.tv/*/chat?*', 'https://www.twitch.tv/popout/' ],
+	urls: [ 'https://www.twitch.tv/directory/following/live?tw5followed*', 'https://www.twitch.tv/popout/*/chat', 'https://www.twitch.tv/embed/*/chat', 'https://www.twitch.tv/*/chat?*', 'https://www.twitch.tv/popout/' ],
 	types: [ 'sub_frame' ]
 }, headersReceivedOptions);
 
