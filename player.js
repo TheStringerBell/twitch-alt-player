@@ -6156,7 +6156,7 @@ const m_Twitch = (() => {
 									id
 									viewersCount
 								}`;
-		function request(sRequest, oVariables, bIntegrity = true) {
+		function request(sRequest, oVariables, bIntegrity = false) {
 			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, bIntegrity, true, 'отслеживаемые каналы').then(oResult => {
 				console.log('[Alt Player] followed channels response', oVariables, oResult);
 				return oResult;
@@ -6227,12 +6227,12 @@ const m_Twitch = (() => {
 		}
 		function diagnose() {
 			const aTests = [
-				[ 'me', '{ currentUser { id login } }', true ],
-				[ 'me-noint', '{ currentUser { id login } }', false ],
-				[ 'live-login', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', true ],
-				[ 'live-noint', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', false ],
-				[ 'follows-login', '{ currentUser { follows(first: 5) { edges { node { login } } } } }', true ],
-				[ 'user-follows', `query($id: ID!) { user(id: $id) { follows(first: 5) { edges { node { login } } } } }`, true ]
+				[ 'me', '{ currentUser { id login } }', false ],
+				[ 'live-login', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', false ],
+				[ 'live-sorted', '{ currentUser { followedLiveUsers(first: 5, sort: VIEWER_COUNT) { edges { node { login } } } } }', false ],
+				[ 'follows-login', '{ currentUser { follows(first: 5) { edges { node { login } } } } }', false ],
+				[ 'user-follows', `query($id: ID!) { user(id: $id) { follows(first: 5) { edges { node { login } } } } }`, false ],
+				[ 'user-live', `query($id: ID!) { user(id: $id) { followedLiveUsers(first: 5) { edges { node { login } } } } }`, false ]
 			];
 			const asResults = [];
 			return aTests.reduce((oPromise, [sName, sRequest, bIntegrity]) => oPromise.then(() => request(sRequest, sName === 'user-follows' ? {
@@ -6244,7 +6244,7 @@ const m_Twitch = (() => {
 			})), Promise.resolve()).then(() => asResults.join(', '));
 		}
 		return viaFollowedLive().catch(vReason => {
-			if (typeof vReason != 'string' || vReason === 'DENIED_IN_ACCESS') {
+			if (typeof vReason != 'string') {
 				throw vReason;
 			}
 			console.warn('[Alt Player] followedLiveUsers failed, falling back to follows:', vReason);
