@@ -9,7 +9,10 @@ endorsed by the original author or Twitch.
 - Plays fMP4 (CMAF) broadcasts. Twitch serves live streams as fMP4 with `#EXT-X-MAP`, which the
   original rejected with "This broadcast is encrypted". Truly encrypted streams are still unsupported.
 - Own add-on ID (`twitch-alt-player@stringer.fork`) and name, so it can be installed next to the original.
-- Crash reports are never sent to the original developer; the original's update check is disabled.
+- HEVC and AV1 (1440p / Enhanced Broadcasting) when the browser can decode them, with codec switching between qualities.
+- No requests or links to the original author's servers (no update check, no crash reports, no donate/privacy links).
+- Code identifiers, DOM ids/classes and settings keys translated from Russian to English.
+  Log messages and statistics tooltips are still in Russian.
 
 ## Build
 

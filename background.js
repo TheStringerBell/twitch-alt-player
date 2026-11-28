@@ -59,14 +59,14 @@ chrome.webRequest.onHeadersReceived.addListener(response => {
 	types: [ 'sub_frame' ]
 }, headersReceivedOptions);
 
-chrome.runtime.onMessage.addListener((оСообщение, оОтправитель, фОтветить) => {
-	if (оСообщение.сЗапрос === 'ЗапуститьПроигрыватель' && оОтправитель.frameId === 0) {
-		const оПараметры = {
-			url: `${chrome.runtime.getURL('player.html')}${оСообщение.сАдрес}`
+chrome.runtime.onMessage.addListener((oMessage, oSender, fnReply) => {
+	if (oMessage.sRequest === 'StartPlayer' && oSender.frameId === 0) {
+		const oParams = {
+			url: `${chrome.runtime.getURL('player.html')}${oMessage.sUrl}`
 		};
-		if (оСообщение.лЗаменить) {
-			оПараметры.loadReplace = true;
+		if (oMessage.bReplace) {
+			oParams.loadReplace = true;
 		}
-		chrome.tabs.update(оОтправитель.tab.id, оПараметры);
+		chrome.tabs.update(oSender.tab.id, oParams);
 	}
 });

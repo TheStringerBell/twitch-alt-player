@@ -1,393 +1,393 @@
 'use strict';
 
-const ВЕРСИЯ_РАСШИРЕНИЯ = chrome.runtime.getManifest().version;
+const VERSION_EXTENSION = chrome.runtime.getManifest().version;
 
-const ЗАГРУЖАТЬ_СПИСОК_ВАРИАНТОВ_НЕ_ДОЛЬШЕ = 3e4;
+const LOAD_LIST_VARIANTS_NOT_LONGER = 3e4;
 
-const ЗАГРУЖАТЬ_СПИСОК_СЕГМЕНТОВ_НЕ_ДОЛЬШЕ = 6e3;
+const LOAD_LIST_SEGMENTS_NOT_LONGER = 6e3;
 
-const ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ = 1;
+const PROCESSING_WAITING_DOWNLOAD = 1;
 
-const ОБРАБОТКА_ЗАГРУЖАЕТСЯ = 2;
+const PROCESSING_LOADING = 2;
 
-const ОБРАБОТКА_ЗАГРУЖЕН = 3;
+const PROCESSING_LOADED = 3;
 
-const ОБРАБОТКА_ПРЕОБРАЗОВАН = 4;
+const PROCESSING_CONVERTED = 4;
 
-const СОСТОЯНИЕ_ЗАПУСК = 1;
+const STATE_START = 1;
 
-const СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ = 2;
+const STATE_START_BROADCAST = 2;
 
-const СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ = 3;
+const STATE_FINISHING_BROADCAST = 3;
 
-const СОСТОЯНИЕ_ЗАГРУЗКА = 4;
+const STATE_DOWNLOAD = 4;
 
-const СОСТОЯНИЕ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ = 5;
+const STATE_START_PLAYBACK = 5;
 
-const СОСТОЯНИЕ_ВОСПРОИЗВЕДЕНИЕ = 6;
+const STATE_PLAYBACK = 6;
 
-const СОСТОЯНИЕ_ОСТАНОВКА = 7;
+const STATE_STOPPED = 7;
 
-const СОСТОЯНИЕ_ПОВТОР = 8;
+const STATE_REPLAY = 8;
 
-const СОСТОЯНИЕ_СМЕНА_ВАРИАНТА = 9;
+const STATE_SWAP_VARIANT = 9;
 
-const ПОДПИСКА_ОБНОВЛЯЕТСЯ = -1;
+const SUBSCRIPTION_UPDATING = -1;
 
-const ПОДПИСКА_НЕДОСТУПНА = 0;
+const SUBSCRIPTION_UNAVAILABLE = 0;
 
-const ПОДПИСКА_НЕОФОРМЛЕНА = 1;
+const SUBSCRIPTION_UNSTYLED = 1;
 
-const ПОДПИСКА_НЕУВЕДОМЛЯТЬ = 2;
+const SUBSCRIPTION_NOT_NOTIFY = 2;
 
-const ПОДПИСКА_УВЕДОМЛЯТЬ = 3;
+const SUBSCRIPTION_NOTIFY = 3;
 
-const КОД_ОТВЕТА = 'Сервер вернул код ';
+const CODE_RESPONSE = 'Сервер вернул код ';
 
-let г_чТочноеВремя = NaN;
+let g_nExactTime = NaN;
 
 if (!navigator.clipboard) {
 	navigator.clipboard = {};
 }
 
 if (!navigator.clipboard.writeText) {
-	navigator.clipboard.writeText = function(сТекст) {
-		Проверить(typeof сТекст == 'string');
-		return new Promise(ДобавитьОбработчикИсключений((фВыполнить, фОтказаться) => {
-			const узТекст = document.createElement('input');
-			узТекст.type = 'text';
-			узТекст.readOnly = true;
-			узТекст.value = сТекст;
-			узТекст.style.position = 'fixed';
-			узТекст.style.left = '-100500px';
-			document.body.appendChild(узТекст);
-			узТекст.select();
-			const лПолучилось = document.execCommand('copy');
-			узТекст.remove();
-			if (лПолучилось) {
-				фВыполнить();
+	navigator.clipboard.writeText = function(sText) {
+		Check(typeof sText == 'string');
+		return new Promise(AddHandlerExceptions((fnResolve, fnReject) => {
+			const elText = document.createElement('input');
+			elText.type = 'text';
+			elText.readOnly = true;
+			elText.value = sText;
+			elText.style.position = 'fixed';
+			elText.style.left = '-100500px';
+			document.body.appendChild(elText);
+			elText.select();
+			const bSucceeded = document.execCommand('copy');
+			elText.remove();
+			if (bSucceeded) {
+				fnResolve();
 			} else {
-				фОтказаться();
+				fnReject();
 			}
 		}));
 	};
 }
 
-function Текст(сКод, сПодстановка) {
-	return м_i18n.GetMessage(сКод, сПодстановка);
+function Text(sCode, sSubst) {
+	return m_i18n.GetMessage(sCode, sSubst);
 }
 
-function Округлить(чЗначение, чТочность) {
-	Проверить(typeof чЗначение == 'number' && Number.isInteger(чТочность) && чТочность >= 0 && чТочность <= 20);
-	if (чТочность === 0) {
-		return Math.round(чЗначение);
+function Round(nValue, nPrecision) {
+	Check(typeof nValue == 'number' && Number.isInteger(nPrecision) && nPrecision >= 0 && nPrecision <= 20);
+	if (nPrecision === 0) {
+		return Math.round(nValue);
 	}
-	const ч = Math.pow(10, чТочность);
-	return Math.round(чЗначение * ч) / ч;
+	const num = Math.pow(10, nPrecision);
+	return Math.round(nValue * num) / num;
 }
 
-function Ограничить(чЗначение, чМинимум, чМаксимум) {
-	Проверить(Number.isFinite(чЗначение) && Number.isFinite(чМинимум) && Number.isFinite(чМаксимум) && чМинимум <= чМаксимум);
-	return Math.min(Math.max(чЗначение, чМинимум), чМаксимум);
+function Limit(nValue, nMinimum, nMaximum) {
+	Check(Number.isFinite(nValue) && Number.isFinite(nMinimum) && Number.isFinite(nMaximum) && nMinimum <= nMaximum);
+	return Math.min(Math.max(nValue, nMinimum), nMaximum);
 }
 
-function цепочка(пОбъект, ...мсСвойства) {
-	Проверить(мсСвойства.length !== 0);
-	for (const сСвойство of мсСвойства) {
-		if (!ЭтоОбъект(пОбъект)) {
+function chain(vObject, ...asProperty) {
+	Check(asProperty.length !== 0);
+	for (const sProperty of asProperty) {
+		if (!IsObject(vObject)) {
 			return null;
 		}
-		Проверить(ЭтоНепустаяСтрока(сСвойство));
-		пОбъект = пОбъект[сСвойство];
+		Check(IsNonEmptyString(sProperty));
+		vObject = vObject[sProperty];
 	}
-	return пОбъект;
+	return vObject;
 }
 
 function ResolveRelativeUrl(sRelativeUrl, sAbsoluteBaseUrl) {
 	return new URL(sRelativeUrl, sAbsoluteBaseUrl).href;
 }
 
-function ИзменитьЗаголовокДокумента(сЗаголовок) {
-	document.title = сЗаголовок;
+function ChangeHeaderDocument(sHeader) {
+	document.title = sHeader;
 }
 
-function проверитьРазрешенияРасширения() {
+function checkPermissionsExtension() {
 	if (!chrome.permissions) {
 		return Promise.resolve();
 	}
-	return new Promise(фВыполнить => {
+	return new Promise(fnResolve => {
 		chrome.permissions.contains({
-			origins: chrome.runtime.getManifest().permissions.filter(сРазрешение => сРазрешение.includes(':'))
-		}, лРазрешено => {
+			origins: chrome.runtime.getManifest().permissions.filter(sResolution => sResolution.includes(':'))
+		}, bAllowed => {
 			if (chrome.runtime.lastError) {
 				console.error('permissions.contains', chrome.runtime.lastError.message);
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+				m_Debug.FinishWorkAndShowMessage('J0221');
 			}
-			if (!лРазрешено) {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0215');
+			if (!bAllowed) {
+				m_Debug.FinishWorkAndShowMessage('J0215');
 			}
-			фВыполнить();
+			fnResolve();
 		});
 	});
 }
 
-получитьТекущуюВкладку.чИдВкладки = NaN;
+getCurrentTab.nIdTab = NaN;
 
-получитьТекущуюВкладку.cХранилищеПеченек = '';
+getCurrentTab.cStorageCookies = '';
 
-function получитьТекущуюВкладку() {
-	return new Promise(фВыполнить => {
-		chrome.tabs.getCurrent(ДобавитьОбработчикИсключений(оВкладка => {
-			if (chrome.runtime.lastError || !ЭтоОбъект(оВкладка) || !Number.isSafeInteger(оВкладка.id) || оВкладка.id === chrome.tabs.TAB_ID_NONE) {
+function getCurrentTab() {
+	return new Promise(fnResolve => {
+		chrome.tabs.getCurrent(AddHandlerExceptions(oTab => {
+			if (chrome.runtime.lastError || !IsObject(oTab) || !Number.isSafeInteger(oTab.id) || oTab.id === chrome.tabs.TAB_ID_NONE) {
 				console.error('tabs.getCurrent', chrome.runtime.lastError && chrome.runtime.lastError.message);
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+				m_Debug.FinishWorkAndShowMessage('J0221');
 			}
-			получитьТекущуюВкладку.чИдВкладки = оВкладка.id;
-			if (typeof оВкладка.cookieStoreId == 'string') {
-				получитьТекущуюВкладку.cХранилищеПеченек = оВкладка.cookieStoreId;
+			getCurrentTab.nIdTab = oTab.id;
+			if (typeof oTab.cookieStoreId == 'string') {
+				getCurrentTab.cStorageCookies = oTab.cookieStoreId;
 			}
-			м_Журнал[получитьТекущуюВкладку.cХранилищеПеченек ? 'Вот' : 'Ой'](`[API] Хранилище печенек: ${получитьТекущуюВкладку.cХранилищеПеченек}`);
-			фВыполнить();
+			m_Log[getCurrentTab.cStorageCookies ? 'Info' : 'Warn'](`[API] Хранилище печенек: ${getCurrentTab.cStorageCookies}`);
+			fnResolve();
 		}));
 	});
 }
 
-function получитьВсеПеченьки(сАдрес) {
-	return new Promise(фВыполнить => {
-		const оПараметры = {
-			url: сАдрес
+function getAllCookies(sUrl) {
+	return new Promise(fnResolve => {
+		const oParams = {
+			url: sUrl
 		};
-		if (получитьТекущуюВкладку.cХранилищеПеченек) {
-			оПараметры.storeId = получитьТекущуюВкладку.cХранилищеПеченек;
+		if (getCurrentTab.cStorageCookies) {
+			oParams.storeId = getCurrentTab.cStorageCookies;
 		}
-		chrome.cookies.getAll(оПараметры, ДобавитьОбработчикИсключений(моПеченьки => {
-			if (!chrome.runtime.lastError && Array.isArray(моПеченьки)) {
-				const чТекущееВремя = Date.now() / 1e3;
-				моПеченьки = моПеченьки.filter(({session, expirationDate}) => session || expirationDate > чТекущееВремя);
-				м_Журнал.Вот(`[API] Количество печенек: ${моПеченьки.length}`);
-				фВыполнить(моПеченьки);
+		chrome.cookies.getAll(oParams, AddHandlerExceptions(aoCookies => {
+			if (!chrome.runtime.lastError && Array.isArray(aoCookies)) {
+				const nCurrentTime = Date.now() / 1e3;
+				aoCookies = aoCookies.filter(({session, expirationDate}) => session || expirationDate > nCurrentTime);
+				m_Log.Info(`[API] Количество печенек: ${aoCookies.length}`);
+				fnResolve(aoCookies);
 			} else if (chrome.runtime.lastError && chrome.runtime.lastError.message.includes('firstPartyDomain')) {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0216');
+				m_Debug.FinishWorkAndShowMessage('J0216');
 			} else {
 				console.error('cookies.getAll', chrome.runtime.lastError && chrome.runtime.lastError.message);
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+				m_Debug.FinishWorkAndShowMessage('J0221');
 			}
 		}));
 	});
 }
 
-function удалитьПеченьку(сИмя, сАдрес) {
-	return new Promise(фВыполнить => {
+function removeCookie(sName, sUrl) {
+	return new Promise(fnResolve => {
 		chrome.cookies.remove({
-			name: сИмя,
-			url: сАдрес
-		}, ДобавитьОбработчикИсключений(() => {
+			name: sName,
+			url: sUrl
+		}, AddHandlerExceptions(() => {
 			if (chrome.runtime.lastError) {
 				console.error('cookies.remove', chrome.runtime.lastError.message);
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+				m_Debug.FinishWorkAndShowMessage('J0221');
 			}
-			фВыполнить();
+			fnResolve();
 		}));
 	});
 }
 
-function ОткрытьАдресВНовойВкладке(сАдрес) {
-	chrome.tabs.getCurrent(ДобавитьОбработчикИсключений(оВкладка => {
-		const оПараметры = {
-			url: сАдрес
+function OpenUrlInNewTab(sUrl) {
+	chrome.tabs.getCurrent(AddHandlerExceptions(oTab => {
+		const oParams = {
+			url: sUrl
 		};
-		if (ЭтоОбъект(оВкладка) && Number.isInteger(оВкладка.index) && оВкладка.index >= 0) {
-			оПараметры.index = оВкладка.index + 1;
+		if (IsObject(oTab) && Number.isInteger(oTab.index) && oTab.index >= 0) {
+			oParams.index = oTab.index + 1;
 		}
-		chrome.tabs.create(оПараметры);
+		chrome.tabs.create(oParams);
 	}));
 }
 
-function ЗаписатьТекстВЛокальныйФайл(сТекст, сТипДанных, сИмяФайла) {
-	Проверить(typeof сТекст == 'string' && ЭтоНепустаяСтрока(сТипДанных) && ЭтоНепустаяСтрока(сИмяФайла));
-	const узСсылка = document.createElement('a');
-	узСсылка.href = URL.createObjectURL(new Blob([ сТекст ], {
-		type: сТипДанных
+function WriteTextInLocalFile(sText, sTypeData, sNameFile) {
+	Check(typeof sText == 'string' && IsNonEmptyString(sTypeData) && IsNonEmptyString(sNameFile));
+	const elLink = document.createElement('a');
+	elLink.href = URL.createObjectURL(new Blob([ sText ], {
+		type: sTypeData
 	}));
-	узСсылка.download = сИмяФайла;
-	узСсылка.dispatchEvent(new MouseEvent('click'));
+	elLink.download = sNameFile;
+	elLink.dispatchEvent(new MouseEvent('click'));
 }
 
-function создатьОбработчикСобытийЭлемента(фВызвать) {
-	return ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.target.nodeType === Node.ELEMENT_NODE) {
-			фВызвать(оСобытие);
+function createHandlerEventsElement(fnCall) {
+	return AddHandlerExceptions(oEvent => {
+		if (oEvent.target.nodeType === Node.ELEMENT_NODE) {
+			fnCall(oEvent);
 		}
 	});
 }
 
-function ЭтоСобытиеДляСсылки(оСобытие) {
-	return !!оСобытие.target.closest('a[href]');
+function IsEventForLinks(oEvent) {
+	return !!oEvent.target.closest('a[href]');
 }
 
-function ЭлементВЭтойТочкеМожноПрокрутить(x, y) {
-	for (let узЭлемент = document.elementFromPoint(x, y); узЭлемент; узЭлемент = узЭлемент.parentElement) {
-		if (ЭтотЭлементМожноПрокрутить(узЭлемент)) {
+function ElementInThisPointCanScroll(x, y) {
+	for (let elElement = document.elementFromPoint(x, y); elElement; elElement = elElement.parentElement) {
+		if (ThisElementCanScroll(elElement)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-function ЭтотЭлементМожноПрокрутить(узЭлемент) {
-	const оСтиль = getComputedStyle(узЭлемент);
-	return (оСтиль.overflowY === 'scroll' || оСтиль.overflowY === 'auto') && узЭлемент.clientHeight < узЭлемент.scrollHeight;
+function ThisElementCanScroll(elElement) {
+	const oStyle = getComputedStyle(elElement);
+	return (oStyle.overflowY === 'scroll' || oStyle.overflowY === 'auto') && elElement.clientHeight < elElement.scrollHeight;
 }
 
-function этотЭлементПолностьюПрокручен(элЭлемент) {
-	return элЭлемент.scrollHeight - элЭлемент.scrollTop - элЭлемент.clientHeight < 2;
+function thisElementFullyScrolled(elemElement) {
+	return elemElement.scrollHeight - elemElement.scrollTop - elemElement.clientHeight < 2;
 }
 
-function ПоказатьЭлемент(пЭлемент, лПоказать) {
-	const узЭлемент = Узел(пЭлемент);
-	if (лПоказать) {
-		узЭлемент.removeAttribute('hidden');
+function ShowElement(vElement, bShow) {
+	const elElement = NodeById(vElement);
+	if (bShow) {
+		elElement.removeAttribute('hidden');
 	} else {
-		узЭлемент.setAttribute('hidden', '');
+		elElement.setAttribute('hidden', '');
 	}
-	return узЭлемент;
+	return elElement;
 }
 
-function ЭлементПоказан(пЭлемент) {
-	return !Узел(пЭлемент).hasAttribute('hidden');
+function ElementShown(vElement) {
+	return !NodeById(vElement).hasAttribute('hidden');
 }
 
-function ИзменитьКнопку(пКнопка, пСостояние) {
-	const узКнопка = Узел(пКнопка);
-	const чСостояние = Number(пСостояние);
-	const сузСостояния = узКнопка.getElementsByTagName('use');
-	Проверить(чСостояние >= 0 && чСостояние < сузСостояния.length);
-	for (let ы = 0; ы < сузСостояния.length; ++ы) {
-		if (ы === чСостояние) {
-			const сПодсказка = сузСостояния[ы].getAttributeNS('http://www.w3.org/1999/xlink', 'title');
-			if (сПодсказка) {
-				узКнопка.title = Текст(сПодсказка);
+function ChangeButton(vButton, vState) {
+	const elButton = NodeById(vButton);
+	const nState = Number(vState);
+	const selState = elButton.getElementsByTagName('use');
+	Check(nState >= 0 && nState < selState.length);
+	for (let ix = 0; ix < selState.length; ++ix) {
+		if (ix === nState) {
+			const sHint = selState[ix].getAttributeNS('http://www.w3.org/1999/xlink', 'title');
+			if (sHint) {
+				elButton.title = Text(sHint);
 			}
-			сузСостояния[ы].removeAttribute('display');
+			selState[ix].removeAttribute('display');
 		} else {
-			сузСостояния[ы].setAttribute('display', 'none');
+			selState[ix].setAttribute('display', 'none');
 		}
 	}
-	return узКнопка;
+	return elButton;
 }
 
-const м_Отладка = (() => {
-	const МАКС_ДЛИНА_СТРОКИ_ОТЧЕТА = 15e4;
-	let _сТокенТрансляции = '';
-	let _сТокенТрансляцииБезРекламы = '';
-	let _сСписокВариантов = '';
-	let _мсСпискиСегментов = [];
-	function ВставитьСсылкиДляСкачиванияФайлов(узФорма) {}
-	function ПоказатьСтраницу() {
+const m_Debug = (() => {
+	const MAX_LENGTH_STRING_REPORT = 15e4;
+	let _sTokenBroadcast = '';
+	let _sTokenBroadcastNoAds = '';
+	let _sListVariants = '';
+	let _asListsSegments = [];
+	function InsertLinksForFetchFiles(elForm) {}
+	function ShowPage() {
 		try {
-			м_ПолноэкранныйРежим.Отключить();
+			m_FullscreenMode.TurnOff();
 		} catch (_) {}
 		document.body.textContent = '';
-		for (let уз of document.querySelectorAll('link[rel="stylesheet"], style')) {
-			уз.remove();
+		for (let node of document.querySelectorAll('link[rel="stylesheet"], style')) {
+			node.remove();
 		}
-		for (let уз of [ document.documentElement, document.body ]) {
-			уз.removeAttribute('class');
-			уз.removeAttribute('style');
-			уз.removeAttribute('hidden');
+		for (let node of [ document.documentElement, document.body ]) {
+			node.removeAttribute('class');
+			node.removeAttribute('style');
+			node.removeAttribute('hidden');
 		}
-		return new Promise(фВыполнить => {
-			const уз = document.createElement('iframe');
-			уз.src = 'report.html';
-			уз.style.position = 'fixed';
-			уз.style.top = '0';
-			уз.style.left = '0';
-			уз.style.width = '100%';
-			уз.style.height = '100%';
-			уз.style.zIndex = '100500';
-			уз.style.border = '0';
-			уз.addEventListener('load', () => {
-				м_i18n.TranslateDocument(уз.contentDocument);
-				фВыполнить(уз.contentDocument);
+		return new Promise(fnResolve => {
+			const node = document.createElement('iframe');
+			node.src = 'report.html';
+			node.style.position = 'fixed';
+			node.style.top = '0';
+			node.style.left = '0';
+			node.style.width = '100%';
+			node.style.height = '100%';
+			node.style.zIndex = '100500';
+			node.style.border = '0';
+			node.addEventListener('load', () => {
+				m_i18n.TranslateDocument(node.contentDocument);
+				fnResolve(node.contentDocument);
 			});
-			document.body.appendChild(уз);
+			document.body.appendChild(node);
 		});
 	}
-	function ПоказатьФорму(оДокумент, сИдФормы, лНастроитьФон) {
-		if (лНастроитьФон) {
-			оДокумент.documentElement.classList.add(сИдФормы);
+	function ShowForm(oDocument, sIdForm, bConfigureBackground) {
+		if (bConfigureBackground) {
+			oDocument.documentElement.classList.add(sIdForm);
 		}
-		for (let узПоказатьИлиСкрыть, сузПоказатьИлиСкрыть = оДокумент.forms, ы = 0; узПоказатьИлиСкрыть = сузПоказатьИлиСкрыть[ы]; ++ы) {
-			if (узПоказатьИлиСкрыть.id === сИдФормы) {
-				ПоказатьЭлемент(узПоказатьИлиСкрыть, true);
-				const узФокус = узПоказатьИлиСкрыть.querySelector('[autofocus]');
-				if (узФокус) {
-					узФокус.focus();
+		for (let elShowOrHide, selShowOrHide = oDocument.forms, ix = 0; elShowOrHide = selShowOrHide[ix]; ++ix) {
+			if (elShowOrHide.id === sIdForm) {
+				ShowElement(elShowOrHide, true);
+				const elFocus = elShowOrHide.querySelector('[autofocus]');
+				if (elFocus) {
+					elFocus.focus();
 				}
 			} else {
-				ПоказатьЭлемент(узПоказатьИлиСкрыть, false);
+				ShowElement(elShowOrHide, false);
 			}
 		}
 	}
-	function ПоказатьСообщение(сСообщение, сКодСсылки, сАдресСсылки) {
-		ПоказатьСтраницу().then(оДокумент => {
-			оДокумент.getElementById('отладка-текстсообщения').textContent = сСообщение;
-			if (сКодСсылки) {
-				const элСсылка = оДокумент.getElementById('отладка-ссылкасообщения');
-				элСсылка.textContent = Текст(сКодСсылки);
-				элСсылка.href = сАдресСсылки;
+	function ShowMessage(sMessage, sCodeLinks, sUrlLinks) {
+		ShowPage().then(oDocument => {
+			oDocument.getElementById('debug-textmessage').textContent = sMessage;
+			if (sCodeLinks) {
+				const elemLink = oDocument.getElementById('debug-linkmessage');
+				elemLink.textContent = Text(sCodeLinks);
+				elemLink.href = sUrlLinks;
 			}
-			ПоказатьФорму(оДокумент, 'отладка-сообщение', true);
+			ShowForm(oDocument, 'debug-msg', true);
 		});
 	}
-	function ПоказатьИОтправитьОтчет(оОтчет, буфОтправить) {
-		ПоказатьСтраницу().then(оДокумент => {
-			let узФорма;
-			if (оОтчет.ПричинаЗавершенияРаботы === 'ОТПРАВИТЬ ОТЗЫВ') {
-				узФорма = оДокумент.getElementById('отладка-отзыв');
+	function ShowAndSendReport(oReport, bufSend) {
+		ShowPage().then(oDocument => {
+			let elForm;
+			if (oReport.ReasonFinishingWork === 'ОТПРАВИТЬ ОТЗЫВ') {
+				elForm = oDocument.getElementById('debug-feedback');
 			} else {
-				узФорма = оДокумент.getElementById('отладка-ошибка');
-				ВставитьСсылкиДляСкачиванияФайлов(узФорма);
+				elForm = oDocument.getElementById('debug-err');
+				InsertLinksForFetchFiles(elForm);
 			}
-			узФорма.elements['отладка-отчет'].value = JSON.stringify(оОтчет);
-			ПоказатьФорму(оДокумент, узФорма.id, true);
-			оДокумент.addEventListener('reset', оСобытие => {
-				оСобытие.preventDefault();
+			elForm.elements['debug-crashreport'].value = JSON.stringify(oReport);
+			ShowForm(oDocument, elForm.id, true);
+			oDocument.addEventListener('reset', oEvent => {
+				oEvent.preventDefault();
 				window.location.reload(true);
 			});
-			let оЗапрос, оДанные, чКод;
-			оДокумент.addEventListener('submit', оСобытие => {
-				оСобытие.preventDefault();
-				if (оСобытие.target.id === 'отладка-идетотправка') {
-					чКод = 200;
-					оЗапрос.abort();
+			let oRequest, oData, nCode;
+			oDocument.addEventListener('submit', oEvent => {
+				oEvent.preventDefault();
+				if (oEvent.target.id === 'debug-inprogresssending') {
+					nCode = 200;
+					oRequest.abort();
 					return;
 				}
-				оДокумент.getElementById('отладка-ходотправки').value = 0;
-				ПоказатьФорму(оДокумент, 'отладка-идетотправка', false);
-				чКод = 0;
-				if (!оЗапрос) {
-					оЗапрос = new XMLHttpRequest();
-					оЗапрос.upload.addEventListener('progress', оСобытие => {
-						оДокумент.getElementById('отладка-ходотправки').value = оСобытие.loaded / оСобытие.total;
+				oDocument.getElementById('debug-progresssending').value = 0;
+				ShowForm(oDocument, 'debug-inprogresssending', false);
+				nCode = 0;
+				if (!oRequest) {
+					oRequest = new XMLHttpRequest();
+					oRequest.upload.addEventListener('progress', oEvent => {
+						oDocument.getElementById('debug-progresssending').value = oEvent.loaded / oEvent.total;
 					});
-					оЗапрос.addEventListener('load', () => {
-						чКод = оЗапрос.status;
+					oRequest.addEventListener('load', () => {
+						nCode = oRequest.status;
 					});
-					оЗапрос.addEventListener('loadend', () => {
-						if (чКод >= 200 && чКод <= 299) {
+					oRequest.addEventListener('loadend', () => {
+						if (nCode >= 200 && nCode <= 299) {
 							window.location.reload(true);
-						} else if (чКод === 474) {
-							показатьФорму('отладка-браузерустарел', true);
-						} else if (чКод >= 400 && чКод <= 499) {
-							ПоказатьФорму(оДокумент, 'отладка-версияустарела', true);
+						} else if (nCode === 474) {
+							showForm('debug-browseroutdated', true);
+						} else if (nCode >= 400 && nCode <= 499) {
+							ShowForm(oDocument, 'debug-versionoutdated', true);
 						} else {
-							ПоказатьФорму(оДокумент, 'отладка-сбойотправки', true);
+							ShowForm(oDocument, 'debug-failuresending', true);
 						}
 					});
-					оДанные = new FormData(узФорма);
-					if (буфОтправить) {
-						оДанные.append('отладка-транспортныйпоток-0', new Blob([ буфОтправить ], {
+					oData = new FormData(elForm);
+					if (bufSend) {
+						oData.append('debug-transportstream-0', new Blob([ bufSend ], {
 							type: 'video/mp2t'
 						}));
 					}
@@ -395,115 +395,115 @@ const м_Отладка = (() => {
 				// Fork: never send reports to the original developer, they are about code they didn't write.
 				// Behave as if the report was sent (the player restarts).
 				console.warn('[Alt Player fork] Report not sent (reporting is disabled in this fork)');
-				чКод = 200;
-				оЗапрос.dispatchEvent(new ProgressEvent('loadend'));
+				nCode = 200;
+				oRequest.dispatchEvent(new ProgressEvent('loadend'));
 			});
 		});
 	}
-	function сохранитьТокенТрансляции(сТокенТрансляции, лБезРекламы) {
-		сТокенТрансляции = ОграничитьДлинуСтроки(сТокенТрансляции, МАКС_ДЛИНА_СТРОКИ_ОТЧЕТА);
-		if (лБезРекламы) {
-			_сТокенТрансляцииБезРекламы = сТокенТрансляции;
+	function saveTokenBroadcast(sTokenBroadcast, bNoAds) {
+		sTokenBroadcast = LimitLengthString(sTokenBroadcast, MAX_LENGTH_STRING_REPORT);
+		if (bNoAds) {
+			_sTokenBroadcastNoAds = sTokenBroadcast;
 		} else {
-			_сТокенТрансляции = сТокенТрансляции;
+			_sTokenBroadcast = sTokenBroadcast;
 		}
 	}
-	function СохранитьСписокВариантов(сСписокВариантов) {
-		_сСписокВариантов = сСписокВариантов;
+	function SaveListVariants(sListVariants) {
+		_sListVariants = sListVariants;
 	}
-	function СохранитьСписокСегментов(сСписокСегментов) {
-		if (_мсСпискиСегментов.length === 10) {
-			_мсСпискиСегментов.shift();
+	function SaveListSegments(sListSegments) {
+		if (_asListsSegments.length === 10) {
+			_asListsSegments.shift();
 		}
-		_мсСпискиСегментов.push(сСписокСегментов);
+		_asListsSegments.push(sListSegments);
 	}
-	function СохранитьТранспортныйПоток(оСегмент) {}
-	function СохранитьПреобразованныйСегмент(оСегмент) {}
-	function сжатьСписок(сСписок) {
-		return ОграничитьДлинуСтроки(сСписок.replace(/^(?:https?:\/\/|#EXT-X-TWITCH-PREFETCH:).+$/gm, сСтрока => ОграничитьДлинуСтроки(сСтрока, 100)), МАКС_ДЛИНА_СТРОКИ_ОТЧЕТА);
+	function SaveTransportStream(oSegment) {}
+	function SaveConvertedSegment(oSegment) {}
+	function compressList(sList) {
+		return LimitLengthString(sList.replace(/^(?:https?:\/\/|#EXT-X-TWITCH-PREFETCH:).+$/gm, sString => LimitLengthString(sString, 100)), MAX_LENGTH_STRING_REPORT);
 	}
-	function ОбнюхатьПроцессорИОперативку(фВызвать) {
-		const оПроцессорИОперативка = {
+	function SniffCpuAndRam(fnCall) {
+		const oCpuAndRam = {
 			capacity: navigator.deviceMemory,
 			numOfProcessors: navigator.hardwareConcurrency
 		};
 		if (performance.memory) {
-			оПроцессорИОперативка.jsHeapSizeLimit = Math.round(performance.memory.jsHeapSizeLimit / 1024 / 1024);
-			оПроцессорИОперативка.totalJSHeapSize = Math.round(performance.memory.totalJSHeapSize / 1024 / 1024);
-			оПроцессорИОперативка.usedJSHeapSize = Math.round(performance.memory.usedJSHeapSize / 1024 / 1024);
+			oCpuAndRam.jsHeapSizeLimit = Math.round(performance.memory.jsHeapSizeLimit / 1024 / 1024);
+			oCpuAndRam.totalJSHeapSize = Math.round(performance.memory.totalJSHeapSize / 1024 / 1024);
+			oCpuAndRam.usedJSHeapSize = Math.round(performance.memory.usedJSHeapSize / 1024 / 1024);
 		}
 		try {
-			chrome.system.memory.getInfo(оОперативка => {
+			chrome.system.memory.getInfo(oRam => {
 				try {
-					оПроцессорИОперативка.capacity = Округлить(оОперативка.capacity / 1024 / 1024 / 1024, 1);
-					оПроцессорИОперативка.availableCapacity = Округлить(оОперативка.availableCapacity / 1024 / 1024 / 1024, 1);
-					chrome.system.cpu.getInfo(оПроцессор => {
+					oCpuAndRam.capacity = Round(oRam.capacity / 1024 / 1024 / 1024, 1);
+					oCpuAndRam.availableCapacity = Round(oRam.availableCapacity / 1024 / 1024 / 1024, 1);
+					chrome.system.cpu.getInfo(oCpu => {
 						try {
-							оПроцессорИОперативка.numOfProcessors = оПроцессор.numOfProcessors;
-							оПроцессорИОперативка.modelName = оПроцессор.modelName;
-							оПроцессорИОперативка.archName = оПроцессор.archName;
+							oCpuAndRam.numOfProcessors = oCpu.numOfProcessors;
+							oCpuAndRam.modelName = oCpu.modelName;
+							oCpuAndRam.archName = oCpu.archName;
 						} catch (_) {}
-						фВызвать(оПроцессорИОперативка);
+						fnCall(oCpuAndRam);
 					});
 				} catch (_) {
-					фВызвать(оПроцессорИОперативка);
+					fnCall(oCpuAndRam);
 				}
 			});
 		} catch (_) {
-			фВызвать(оПроцессорИОперативка);
+			fnCall(oCpuAndRam);
 		}
 	}
-	function ОбнюхатьВидюху() {
+	function SniffGpu() {
 		try {
 			const oContext = document.createElement('canvas').getContext('webgl');
 			const oExtension = oContext.getExtension('WEBGL_debug_renderer_info');
 			return `${oContext.getParameter(oExtension.UNMASKED_VENDOR_WEBGL)} | ${oContext.getParameter(oExtension.UNMASKED_RENDERER_WEBGL)}`;
 		} catch (_) {}
 	}
-	function получитьПараметрыСоединения() {
-		const оСоединение = navigator.connection || {};
+	function getParamsConnection() {
+		const oConnection = navigator.connection || {};
 		return {
 			online: navigator.onLine,
-			effectiveType: оСоединение.effectiveType,
-			downlink: оСоединение.downlink,
-			rtt: оСоединение.rtt,
-			type: оСоединение.type,
-			downlinkMax: оСоединение.downlinkMax
+			effectiveType: oConnection.effectiveType,
+			downlink: oConnection.downlink,
+			rtt: oConnection.rtt,
+			type: oConnection.type,
+			downlinkMax: oConnection.downlinkMax
 		};
 	}
-	function ПолучитьЯзыки() {
+	function GetLanguages() {
 		try {
-			return `${navigator.language} | ${navigator.languages} | ${Текст('J0103')}`;
+			return `${navigator.language} | ${navigator.languages} | ${Text('J0103')}`;
 		} catch (_) {}
 	}
-	function ПолучитьУстановкиДаты() {
+	function GetInstallDate() {
 		try {
-			const оУстановки = new Intl.DateTimeFormat().resolvedOptions();
-			оУстановки.timezoneOffset = new Date().getTimezoneOffset();
-			return оУстановки;
+			const oInstall = new Intl.DateTimeFormat().resolvedOptions();
+			oInstall.timezoneOffset = new Date().getTimezoneOffset();
+			return oInstall;
 		} catch (_) {}
 	}
-	function СоздатьПоказатьИОтправитьОтчет(сПричинаЗавершенияРаботы, буфОтправить) {
-		ОбнюхатьПроцессорИОперативку(оПроцессорИОперативка => {
-			ПоказатьИОтправитьОтчет({
-				ПричинаЗавершенияРаботы: сПричинаЗавершенияРаботы,
-				ВерсияРасширения: ВЕРСИЯ_РАСШИРЕНИЯ,
-				Оборзеватель: navigator.userAgent,
-				Время: new Date().toISOString(),
-				Адрес: window.location.href,
-				Инкогнито: chrome.extension.inIncognitoContext,
-				Рассинхронизация: Date.now() - performance.now() - г_чТочноеВремя,
-				Фокусник: м_Фокусник.ПолучитьСостояние(),
-				Пульс: м_Пульс.ПолучитьДанныеДляОтчета(),
-				Настройки: м_Настройки.ПолучитьДанныеДляОтчета(),
-				Статистика: м_Статистика.ПолучитьДанныеДляОтчета(),
-				Языки: ПолучитьЯзыки(),
-				УстановкиДаты: ПолучитьУстановкиДаты(),
-				Соединение: получитьПараметрыСоединения(),
-				Видюха: ОбнюхатьВидюху(),
-				ПроцессорИОперативка: оПроцессорИОперативка,
-				ТочекКасания: navigator.maxTouchPoints,
-				Экран: {
+	function CreateShowAndSendReport(sReasonFinishingWork, bufSend) {
+		SniffCpuAndRam(oCpuAndRam => {
+			ShowAndSendReport({
+				ReasonFinishingWork: sReasonFinishingWork,
+				VersionExtension: VERSION_EXTENSION,
+				WebBrowser: navigator.userAgent,
+				Time: new Date().toISOString(),
+				Url: window.location.href,
+				Incognito: chrome.extension.inIncognitoContext,
+				Desync: Date.now() - performance.now() - g_nExactTime,
+				Magician: m_Magician.GetState(),
+				Pulse: m_Pulse.GetDataForReport(),
+				Settings: m_Settings.GetDataForReport(),
+				Stats: m_Stats.GetDataForReport(),
+				Languages: GetLanguages(),
+				InstallDate: GetInstallDate(),
+				Connection: getParamsConnection(),
+				Gpu: SniffGpu(),
+				CpuAndRam: oCpuAndRam,
+				PointsTouch: navigator.maxTouchPoints,
+				Screen: {
 					top: window.screen.top,
 					left: window.screen.left,
 					width: window.screen.width,
@@ -523,599 +523,599 @@ const м_Отладка = (() => {
 					innerHeight: window.innerHeight,
 					devicePixelRatio: window.devicePixelRatio
 				},
-				ТокенТрансляции: _сТокенТрансляции,
-				ТокенТрансляцииБезРекламы: _сТокенТрансляцииБезРекламы,
-				СписокВариантов: сжатьСписок(_сСписокВариантов),
-				СпискиСегментов: _мсСпискиСегментов.map(сжатьСписок),
-				Журнал: м_Журнал.ПолучитьДанныеДляОтчета()
-			}, буфОтправить);
+				TokenBroadcast: _sTokenBroadcast,
+				TokenBroadcastNoAds: _sTokenBroadcastNoAds,
+				ListVariants: compressList(_sListVariants),
+				ListsSegments: _asListsSegments.map(compressList),
+				Log: m_Log.GetDataForReport()
+			}, bufSend);
 		});
 	}
-	function ЗавершитьРаботуИПоказатьСообщение(сКодСообщения, сКодСсылки, сАдресСсылки) {
-		if (!г_лРаботаЗавершена) {
-			console.error(сКодСообщения);
-			ЗавершитьРаботу(false);
-			ПоказатьСообщение(Текст(сКодСообщения), сКодСсылки, сАдресСсылки);
+	function FinishWorkAndShowMessage(sCodeMessage, sCodeLinks, sUrlLinks) {
+		if (!g_bWorkFinished) {
+			console.error(sCodeMessage);
+			FinishWork(false);
+			ShowMessage(Text(sCodeMessage), sCodeLinks, sUrlLinks);
 		}
 		throw void 0;
 	}
-	function ЗавершитьРаботуИОтправитьОтчет(сПричинаЗавершенияРаботы, буфОтправить) {
-		if (!г_лРаботаЗавершена) {
-			console.error(сПричинаЗавершенияРаботы);
-			сПричинаЗавершенияРаботы = ОграничитьДлинуСтроки(String(сПричинаЗавершенияРаботы), МАКС_ДЛИНА_СТРОКИ_ОТЧЕТА);
-			if (сПричинаЗавершенияРаботы.includes('out of memory')) {
-				ЗавершитьРаботуИПоказатьСообщение('J0200');
+	function FinishWorkAndSendReport(sReasonFinishingWork, bufSend) {
+		if (!g_bWorkFinished) {
+			console.error(sReasonFinishingWork);
+			sReasonFinishingWork = LimitLengthString(String(sReasonFinishingWork), MAX_LENGTH_STRING_REPORT);
+			if (sReasonFinishingWork.includes('out of memory')) {
+				FinishWorkAndShowMessage('J0200');
 			}
 			try {
-				м_Проигрыватель.ПоказатьСостояние('Вот', 'Завершаю работу');
-				г_моОчередь.ПоказатьСостояние();
+				m_Player.ShowState('Info', 'Завершаю работу');
+				g_aoQueue.ShowState();
 			} catch (_) {}
-			ЗавершитьРаботу(false);
-			СоздатьПоказатьИОтправитьОтчет(сПричинаЗавершенияРаботы, буфОтправить);
+			FinishWork(false);
+			CreateShowAndSendReport(sReasonFinishingWork, bufSend);
 		}
 		throw void 0;
 	}
-	function ПойманоИсключение(пИсключение) {
-		ЗавершитьРаботуИОтправитьОтчет(ПеревестиИсключениеВСтроку(пИсключение));
+	function CaughtException(vException) {
+		FinishWorkAndSendReport(TranslateExceptionInString(vException));
 	}
-	function ЗавершитьРаботуИОтправитьОтзыв() {
+	function FinishWorkAndSendFeedback() {
 		try {
-			ЗавершитьРаботуИОтправитьОтчет('ОТПРАВИТЬ ОТЗЫВ');
+			FinishWorkAndSendReport('ОТПРАВИТЬ ОТЗЫВ');
 		} catch (_) {}
 	}
 	return {
-		ПойманоИсключение,
-		ЗавершитьРаботуИПоказатьСообщение,
-		ЗавершитьРаботуИОтправитьОтчет,
-		ЗавершитьРаботуИОтправитьОтзыв,
-		сохранитьТокенТрансляции,
-		СохранитьСписокВариантов,
-		СохранитьСписокСегментов,
-		СохранитьТранспортныйПоток,
-		СохранитьПреобразованныйСегмент
+		CaughtException,
+		FinishWorkAndShowMessage,
+		FinishWorkAndSendReport,
+		FinishWorkAndSendFeedback,
+		saveTokenBroadcast,
+		SaveListVariants,
+		SaveListSegments,
+		SaveTransportStream,
+		SaveConvertedSegment
 	};
 })();
 
-class ОтменаОбещания {
+class CancelPromise {
 	constructor() {
-		this.лОтменено = false;
-		this._фОбработчик = null;
+		this.bCancelled = false;
+		this._fnHandler = null;
 	}
-	Отменить() {
-		this.лОтменено = true;
-		if (this._фОбработчик) {
-			this._фОбработчик();
-			this._фОбработчик = null;
+	Cancel() {
+		this.bCancelled = true;
+		if (this._fnHandler) {
+			this._fnHandler();
+			this._fnHandler = null;
 		}
 	}
-	ЗаменитьОбработчик(фОбработчик) {
-		Проверить(!this.лОтменено);
-		Проверить(typeof фОбработчик == 'function' || фОбработчик === null);
-		this._фОбработчик = фОбработчик;
+	ReplaceHandler(fnHandler) {
+		Check(!this.bCancelled);
+		Check(typeof fnHandler == 'function' || fnHandler === null);
+		this._fnHandler = fnHandler;
 	}
 }
 
-ОтменаОбещания.ПРИЧИНА = new Error('ОБЕЩАНИЕ_ОТМЕНЕНО');
+CancelPromise.REASON = new Error('PROMISE_CANCELLED');
 
-function Ждать(оОтменаОбещания, чМиллисекунды) {
-	if (оОтменаОбещания && оОтменаОбещания.лОтменено) {
-		return Promise.reject(ОтменаОбещания.ПРИЧИНА);
+function Wait(oCancelPromise, nMilliseconds) {
+	if (oCancelPromise && oCancelPromise.bCancelled) {
+		return Promise.reject(CancelPromise.REASON);
 	}
-	if (чМиллисекунды === -Infinity) {
-		let оОбещание = Promise.resolve();
-		if (оОтменаОбещания) {
-			оОбещание = оОбещание.then(() => {
-				if (оОтменаОбещания.лОтменено) {
-					throw ОтменаОбещания.ПРИЧИНА;
+	if (nMilliseconds === -Infinity) {
+		let oPromise = Promise.resolve();
+		if (oCancelPromise) {
+			oPromise = oPromise.then(() => {
+				if (oCancelPromise.bCancelled) {
+					throw CancelPromise.REASON;
 				}
 			});
 		}
-		return оОбещание;
+		return oPromise;
 	}
-	Проверить(Number.isFinite(чМиллисекунды));
-	чМиллисекунды = Math.round(чМиллисекунды);
-	Проверить(чМиллисекунды >= 0 && чМиллисекунды <= 2147483647);
-	if (оОтменаОбещания) {
-		return new Promise((фВыполнить, фОтказаться) => {
-			const чТаймер = setTimeout(() => {
-				оОтменаОбещания.ЗаменитьОбработчик(null);
-				фВыполнить();
-			}, чМиллисекунды);
-			оОтменаОбещания.ЗаменитьОбработчик(() => {
-				clearTimeout(чТаймер);
-				фОтказаться(ОтменаОбещания.ПРИЧИНА);
+	Check(Number.isFinite(nMilliseconds));
+	nMilliseconds = Math.round(nMilliseconds);
+	Check(nMilliseconds >= 0 && nMilliseconds <= 2147483647);
+	if (oCancelPromise) {
+		return new Promise((fnResolve, fnReject) => {
+			const nTimer = setTimeout(() => {
+				oCancelPromise.ReplaceHandler(null);
+				fnResolve();
+			}, nMilliseconds);
+			oCancelPromise.ReplaceHandler(() => {
+				clearTimeout(nTimer);
+				fnReject(CancelPromise.REASON);
 			});
 		});
 	}
-	return new Promise(фВыполнить => {
-		setTimeout(фВыполнить, чМиллисекунды);
+	return new Promise(fnResolve => {
+		setTimeout(fnResolve, nMilliseconds);
 	});
 }
 
-class Сегмент {
-	constructor(чОбработка, пДанные, чДлительность, лРазрыв, чНомер) {
-		Проверить(typeof чОбработка == 'number' && чОбработка >= ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ && чОбработка <= ОБРАБОТКА_ПРЕОБРАЗОВАН);
-		Проверить(typeof пДанные == 'number' && чОбработка >= ОБРАБОТКА_ЗАГРУЖЕН || typeof пДанные == 'string' && чОбработка === ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ || ЭтоОбъект(пДанные) && чОбработка > ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ);
+class Segment {
+	constructor(nProcessing, vData, nDuration, bDiscontinuity, nNumber) {
+		Check(typeof nProcessing == 'number' && nProcessing >= PROCESSING_WAITING_DOWNLOAD && nProcessing <= PROCESSING_CONVERTED);
+		Check(typeof vData == 'number' && nProcessing >= PROCESSING_LOADED || typeof vData == 'string' && nProcessing === PROCESSING_WAITING_DOWNLOAD || IsObject(vData) && nProcessing > PROCESSING_WAITING_DOWNLOAD);
 		switch (arguments.length) {
 		  case 2:
-			чДлительность = 0;
-			лРазрыв = true;
+			nDuration = 0;
+			bDiscontinuity = true;
 
 		  case 4:
-			Проверить(Number.isFinite(чДлительность) && чДлительность >= 0);
-			Проверить(typeof лРазрыв == 'boolean');
-			чНомер = ++Сегмент._чНомер;
+			Check(Number.isFinite(nDuration) && nDuration >= 0);
+			Check(typeof bDiscontinuity == 'boolean');
+			nNumber = ++Segment._nNumber;
 
 		  case 5:
-			Проверить(Number.isFinite(чНомер));
+			Check(Number.isFinite(nNumber));
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		if (typeof пДанные == 'number') {
-			м_Журнал.Окак(`[Очередь] Добавлен сегмент ${чНомер} Состояние=${пДанные} Обработка=${чОбработка}`);
+		if (typeof vData == 'number') {
+			m_Log.Notice(`[Очередь] Добавлен сегмент ${nNumber} Состояние=${vData} Обработка=${nProcessing}`);
 		}
-		this.чОбработка = чОбработка;
-		this.пДанные = пДанные;
-		this.чДлительность = чДлительность;
-		this.лРазрыв = лРазрыв;
-		this.чНомер = чНомер;
+		this.nProcessing = nProcessing;
+		this.vData = vData;
+		this.nDuration = nDuration;
+		this.bDiscontinuity = bDiscontinuity;
+		this.nNumber = nNumber;
 	}
 	toString() {
-		if (typeof this.пДанные == 'number') {
-			return `${this.чНомер}-${this.чОбработка}-${this.пДанные}`;
+		if (typeof this.vData == 'number') {
+			return `${this.nNumber}-${this.nProcessing}-${this.vData}`;
 		}
-		if (this.лРазрыв) {
-			return `${this.чНомер}-${this.чОбработка}-Р`;
+		if (this.bDiscontinuity) {
+			return `${this.nNumber}-${this.nProcessing}-Р`;
 		}
-		return `${this.чНомер}-${this.чОбработка}`;
+		return `${this.nNumber}-${this.nProcessing}`;
 	}
 }
 
-Сегмент._чНомер = 0;
+Segment._nNumber = 0;
 
-let г_моОчередь = [];
+let g_aoQueue = [];
 
-г_моОчередь.ПодсчитатьПреобразованныеСегменты = function() {
-	let кКоличество = 0, чДлительность = 0;
-	for (;кКоличество < this.length && this[кКоличество].чОбработка === ОБРАБОТКА_ПРЕОБРАЗОВАН; ++кКоличество) {
-		if (typeof this[кКоличество].пДанные != 'number') {
-			чДлительность += this[кКоличество].чДлительность;
+g_aoQueue.TallyConvertedSegments = function() {
+	let cCount = 0, nDuration = 0;
+	for (;cCount < this.length && this[cCount].nProcessing === PROCESSING_CONVERTED; ++cCount) {
+		if (typeof this[cCount].vData != 'number') {
+			nDuration += this[cCount].nDuration;
 		}
 	}
 	return {
-		кКоличество,
-		чДлительность
+		cCount,
+		nDuration
 	};
 };
 
-г_моОчередь.Добавить = function(оСегмент) {
-	Проверить(оСегмент instanceof Сегмент);
-	for (let о of this) {
-		Проверить(о.чНомер !== оСегмент.чНомер);
+g_aoQueue.Add = function(oSegment) {
+	Check(oSegment instanceof Segment);
+	for (let obj of this) {
+		Check(obj.nNumber !== oSegment.nNumber);
 	}
-	if (оСегмент.чОбработка !== ОБРАБОТКА_ПРЕОБРАЗОВАН) {
-		this.push(оСегмент);
+	if (oSegment.nProcessing !== PROCESSING_CONVERTED) {
+		this.push(oSegment);
 	} else {
-		const {кКоличество, чДлительность} = this.ПодсчитатьПреобразованныеСегменты();
-		if (чДлительность > ПЕРЕПОЛНЕНИЕ_БУФЕРА * 1.5) {
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0208');
+		const {cCount, nDuration} = this.TallyConvertedSegments();
+		if (nDuration > OVERFLOW_BUFFER * 1.5) {
+			m_Debug.FinishWorkAndShowMessage('J0208');
 		}
-		this.splice(кКоличество, 0, оСегмент);
+		this.splice(cCount, 0, oSegment);
 	}
-	return оСегмент;
+	return oSegment;
 };
 
-г_моОчередь.Удалить = function(пЭлемент, кКоличество = 1) {
-	if (кКоличество === 0) {
+g_aoQueue.Remove = function(vElement, cCount = 1) {
+	if (cCount === 0) {
 		return;
 	}
-	Проверить(Number.isInteger(кКоличество) && кКоличество > 0);
-	let чИндекс;
-	if (typeof пЭлемент == 'number') {
-		Проверить(Number.isInteger(пЭлемент) && пЭлемент >= 0);
-		чИндекс = пЭлемент;
-	} else if ((чИндекс = this.indexOf(пЭлемент)) === -1) {
-		Проверить(пЭлемент instanceof Сегмент);
+	Check(Number.isInteger(cCount) && cCount > 0);
+	let nIndex;
+	if (typeof vElement == 'number') {
+		Check(Number.isInteger(vElement) && vElement >= 0);
+		nIndex = vElement;
+	} else if ((nIndex = this.indexOf(vElement)) === -1) {
+		Check(vElement instanceof Segment);
 		return;
 	}
-	while (--кКоличество >= 0) {
-		Проверить(чИндекс < this.length);
-		switch (this[чИндекс].чОбработка) {
-		  case ОБРАБОТКА_ЗАГРУЖАЕТСЯ:
-			if (ЭтоОбъект(this[чИндекс].пДанные)) {
-				м_Журнал.Вот(`[Очередь] Отменяю загрузку ${this[чИндекс]}`);
-				this[чИндекс].пДанные.Отменить();
+	while (--cCount >= 0) {
+		Check(nIndex < this.length);
+		switch (this[nIndex].nProcessing) {
+		  case PROCESSING_LOADING:
+			if (IsObject(this[nIndex].vData)) {
+				m_Log.Info(`[Очередь] Отменяю загрузку ${this[nIndex]}`);
+				this[nIndex].vData.Cancel();
 			}
 			break;
 
-		  case ОБРАБОТКА_ЗАГРУЖЕН:
-			м_Помойка.Выбросить(this[чИндекс].пДанные);
+		  case PROCESSING_LOADED:
+			m_Trash.Dump(this[nIndex].vData);
 			break;
 
-		  case ОБРАБОТКА_ПРЕОБРАЗОВАН:
-			if (ЭтоОбъект(this[чИндекс].пДанные)) {
-				м_Помойка.Выбросить(this[чИндекс].пДанные.мбСегментИнициализации);
-				м_Помойка.Выбросить(this[чИндекс].пДанные.мбМедиасегмент);
+		  case PROCESSING_CONVERTED:
+			if (IsObject(this[nIndex].vData)) {
+				m_Trash.Dump(this[nIndex].vData.abSegmentInit);
+				m_Trash.Dump(this[nIndex].vData.abMediaSegment);
 			}
 		}
-		м_Журнал.Вот(`[Очередь] Удаляю ${this[чИндекс]}`);
-		this.splice(чИндекс, 1);
+		m_Log.Info(`[Очередь] Удаляю ${this[nIndex]}`);
+		this.splice(nIndex, 1);
 	}
 };
 
-г_моОчередь.Очистить = function() {
-	this.Удалить(0, this.length);
+g_aoQueue.Clear = function() {
+	this.Remove(0, this.length);
 };
 
-г_моОчередь.ПоказатьСостояние = function() {
-	м_Журнал.Вот(`[Очередь] ${this.join(' ')}`);
+g_aoQueue.ShowState = function() {
+	m_Log.Info(`[Очередь] ${this.join(' ')}`);
 };
 
-class ВводЧисла {
-	constructor(сИмяНастройки, чШаг, чТочность, сИдУзла) {
-		Проверить(чТочность >= 0 && ЭтоНепустаяСтрока(сИдУзла));
-		this._сИмяНастройки = сИмяНастройки;
-		this._чШаг = чШаг;
-		this._чТочность = чТочность;
-		this._чДобавить = 0;
-		this._кИнтервал = 0;
-		this._чТаймер = 0;
-		м_События.ДобавитьОбработчик(`тащилка-перетаскивание-${сИдУзла}`, оПараметры => this._ОбработатьПеретаскивание(оПараметры));
-		this._узЧисло = document.querySelector(`#${сИдУзла} > .вводчисла-число`);
-		this.Обновить();
+class EntryNum {
+	constructor(sNameSettings, nStep, nPrecision, sIdNode) {
+		Check(nPrecision >= 0 && IsNonEmptyString(sIdNode));
+		this._sNameSettings = sNameSettings;
+		this._nStep = nStep;
+		this._nPrecision = nPrecision;
+		this._nAdd = 0;
+		this._cInterval = 0;
+		this._nTimer = 0;
+		m_Event.AddHandler(`dragger-drag-${sIdNode}`, oParams => this._HandleDrag(oParams));
+		this._elNum = document.querySelector(`#${sIdNode} > .entrynum-numValue`);
+		this.Update();
 	}
-	Обновить(чЗначение = м_Настройки.Получить(this._сИмяНастройки)) {
-		this._узЧисло.value = чЗначение === АВТОНАСТРОЙКА ? Текст(м_Настройки.ПолучитьПараметрыНастройки(this._сИмяНастройки).сАвтонастройка) : м_i18n.ФорматироватьЧисло(чЗначение, this._чТочность);
+	Update(nValue = m_Settings.Get(this._sNameSettings)) {
+		this._elNum.value = nValue === AUTO_SETTING ? Text(m_Settings.GetParamsSettings(this._sNameSettings).sAutoSetting) : m_i18n.FormatNum(nValue, this._nPrecision);
 	}
-	_ОбработатьПеретаскивание(оПараметры) {
-		const ИНТЕРВАЛ_ИЗМЕНЕНИЯ_ЗНАЧЕНИЯ = 130;
-		if (оПараметры.чШаг === 1) {
-			this._чДобавить = оПараметры.узНажат.classList.contains('вводчисла-минус') ? -this._чШаг : this._чШаг;
-			this._кИнтервал = 0;
-			this._чТаймер = setInterval(() => this._ОбработатьТаймер(), ИНТЕРВАЛ_ИЗМЕНЕНИЯ_ЗНАЧЕНИЯ);
-			this._ОбработатьТаймер();
+	_HandleDrag(oParams) {
+		const INTERVAL_CHANGE_VALUE = 130;
+		if (oParams.nStep === 1) {
+			this._nAdd = oParams.elPressed.classList.contains('entrynum-minus') ? -this._nStep : this._nStep;
+			this._cInterval = 0;
+			this._nTimer = setInterval(() => this._HandleTimer(), INTERVAL_CHANGE_VALUE);
+			this._HandleTimer();
 		}
-		if (оПараметры.чШаг === 3) {
-			clearInterval(this._чТаймер);
+		if (oParams.nStep === 3) {
+			clearInterval(this._nTimer);
 		}
 	}
 }
 
-ВводЧисла.prototype._ОбработатьТаймер = ДобавитьОбработчикИсключений(function() {
-	const ЗАДЕРЖКА_ИЗМЕНЕНИЯ_ЗНАЧЕНИЯ = 3;
-	if (++this._кИнтервал == 1 || this._кИнтервал > ЗАДЕРЖКА_ИЗМЕНЕНИЯ_ЗНАЧЕНИЯ) {
-		const оПараметрыНастройки = м_Настройки.ПолучитьПараметрыНастройки(this._сИмяНастройки);
-		const чЗначение = м_Настройки.Получить(this._сИмяНастройки);
-		let чНовоеЗначение;
-		if (оПараметрыНастройки.сАвтонастройка && this._чДобавить < 0 && чЗначение === оПараметрыНастройки.чМинимальное || оПараметрыНастройки.сАвтонастройка && this._чДобавить > 0 && чЗначение === оПараметрыНастройки.чМаксимальное) {
-			чНовоеЗначение = АВТОНАСТРОЙКА;
-		} else if (чЗначение === АВТОНАСТРОЙКА && this._чДобавить > 0) {
-			чНовоеЗначение = оПараметрыНастройки.чМинимальное;
-		} else if (чЗначение === АВТОНАСТРОЙКА && this._чДобавить < 0) {
-			чНовоеЗначение = оПараметрыНастройки.чМаксимальное;
+EntryNum.prototype._HandleTimer = AddHandlerExceptions(function() {
+	const DELAY_CHANGE_VALUE = 3;
+	if (++this._cInterval == 1 || this._cInterval > DELAY_CHANGE_VALUE) {
+		const oParamsSettings = m_Settings.GetParamsSettings(this._sNameSettings);
+		const nValue = m_Settings.Get(this._sNameSettings);
+		let nNewValue;
+		if (oParamsSettings.sAutoSetting && this._nAdd < 0 && nValue === oParamsSettings.nMinValue || oParamsSettings.sAutoSetting && this._nAdd > 0 && nValue === oParamsSettings.nMaxValue) {
+			nNewValue = AUTO_SETTING;
+		} else if (nValue === AUTO_SETTING && this._nAdd > 0) {
+			nNewValue = oParamsSettings.nMinValue;
+		} else if (nValue === AUTO_SETTING && this._nAdd < 0) {
+			nNewValue = oParamsSettings.nMaxValue;
 		} else {
-			чНовоеЗначение = чЗначение + this._чДобавить;
+			nNewValue = nValue + this._nAdd;
 		}
-		if (чНовоеЗначение !== АВТОНАСТРОЙКА) {
-			чНовоеЗначение = Ограничить(Округлить(чНовоеЗначение, this._чТочность), оПараметрыНастройки.чМинимальное, оПараметрыНастройки.чМаксимальное);
+		if (nNewValue !== AUTO_SETTING) {
+			nNewValue = Limit(Round(nNewValue, this._nPrecision), oParamsSettings.nMinValue, oParamsSettings.nMaxValue);
 		}
-		if (чНовоеЗначение !== чЗначение) {
-			м_Настройки.Изменить(this._сИмяНастройки, чНовоеЗначение);
-			this.Обновить(чНовоеЗначение);
-			this.ПослеИзменения(чНовоеЗначение);
+		if (nNewValue !== nValue) {
+			m_Settings.Change(this._sNameSettings, nNewValue);
+			this.Update(nNewValue);
+			this.AfterChange(nNewValue);
 		}
 	}
 });
 
-ВводЧисла.prototype.ПослеИзменения = ЗАГЛУШКА;
+EntryNum.prototype.AfterChange = STUB;
 
-const м_События = (() => {
-	let _амОбработчики = new Map();
-	function ДобавитьОбработчик(сСобытие, фОбработчик) {
-		Проверить(ЭтоНепустаяСтрока(сСобытие));
-		Проверить(typeof фОбработчик == 'function' || ЭтоОбъект(фОбработчик));
-		let мноОбработчикиСобытия = _амОбработчики.get(сСобытие);
-		if (мноОбработчикиСобытия === void 0) {
-			мноОбработчикиСобытия = new Set();
-			_амОбработчики.set(сСобытие, мноОбработчикиСобытия);
+const m_Event = (() => {
+	let _mapHandlers = new Map();
+	function AddHandler(sEvent, fnHandler) {
+		Check(IsNonEmptyString(sEvent));
+		Check(typeof fnHandler == 'function' || IsObject(fnHandler));
+		let setHandlersEvent = _mapHandlers.get(sEvent);
+		if (setHandlersEvent === void 0) {
+			setHandlersEvent = new Set();
+			_mapHandlers.set(sEvent, setHandlersEvent);
 		}
-		мноОбработчикиСобытия.add(фОбработчик);
+		setHandlersEvent.add(fnHandler);
 	}
-	function УдалитьОбработчик(сСобытие, фОбработчик) {
-		Проверить(ЭтоНепустаяСтрока(сСобытие));
-		Проверить(typeof фОбработчик == 'function' || ЭтоОбъект(фОбработчик));
-		const мноОбработчикиСобытия = _амОбработчики.get(сСобытие);
-		if (мноОбработчикиСобытия !== void 0) {
-			мноОбработчикиСобытия.delete(фОбработчик);
-			if (мноОбработчикиСобытия.size === 0) {
-				_амОбработчики.delete(сСобытие);
+	function RemoveHandler(sEvent, fnHandler) {
+		Check(IsNonEmptyString(sEvent));
+		Check(typeof fnHandler == 'function' || IsObject(fnHandler));
+		const setHandlersEvent = _mapHandlers.get(sEvent);
+		if (setHandlersEvent !== void 0) {
+			setHandlersEvent.delete(fnHandler);
+			if (setHandlersEvent.size === 0) {
+				_mapHandlers.delete(sEvent);
 			}
 		}
 	}
-	function ПослатьСобытие(сСобытие, пДанные) {
-		Проверить(ЭтоНепустаяСтрока(сСобытие));
-		м_Журнал.Вот(`[События] Произошло событие ${сСобытие}`);
-		const мноОбработчикиСобытия = _амОбработчики.get(сСобытие);
-		if (мноОбработчикиСобытия !== void 0) {
-			Проверить(мноОбработчикиСобытия.size !== 0);
-			let оСобытие;
-			for (let фОбработчик of мноОбработчикиСобытия.values()) {
-				if (typeof фОбработчик == 'function') {
-					фОбработчик(пДанные, сСобытие);
+	function PostEvent(sEvent, vData) {
+		Check(IsNonEmptyString(sEvent));
+		m_Log.Info(`[События] Произошло событие ${sEvent}`);
+		const setHandlersEvent = _mapHandlers.get(sEvent);
+		if (setHandlersEvent !== void 0) {
+			Check(setHandlersEvent.size !== 0);
+			let oEvent;
+			for (let fnHandler of setHandlersEvent.values()) {
+				if (typeof fnHandler == 'function') {
+					fnHandler(vData, sEvent);
 				} else {
-					if (оСобытие === void 0) {
-						оСобытие = {
-							type: сСобытие,
-							data: пДанные
+					if (oEvent === void 0) {
+						oEvent = {
+							type: sEvent,
+							data: vData
 						};
 					}
-					фОбработчик.handleEvent(оСобытие);
+					fnHandler.handleEvent(oEvent);
 				}
 			}
 		}
 	}
 	return {
-		ДобавитьОбработчик,
-		УдалитьОбработчик,
-		ПослатьСобытие
+		AddHandler,
+		RemoveHandler,
+		PostEvent
 	};
 })();
 
-const м_Помойка = (() => {
-	class ПомойкаВКаналеСообщений {
+const m_Trash = (() => {
+	class TrashInChannelMessages {
 		constructor() {
-			this._оКаналСообщений = null;
+			this._oChannelMessages = null;
 		}
-		Выбросить(пБарахло) {
-			if (ЭтоОбъект(пБарахло)) {
-				const буфБарахло = пБарахло.buffer ? пБарахло.buffer : пБарахло;
-				if (буфБарахло.byteLength) {
-					м_Журнал.Вот(`[Помойка] Выбрасываю ${буфБарахло.byteLength} байтов`);
-					if (this._оКаналСообщений === null) {
-						this._оКаналСообщений = new MessageChannel();
-						this._оКаналСообщений.port2.close();
+		Dump(vJunk) {
+			if (IsObject(vJunk)) {
+				const bufJunk = vJunk.buffer ? vJunk.buffer : vJunk;
+				if (bufJunk.byteLength) {
+					m_Log.Info(`[Помойка] Выбрасываю ${bufJunk.byteLength} байтов`);
+					if (this._oChannelMessages === null) {
+						this._oChannelMessages = new MessageChannel();
+						this._oChannelMessages.port2.close();
 					}
-					this._оКаналСообщений.port1.postMessage(буфБарахло, [ буфБарахло ]);
+					this._oChannelMessages.port1.postMessage(bufJunk, [ bufJunk ]);
 				}
 			}
 		}
-		Сжечь() {}
+		Burn() {}
 	}
-	if (этоМобильноеУстройство()) {
+	if (isMobileDevice()) {
 		return {
-			Выбросить: ЗАГЛУШКА,
-			Сжечь: ЗАГЛУШКА
+			Dump: STUB,
+			Burn: STUB
 		};
 	}
-	return new ПомойкаВКаналеСообщений();
+	return new TrashInChannelMessages();
 })();
 
-const м_Фокусник = (() => {
-	let _оСостояние = ПолучитьНовоеСостояние();
-	function ПолучитьСостояние() {
-		return _оСостояние;
+const m_Magician = (() => {
+	let _oState = GetNewState();
+	function GetState() {
+		return _oState;
 	}
-	function ПолучитьНовоеСостояние() {
-		const лПоказан = !document.hidden;
-		const лАктивен = лПоказан && document.hasFocus();
+	function GetNewState() {
+		const bShown = !document.hidden;
+		const bActive = bShown && document.hasFocus();
 		return {
-			лПоказан,
-			лАктивен
+			bShown,
+			bActive
 		};
 	}
-	const ОбработатьСобытие = ДобавитьОбработчикИсключений(оСобытие => {
-		м_Журнал.Вот(`[Фокусник] Событие ${оСобытие.type}, старое состояние ${м_Журнал.O(_оСостояние)}`);
-		setTimeout(ОбновитьСостояние);
+	const HandleEvent = AddHandlerExceptions(oEvent => {
+		m_Log.Info(`[Фокусник] Событие ${oEvent.type}, старое состояние ${m_Log.O(_oState)}`);
+		setTimeout(UpdateState);
 	});
-	const ОбновитьСостояние = ДобавитьОбработчикИсключений(() => {
-		const оНовоеСостояние = ПолучитьНовоеСостояние();
-		if (_оСостояние.лПоказан !== оНовоеСостояние.лПоказан || _оСостояние.лАктивен !== оНовоеСостояние.лАктивен) {
-			м_Журнал.Окак(`[Фокусник] Новое состояние ${м_Журнал.O(оНовоеСостояние)}`);
-			_оСостояние = оНовоеСостояние;
-			м_События.ПослатьСобытие('фокусник-изменилосьсостояние', оНовоеСостояние);
+	const UpdateState = AddHandlerExceptions(() => {
+		const oNewState = GetNewState();
+		if (_oState.bShown !== oNewState.bShown || _oState.bActive !== oNewState.bActive) {
+			m_Log.Notice(`[Фокусник] Новое состояние ${m_Log.O(oNewState)}`);
+			_oState = oNewState;
+			m_Event.PostEvent('magician-changedstate', oNewState);
 		}
 	});
-	м_Журнал.Вот(`[Фокусник] Начальное состояние ${м_Журнал.O(_оСостояние)}`);
-	document.addEventListener('visibilitychange', ОбработатьСобытие);
-	window.addEventListener('focus', ОбработатьСобытие);
-	window.addEventListener('blur', ОбработатьСобытие);
+	m_Log.Info(`[Фокусник] Начальное состояние ${m_Log.O(_oState)}`);
+	document.addEventListener('visibilitychange', HandleEvent);
+	window.addEventListener('focus', HandleEvent);
+	window.addEventListener('blur', HandleEvent);
 	return {
-		ПолучитьСостояние
+		GetState
 	};
 })();
 
-const м_Пульс = (() => {
-	const ИНТЕРВАЛ_ПРОВЕРКИ = 970;
-	const МИН_ОТКЛОНЕНИЕ_ВРЕМЕНИ = -30;
-	const МАКС_ОТКЛОНЕНИЕ_ВРЕМЕНИ = 200;
-	const МАКС_ОТКЛОНЕНИЕ_ДАТЫ = 40;
-	let _чМаксимальноеОтклонение = 0;
-	let _чТаймер = 0;
-	let _чВремя;
-	let _чДата;
-	const ПроверитьПульс = ДобавитьОбработчикИсключений(() => {
-		const чВремя = performance.now();
-		const чДата = Date.now();
-		const чОтклонениеВремени = чВремя - _чВремя - ИНТЕРВАЛ_ПРОВЕРКИ;
-		const чОтклонениеДаты = чДата - _чДата - (чВремя - _чВремя);
-		if (чОтклонениеВремени < МИН_ОТКЛОНЕНИЕ_ВРЕМЕНИ || чОтклонениеВремени > МАКС_ОТКЛОНЕНИЕ_ВРЕМЕНИ || Math.abs(чОтклонениеДаты) > МАКС_ОТКЛОНЕНИЕ_ДАТЫ) {
-			м_Журнал.Ой(`[Пульс] ${м_Журнал.F0(чОтклонениеВремени)} ${м_Журнал.F0(чОтклонениеДаты)}`);
+const m_Pulse = (() => {
+	const INTERVAL_CHECK = 970;
+	const MIN_DEVIATION_TIME = -30;
+	const MAX_DEVIATION_TIME = 200;
+	const MAX_DEVIATION_DATE = 40;
+	let _nMaxDeviation = 0;
+	let _nTimer = 0;
+	let _nTime;
+	let _nDate;
+	const CheckPulse = AddHandlerExceptions(() => {
+		const nTime = performance.now();
+		const nDate = Date.now();
+		const nDeviationTime = nTime - _nTime - INTERVAL_CHECK;
+		const nDeviationDate = nDate - _nDate - (nTime - _nTime);
+		if (nDeviationTime < MIN_DEVIATION_TIME || nDeviationTime > MAX_DEVIATION_TIME || Math.abs(nDeviationDate) > MAX_DEVIATION_DATE) {
+			m_Log.Warn(`[Пульс] ${m_Log.F0(nDeviationTime)} ${m_Log.F0(nDeviationDate)}`);
 		}
-		_чМаксимальноеОтклонение = Math.max(_чМаксимальноеОтклонение, чОтклонениеВремени);
-		_чВремя = чВремя;
-		_чДата = чДата;
-		_чТаймер = setTimeout(ПроверитьПульс, ИНТЕРВАЛ_ПРОВЕРКИ);
+		_nMaxDeviation = Math.max(_nMaxDeviation, nDeviationTime);
+		_nTime = nTime;
+		_nDate = nDate;
+		_nTimer = setTimeout(CheckPulse, INTERVAL_CHECK);
 	});
-	function ОбработатьИзменениеСостояния(чСостояние) {
-		if (чСостояние === СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ || чСостояние === СОСТОЯНИЕ_ОСТАНОВКА || чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-			if (_чТаймер !== 0) {
-				м_Журнал.Вот('[Пульс] Таймер остановлен');
-				clearTimeout(_чТаймер);
-				_чТаймер = 0;
+	function HandleChangeState(nState) {
+		if (nState === STATE_FINISHING_BROADCAST || nState === STATE_STOPPED || nState === STATE_REPLAY) {
+			if (_nTimer !== 0) {
+				m_Log.Info('[Пульс] Таймер остановлен');
+				clearTimeout(_nTimer);
+				_nTimer = 0;
 			}
-		} else if (_чТаймер === 0) {
-			м_Журнал.Вот('[Пульс] Таймер запущен');
-			_чВремя = performance.now();
-			_чДата = Date.now();
-			_чТаймер = setTimeout(ПроверитьПульс, ИНТЕРВАЛ_ПРОВЕРКИ);
+		} else if (_nTimer === 0) {
+			m_Log.Info('[Пульс] Таймер запущен');
+			_nTime = performance.now();
+			_nDate = Date.now();
+			_nTimer = setTimeout(CheckPulse, INTERVAL_CHECK);
 		}
 	}
-	function ПолучитьДанныеДляОтчета() {
-		return _чМаксимальноеОтклонение;
+	function GetDataForReport() {
+		return _nMaxDeviation;
 	}
-	м_События.ДобавитьОбработчик('управление-изменилосьсостояние', ОбработатьИзменениеСостояния);
+	m_Event.AddHandler('control-changedstate', HandleChangeState);
 	return {
-		ПолучитьДанныеДляОтчета
+		GetDataForReport
 	};
 })();
 
-const м_Статистика = (() => {
-	const ЧАСТОТА_ОБНОВЛЕНИЯ_СТАТИСТИКИ = 3;
-	const РАЗМЕР_ИСТОРИИ_СПИСКА = 30;
-	const РАЗМЕР_ИСТОРИИ_ЗАГРУЗКИ = 30;
-	const РАЗМЕР_ИСТОРИИ_БУФЕРА = 30;
-	const РАЗМЕР_ИСТОРИИ_РЕКЛАМЫ = 15;
-	const ВЫДЕЛИТЬ_ОЖИДАНИЕ_ОТВЕТА = 1;
-	const ВЫДЕЛИТЬ_ПРЕОБРАЗОВАНО = 2;
-	const ВЫДЕЛИТЬ_НЕ_ПРОСМОТРЕНО_МИН = 1;
-	const ВЫДЕЛИТЬ_НЕ_ПРОСМОТРЕНО_МАКС = .5;
-	const ВЫДЕЛИТЬ_ПРОПУЩЕННЫЕ_КАДРЫ = 100;
-	const ВЫДЕЛИТЬ_ЧАСТОТУ_КАДРОВ = .85;
-	const ВЫДЕЛИТЬ_ПОТЕРЮ_ВИДЕО_ОТН = 1 / 5;
-	const ВЫДЕЛИТЬ_ПОТЕРЮ_ВИДЕО_АБС = 300;
-	const ВЫДЕЛИТЬ_ИСЧЕРПАНИЕ_БУФЕРА = 5;
-	let _чТаймер = 0;
+const m_Stats = (() => {
+	const RATE_UPDATE_STATS = 3;
+	const SIZE_HISTORY_LIST = 30;
+	const SIZE_HISTORY_DOWNLOAD = 30;
+	const SIZE_HISTORY_BUFFER = 30;
+	const SIZE_HISTORY_ADS = 15;
+	const HIGHLIGHT_WAITING_RESPONSE = 1;
+	const HIGHLIGHT_CONVERTED = 2;
+	const HIGHLIGHT_NOT_WATCHED_MIN = 1;
+	const HIGHLIGHT_NOT_WATCHED_MAX = .5;
+	const HIGHLIGHT_SKIPPED_FRAMES = 100;
+	const HIGHLIGHT_RATE_FRAMES = .85;
+	const HIGHLIGHT_LOSS_VIDEO_REL = 1 / 5;
+	const HIGHLIGHT_LOSS_VIDEO_ABS = 300;
+	const HIGHLIGHT_UNDERRUN_BUFFER = 5;
+	let _nTimer = 0;
 	let _nTargetDuration = 0;
-	let _чМинДлительностьВидеосемпла = -Infinity;
-	let _чМаксДлительностьВидеосемпла = +Infinity;
-	let _оИнтервалОбновления = null;
-	let _оСегментовДобавлено = null;
-	let _оСекундДобавлено = null;
-	let _оТолщинаСегмента = null;
-	let _оТолщинаКанала = null;
-	let _оОжиданиеОтвета = null;
-	let _оНеПросмотрено = null;
-	let _кИсходныхСегментов = 0;
-	let _кЗабракованныхСегментов = 0;
-	let _кбВсегоСкачано = 0;
-	let _кОшибокЗагрузки = 0;
-	let _кПропущенныхСегментов = 0;
-	let _кНезагруженныхСегментов = 0;
-	let _кПотерьВидео = 0;
-	let _кПотерьЗвука = 0;
-	let _кИсчерпанийБуфера = 0;
-	let _кИсчерпанийБуфераДосрочно = 0;
-	let _кПереполненийБуфера = 0;
-	let _чПропущеноВБуфере = 0;
-	let _кКоличествоРекламы = 0;
-	let _мчНачалоРекламы = [];
-	let _мчКонецРекламы = [];
-	let _чВремяПоследнегоОбновления;
-	function ВыделитьСегментовДобавлено(чЧисло) {
-		return чЧисло !== 1 && чЧисло !== 2;
+	let _nMinFrameDuration = -Infinity;
+	let _nMaxFrameDuration = +Infinity;
+	let _oIntervalUpdate = null;
+	let _oSegmentsAdded = null;
+	let _oSecondsAdded = null;
+	let _oThroughputSegment = null;
+	let _oThroughputChannel = null;
+	let _oWaitingResponse = null;
+	let _oNotWatched = null;
+	let _cRawSegments = 0;
+	let _cRejectedSegments = 0;
+	let _cbTotalDownloaded = 0;
+	let _cErrorsDownload = 0;
+	let _cSkippedSegments = 0;
+	let _cNotLoadedSegments = 0;
+	let _cLossesVideo = 0;
+	let _cLossesSound = 0;
+	let _cUnderrunsBuffer = 0;
+	let _cUnderrunsBufferEarly = 0;
+	let _cOverflowsBuffer = 0;
+	let _nSkippedInBuffer = 0;
+	let _cCountAds = 0;
+	let _anStartAds = [];
+	let _anEndAds = [];
+	let _nTimeLastUpdate;
+	function HighlightSegmentsAdded(nNum) {
+		return nNum !== 1 && nNum !== 2;
 	}
-	function ВыделитьОжиданиеОтвета(чЧисло) {
-		return чЧисло >= ВЫДЕЛИТЬ_ОЖИДАНИЕ_ОТВЕТА;
+	function HighlightWaitingResponse(nNum) {
+		return nNum >= HIGHLIGHT_WAITING_RESPONSE;
 	}
-	function ВыделитьНеПросмотрено(чЧисло) {
-		return чЧисло < ВЫДЕЛИТЬ_НЕ_ПРОСМОТРЕНО_МИН || чЧисло >= м_Настройки.Получить('чМаксРазмерБуфера') + м_Настройки.Получить('чРастягиваниеБуфера') * ВЫДЕЛИТЬ_НЕ_ПРОСМОТРЕНО_МАКС;
+	function HighlightNotWatched(nNum) {
+		return nNum < HIGHLIGHT_NOT_WATCHED_MIN || nNum >= m_Settings.Get('nMaxSizeBuffer') + m_Settings.Get('nStretchBuffer') * HIGHLIGHT_NOT_WATCHED_MAX;
 	}
-	class Анализ {
-		constructor(сИдУзла, чРазмерИстории, чТочность) {
-			Проверить(чРазмерИстории > 0 && чТочность >= 0);
-			this._узТаблица = Узел(сИдУзла);
-			this._мчИстория = new Array(чРазмерИстории);
-			this._млВыделить = new Array(чРазмерИстории);
-			this._чТочность = чТочность;
-			this._Очистить();
+	class Analysis {
+		constructor(sIdNode, nSizeHistory, nPrecision) {
+			Check(nSizeHistory > 0 && nPrecision >= 0);
+			this._elTable = NodeById(sIdNode);
+			this._anHistory = new Array(nSizeHistory);
+			this._ablHighlight = new Array(nSizeHistory);
+			this._nPrecision = nPrecision;
+			this._Clear();
 		}
-		Освободить() {
-			this._узТаблица.textContent = '';
-			this._узТаблица = null;
+		Free() {
+			this._elTable.textContent = '';
+			this._elTable = null;
 		}
-		Очистить() {
-			if (this._кЗаполнено !== 0) {
-				this._Очистить();
+		Clear() {
+			if (this._cFilled !== 0) {
+				this._Clear();
 			}
 		}
-		ПолучитьПоследнееЧисло(чЗаглушка) {
-			return this._кЗаполнено === 0 ? чЗаглушка : this._мчИстория[this._чИндекс];
+		GetLastNum(nStub) {
+			return this._cFilled === 0 ? nStub : this._anHistory[this._nIndex];
 		}
-		ДобавитьЧисло(чЧисло, пВыделить, пВыделитьСреднее) {
-			const НАЧАЛО_ИСТОРИИ = 5;
-			const лВыделить = Boolean(typeof пВыделить == 'function' ? пВыделить(чЧисло) : пВыделить);
-			if (this._кЗаполнено !== 0) {
-				this._узТаблица.children[НАЧАЛО_ИСТОРИИ + this._чИндекс].classList.add('статистика-подробно');
+		AddNum(nNum, vHighlight, vHighlightAvg) {
+			const START_HISTORY = 5;
+			const bHighlight = Boolean(typeof vHighlight == 'function' ? vHighlight(nNum) : vHighlight);
+			if (this._cFilled !== 0) {
+				this._elTable.children[START_HISTORY + this._nIndex].classList.add('stats-detailed');
 			}
-			if (this._кЗаполнено !== this._мчИстория.length) {
-				++this._кЗаполнено;
+			if (this._cFilled !== this._anHistory.length) {
+				++this._cFilled;
 			}
-			if (++this._чИндекс === this._мчИстория.length) {
-				this._чИндекс = 0;
+			if (++this._nIndex === this._anHistory.length) {
+				this._nIndex = 0;
 			}
-			this._мчИстория[this._чИндекс] = чЧисло;
-			this._млВыделить[this._чИндекс] = лВыделить;
-			let чМинимальноеЧисло = Infinity, лВыделитьМинимальное = false;
-			let чМаксимальноеЧисло = -Infinity, лВыделитьМаксимальное = false;
-			let чСреднееЧисло = 0, кЧисел = 0;
-			for (let ы = 0; ы < this._кЗаполнено; ++ы) {
-				if (Number.isFinite(this._мчИстория[ы])) {
-					if (this._мчИстория[ы] < чМинимальноеЧисло || this._мчИстория[ы] === чМинимальноеЧисло && this._млВыделить[ы]) {
-						чМинимальноеЧисло = this._мчИстория[ы];
-						лВыделитьМинимальное = this._млВыделить[ы];
+			this._anHistory[this._nIndex] = nNum;
+			this._ablHighlight[this._nIndex] = bHighlight;
+			let nMinNum = Infinity, bHighlightMin = false;
+			let nMaxNum = -Infinity, bHighlightMax = false;
+			let nAvgNum = 0, cNums = 0;
+			for (let ix = 0; ix < this._cFilled; ++ix) {
+				if (Number.isFinite(this._anHistory[ix])) {
+					if (this._anHistory[ix] < nMinNum || this._anHistory[ix] === nMinNum && this._ablHighlight[ix]) {
+						nMinNum = this._anHistory[ix];
+						bHighlightMin = this._ablHighlight[ix];
 					}
-					if (this._мчИстория[ы] > чМаксимальноеЧисло || this._мчИстория[ы] === чМаксимальноеЧисло && this._млВыделить[ы]) {
-						чМаксимальноеЧисло = this._мчИстория[ы];
-						лВыделитьМаксимальное = this._млВыделить[ы];
+					if (this._anHistory[ix] > nMaxNum || this._anHistory[ix] === nMaxNum && this._ablHighlight[ix]) {
+						nMaxNum = this._anHistory[ix];
+						bHighlightMax = this._ablHighlight[ix];
 					}
-					чСреднееЧисло += this._мчИстория[ы];
-					++кЧисел;
+					nAvgNum += this._anHistory[ix];
+					++cNums;
 				}
 			}
-			let лВыделитьСреднее;
-			if (кЧисел === 0) {
-				чСреднееЧисло = NaN;
-				лВыделитьСреднее = false;
+			let bHighlightAvg;
+			if (cNums === 0) {
+				nAvgNum = NaN;
+				bHighlightAvg = false;
 			} else {
-				чСреднееЧисло /= кЧисел;
-				лВыделитьСреднее = Boolean(typeof пВыделитьСреднее == 'function' ? пВыделитьСреднее(чСреднееЧисло) : пВыделитьСреднее);
+				nAvgNum /= cNums;
+				bHighlightAvg = Boolean(typeof vHighlightAvg == 'function' ? vHighlightAvg(nAvgNum) : vHighlightAvg);
 			}
-			ОбновитьЗначение(this._узТаблица.children[0], this._ВСтроку(чМинимальноеЧисло), лВыделитьМинимальное);
-			ОбновитьЗначение(this._узТаблица.children[2], this._ВСтроку(чСреднееЧисло), лВыделитьСреднее);
-			ОбновитьЗначение(this._узТаблица.children[4], this._ВСтроку(чМаксимальноеЧисло), лВыделитьМаксимальное);
-			ОбновитьЗначение(this._узТаблица.children[НАЧАЛО_ИСТОРИИ + this._чИндекс], this._ВСтроку(чЧисло), лВыделить).classList.remove('статистика-подробно');
-			return чСреднееЧисло;
+			UpdateValue(this._elTable.children[0], this._InString(nMinNum), bHighlightMin);
+			UpdateValue(this._elTable.children[2], this._InString(nAvgNum), bHighlightAvg);
+			UpdateValue(this._elTable.children[4], this._InString(nMaxNum), bHighlightMax);
+			UpdateValue(this._elTable.children[START_HISTORY + this._nIndex], this._InString(nNum), bHighlight).classList.remove('stats-detailed');
+			return nAvgNum;
 		}
-		_Очистить() {
-			this._кЗаполнено = 0;
-			this._чИндекс = -1;
-			const узФрагмент = document.createDocumentFragment();
-			узФрагмент.appendChild(document.createElement('td')).className = 'анализ-минимум';
-			узФрагмент.appendChild(document.createElement('td')).textContent = ' < ';
-			узФрагмент.lastChild.className = 'статистика-символ';
-			узФрагмент.appendChild(document.createElement('td')).className = 'анализ-среднее';
-			узФрагмент.appendChild(document.createElement('td')).textContent = ' < ';
-			узФрагмент.lastChild.className = 'статистика-символ';
-			узФрагмент.appendChild(document.createElement('td')).className = 'анализ-максимум';
-			for (let ы = this._мчИстория.length; --ы >= 0; ) {
-				узФрагмент.appendChild(document.createElement('td')).className = 'анализ-история статистика-подробно';
+		_Clear() {
+			this._cFilled = 0;
+			this._nIndex = -1;
+			const elFragment = document.createDocumentFragment();
+			elFragment.appendChild(document.createElement('td')).className = 'analysis-min';
+			elFragment.appendChild(document.createElement('td')).textContent = ' < ';
+			elFragment.lastChild.className = 'stats-char';
+			elFragment.appendChild(document.createElement('td')).className = 'analysis-avg';
+			elFragment.appendChild(document.createElement('td')).textContent = ' < ';
+			elFragment.lastChild.className = 'stats-char';
+			elFragment.appendChild(document.createElement('td')).className = 'analysis-maximum';
+			for (let ix = this._anHistory.length; --ix >= 0; ) {
+				elFragment.appendChild(document.createElement('td')).className = 'analysis-history stats-detailed';
 			}
-			this._узТаблица.textContent = '';
-			this._узТаблица.appendChild(узФрагмент);
+			this._elTable.textContent = '';
+			this._elTable.appendChild(elFragment);
 		}
-		_ВСтроку(чЧисло) {
-			return Number.isFinite(чЧисло) ? чЧисло.toFixed(чЧисло < 100 ? this._чТочность : 0) : ' ';
+		_InString(nNum) {
+			return Number.isFinite(nNum) ? nNum.toFixed(nNum < 100 ? this._nPrecision : 0) : ' ';
 		}
 	}
-	function ОбновитьЗначение(пЭлемент, пЗначение, лВыделить) {
-		const узЭлемент = Узел(пЭлемент);
-		узЭлемент.classList.toggle('статистика-выделить', лВыделить);
-		узЭлемент.textContent = пЗначение;
-		return узЭлемент;
+	function UpdateValue(vElement, vValue, bHighlight) {
+		const elElement = NodeById(vElement);
+		elElement.classList.toggle('stats-highlight', bHighlight);
+		elElement.textContent = vValue;
+		return elElement;
 	}
-	function ПолучитьНазваниеПрофиляH264(nProfileIndication, nConstraintSetFlag) {
+	function GetTitleProfileH264(nProfileIndication, nConstraintSetFlag) {
 		switch (nProfileIndication) {
 		  case 66:
 			return (nConstraintSetFlag & 64) == 0 ? 'Baseline' : 'Constrained Baseline';
@@ -1148,489 +1148,489 @@ const м_Статистика = (() => {
 		  case 44:
 			return 'CAVLC 4:4:4 Intra';
 		}
-		м_Журнал.Ой(`[Статистика] Неизвестный профиль H.264 ProfileIndication=${nProfileIndication} ConstraintSetFlag=${nConstraintSetFlag}`);
+		m_Log.Warn(`[Статистика] Неизвестный профиль H.264 ProfileIndication=${nProfileIndication} ConstraintSetFlag=${nConstraintSetFlag}`);
 		return `P${nProfileIndication}C${nConstraintSetFlag}`;
 	}
-	function ОбновитьСтатистику() {
-		document.getElementById('статистика-длительностьпросмотра').textContent = м_i18n.ПеревестиСекундыВСтроку(performance.now() / 1e3, true);
-		const {droppedVideoFrames, totalVideoFrames} = м_Проигрыватель.ПолучитьКоличествоПропущенныхКадров();
-		ОбновитьЗначение('статистика-пропущено', droppedVideoFrames, droppedVideoFrames >= ВЫДЕЛИТЬ_ПРОПУЩЕННЫЕ_КАДРЫ).nextElementSibling.nextElementSibling.textContent = totalVideoFrames;
-		let чЖдетЗагрузки = 0, чЗагружается = 0, кПреобразовано = 0, чПреобразовано = 0;
-		for (let оСегмент of г_моОчередь) {
-			switch (оСегмент.чОбработка) {
-			  case ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ:
-				чЖдетЗагрузки += оСегмент.чДлительность;
+	function UpdateStats() {
+		document.getElementById('stats-durationview').textContent = m_i18n.TranslateSecondsInString(performance.now() / 1e3, true);
+		const {droppedVideoFrames, totalVideoFrames} = m_Player.GetCountSkippedFrames();
+		UpdateValue('stats-skipped', droppedVideoFrames, droppedVideoFrames >= HIGHLIGHT_SKIPPED_FRAMES).nextElementSibling.nextElementSibling.textContent = totalVideoFrames;
+		let nWaitingDownload = 0, nLoading = 0, cConverted = 0, nConverted = 0;
+		for (let oSegment of g_aoQueue) {
+			switch (oSegment.nProcessing) {
+			  case PROCESSING_WAITING_DOWNLOAD:
+				nWaitingDownload += oSegment.nDuration;
 				break;
 
-			  case ОБРАБОТКА_ЗАГРУЖАЕТСЯ:
-			  case ОБРАБОТКА_ЗАГРУЖЕН:
-				чЗагружается += оСегмент.чДлительность;
+			  case PROCESSING_LOADING:
+			  case PROCESSING_LOADED:
+				nLoading += oSegment.nDuration;
 				break;
 
-			  case ОБРАБОТКА_ПРЕОБРАЗОВАН:
-				кПреобразовано++;
-				чПреобразовано += оСегмент.чДлительность;
+			  case PROCESSING_CONVERTED:
+				cConverted++;
+				nConverted += oSegment.nDuration;
 				break;
 
 			  default:
-				Проверить(false);
+				Check(false);
 			}
 		}
-		const {чПросмотрено, чНеПросмотрено} = м_Проигрыватель.ПолучитьЗаполненностьБуфера();
-		let уз = ОбновитьЗначение('статистика-очередь', чЖдетЗагрузки.toFixed(1), чЖдетЗагрузки > м_Настройки.Получить('чМаксРазмерБуфера'));
-		уз = уз.nextElementSibling.nextElementSibling;
-		уз.textContent = чЗагружается.toFixed(1);
-		уз = уз.nextElementSibling;
-		ОбновитьЗначение(уз, чПреобразовано.toFixed(1), кПреобразовано >= ВЫДЕЛИТЬ_ПРЕОБРАЗОВАНО);
-		уз = уз.nextElementSibling;
-		ОбновитьЗначение(уз, чНеПросмотрено.toFixed(1), ВыделитьНеПросмотрено(чНеПросмотрено));
-		уз = уз.nextElementSibling.nextElementSibling;
-		уз.textContent = чПросмотрено.toFixed(1);
+		const {nWatched, nNotWatched} = m_Player.GetFullnessBuffer();
+		let node = UpdateValue('stats-queue', nWaitingDownload.toFixed(1), nWaitingDownload > m_Settings.Get('nMaxSizeBuffer'));
+		node = node.nextElementSibling.nextElementSibling;
+		node.textContent = nLoading.toFixed(1);
+		node = node.nextElementSibling;
+		UpdateValue(node, nConverted.toFixed(1), cConverted >= HIGHLIGHT_CONVERTED);
+		node = node.nextElementSibling;
+		UpdateValue(node, nNotWatched.toFixed(1), HighlightNotWatched(nNotWatched));
+		node = node.nextElementSibling.nextElementSibling;
+		node.textContent = nWatched.toFixed(1);
 	}
-	function ОкноОткрыто() {
-		return _чТаймер !== 0;
+	function WindowOpen() {
+		return _nTimer !== 0;
 	}
-	function ОткрытьОкно() {
-		if (ОкноОткрыто()) {
+	function OpenWindow() {
+		if (WindowOpen()) {
 			return;
 		}
-		_оИнтервалОбновления = new Анализ('статистика-интервалобновления', РАЗМЕР_ИСТОРИИ_СПИСКА, 1);
-		_оСегментовДобавлено = new Анализ('статистика-сегментовдобавлено', РАЗМЕР_ИСТОРИИ_СПИСКА, 0);
-		_оСекундДобавлено = new Анализ('статистика-секунддобавлено', РАЗМЕР_ИСТОРИИ_СПИСКА, 1);
-		_оТолщинаСегмента = new Анализ('статистика-толщинасегмента', РАЗМЕР_ИСТОРИИ_ЗАГРУЗКИ, 1);
-		_оТолщинаКанала = new Анализ('статистика-толщинаканала', РАЗМЕР_ИСТОРИИ_ЗАГРУЗКИ, 1);
-		_оОжиданиеОтвета = new Анализ('статистика-ожиданиеответа', РАЗМЕР_ИСТОРИИ_ЗАГРУЗКИ, 1);
-		_оНеПросмотрено = new Анализ('статистика-непросмотрено', РАЗМЕР_ИСТОРИИ_БУФЕРА, 1);
-		_чВремяПоследнегоОбновления = NaN;
-		Узел('статистика-количестворекламы').textContent = _кКоличествоРекламы;
-		Узел('статистика-частотарекламы').textContent = получитьЧастотуРекламы();
-		Узел('статистика-исходных').textContent = _кИсходныхСегментов;
-		ОбновитьЗначение('статистика-забракованных', _кЗабракованныхСегментов, _кЗабракованныхСегментов !== 0);
-		ОбновитьЗначение('статистика-ошибокзагрузки', _кОшибокЗагрузки, _кОшибокЗагрузки !== 0);
-		ОбновитьЗначение('статистика-пропущенныхсегментов', _кПропущенныхСегментов, _кПропущенныхСегментов !== 0);
-		Узел('статистика-незагруженныхсегментов').textContent = _кНезагруженныхСегментов;
-		ОбновитьЗначение('статистика-потерьвидео', _кПотерьВидео, _кПотерьВидео !== 0);
-		ОбновитьЗначение('статистика-потерьзвука', _кПотерьЗвука, _кПотерьЗвука !== 0);
-		ОбновитьЗначение('статистика-исчерпано', _кИсчерпанийБуфера, _кИсчерпанийБуфера >= ВЫДЕЛИТЬ_ИСЧЕРПАНИЕ_БУФЕРА);
-		ОбновитьЗначение('статистика-переполнено', _кПереполненийБуфера, _кПереполненийБуфера !== 0).nextElementSibling.nextElementSibling.textContent = _чПропущеноВБуфере.toFixed(1);
-		_чТаймер = setInterval(ДобавитьОбработчикИсключений(ОбновитьСтатистику), 1e3 / ЧАСТОТА_ОБНОВЛЕНИЯ_СТАТИСТИКИ);
-		ОбновитьСтатистику();
-		м_События.ДобавитьОбработчик('тащилка-перетаскивание-статистика', ОбработатьПеретаскиваниеОкна);
-		ПоказатьЭлемент('статистика', true);
-		м_Настройки.Изменить('лПоказатьСтатистику', true);
+		_oIntervalUpdate = new Analysis('stats-intervalupdate', SIZE_HISTORY_LIST, 1);
+		_oSegmentsAdded = new Analysis('stats-segmentsadded', SIZE_HISTORY_LIST, 0);
+		_oSecondsAdded = new Analysis('stats-secondsadded', SIZE_HISTORY_LIST, 1);
+		_oThroughputSegment = new Analysis('stats-throughputsegment', SIZE_HISTORY_DOWNLOAD, 1);
+		_oThroughputChannel = new Analysis('stats-throughputchannel', SIZE_HISTORY_DOWNLOAD, 1);
+		_oWaitingResponse = new Analysis('stats-waitingresponse', SIZE_HISTORY_DOWNLOAD, 1);
+		_oNotWatched = new Analysis('stats-unwatched', SIZE_HISTORY_BUFFER, 1);
+		_nTimeLastUpdate = NaN;
+		NodeById('stats-countads').textContent = _cCountAds;
+		NodeById('stats-rateads').textContent = getRateAds();
+		NodeById('stats-raw').textContent = _cRawSegments;
+		UpdateValue('stats-rejected', _cRejectedSegments, _cRejectedSegments !== 0);
+		UpdateValue('stats-errorsdownload', _cErrorsDownload, _cErrorsDownload !== 0);
+		UpdateValue('stats-skippedsegments', _cSkippedSegments, _cSkippedSegments !== 0);
+		NodeById('stats-notloadedsegments').textContent = _cNotLoadedSegments;
+		UpdateValue('stats-lossesvideo', _cLossesVideo, _cLossesVideo !== 0);
+		UpdateValue('stats-lossessound', _cLossesSound, _cLossesSound !== 0);
+		UpdateValue('stats-exhausted', _cUnderrunsBuffer, _cUnderrunsBuffer >= HIGHLIGHT_UNDERRUN_BUFFER);
+		UpdateValue('stats-overflowed', _cOverflowsBuffer, _cOverflowsBuffer !== 0).nextElementSibling.nextElementSibling.textContent = _nSkippedInBuffer.toFixed(1);
+		_nTimer = setInterval(AddHandlerExceptions(UpdateStats), 1e3 / RATE_UPDATE_STATS);
+		UpdateStats();
+		m_Event.AddHandler('dragger-drag-stats', HandleDragWindow);
+		ShowElement('stats', true);
+		m_Settings.Change('bShowStats', true);
 	}
-	function ЗакрытьОкно() {
-		if (!ОкноОткрыто()) {
+	function CloseWindow() {
+		if (!WindowOpen()) {
 			return;
 		}
-		ПоказатьЭлемент('статистика', false);
-		_оИнтервалОбновления.Освободить();
-		_оИнтервалОбновления = null;
-		_оСегментовДобавлено.Освободить();
-		_оСегментовДобавлено = null;
-		_оСекундДобавлено.Освободить();
-		_оСекундДобавлено = null;
-		_оТолщинаСегмента.Освободить();
-		_оТолщинаСегмента = null;
-		_оТолщинаКанала.Освободить();
-		_оТолщинаКанала = null;
-		_оОжиданиеОтвета.Освободить();
-		_оОжиданиеОтвета = null;
-		_оНеПросмотрено.Освободить();
-		_оНеПросмотрено = null;
-		for (let уз of document.querySelectorAll('[data-очистить]')) {
-			уз.textContent = '';
+		ShowElement('stats', false);
+		_oIntervalUpdate.Free();
+		_oIntervalUpdate = null;
+		_oSegmentsAdded.Free();
+		_oSegmentsAdded = null;
+		_oSecondsAdded.Free();
+		_oSecondsAdded = null;
+		_oThroughputSegment.Free();
+		_oThroughputSegment = null;
+		_oThroughputChannel.Free();
+		_oThroughputChannel = null;
+		_oWaitingResponse.Free();
+		_oWaitingResponse = null;
+		_oNotWatched.Free();
+		_oNotWatched = null;
+		for (let node of document.querySelectorAll('[data-wipe]')) {
+			node.textContent = '';
 		}
-		clearInterval(_чТаймер);
-		_чТаймер = 0;
-		м_Настройки.Изменить('лПоказатьСтатистику', false);
+		clearInterval(_nTimer);
+		_nTimer = 0;
+		m_Settings.Change('bShowStats', false);
 	}
-	function ОбработатьПеретаскиваниеОкна(оПараметры) {
-		switch (оПараметры.чШаг) {
+	function HandleDragWindow(oParams) {
+		switch (oParams.nStep) {
 		  case 1:
-			const оСтиль = getComputedStyle(оПараметры.узТащится);
-			оПараметры._чНачальнаяX = Number.parseInt(оСтиль.left, 10);
-			оПараметры._чНачальнаяY = Number.parseInt(оСтиль.top, 10);
+			const oStyle = getComputedStyle(oParams.elDragging);
+			oParams._nInitialX = Number.parseInt(oStyle.left, 10);
+			oParams._nInitialY = Number.parseInt(oStyle.top, 10);
 			break;
 
 		  case 2:
-			оПараметры.узТащится.style.setProperty('--x', `${оПараметры._чНачальнаяX + оПараметры.чИзменениеX}px`);
-			оПараметры.узТащится.style.setProperty('--y', `${оПараметры._чНачальнаяY + оПараметры.чИзменениеY}px`);
+			oParams.elDragging.style.setProperty('--x', `${oParams._nInitialX + oParams.nChangeX}px`);
+			oParams.elDragging.style.setProperty('--y', `${oParams._nInitialY + oParams.nChangeY}px`);
 			break;
 
 		  case 3:
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	}
-	function Запустить() {
-		if (м_Настройки.Получить('лПоказатьСтатистику')) {
-			ОткрытьОкно();
+	function Start() {
+		if (m_Settings.Get('bShowStats')) {
+			OpenWindow();
 		}
 	}
-	function ОчиститьИсторию() {
-		if (_оИнтервалОбновления !== null) {
-			_оИнтервалОбновления.Очистить();
-			_оСегментовДобавлено.Очистить();
-			_оСекундДобавлено.Очистить();
-			_оТолщинаСегмента.Очистить();
-			_оТолщинаКанала.Очистить();
-			_оОжиданиеОтвета.Очистить();
-			_оНеПросмотрено.Очистить();
-			_чВремяПоследнегоОбновления = NaN;
+	function ClearHistory() {
+		if (_oIntervalUpdate !== null) {
+			_oIntervalUpdate.Clear();
+			_oSegmentsAdded.Clear();
+			_oSecondsAdded.Clear();
+			_oThroughputSegment.Clear();
+			_oThroughputChannel.Clear();
+			_oWaitingResponse.Clear();
+			_oNotWatched.Clear();
+			_nTimeLastUpdate = NaN;
 		}
-		ОбновитьЗначение('статистика-ошибокзагрузки', _кОшибокЗагрузки = 0, false);
-		ОбновитьЗначение('статистика-пропущенныхсегментов', _кПропущенныхСегментов = 0, false);
-		Узел('статистика-незагруженныхсегментов').textContent = _кНезагруженныхСегментов = 0;
-		ОбновитьЗначение('статистика-исчерпано', _кИсчерпанийБуфера = 0, false);
-		ОбновитьЗначение('статистика-переполнено', _кПереполненийБуфера = 0, false).nextElementSibling.nextElementSibling.textContent = (_чПропущеноВБуфере = 0).toFixed(1);
+		UpdateValue('stats-errorsdownload', _cErrorsDownload = 0, false);
+		UpdateValue('stats-skippedsegments', _cSkippedSegments = 0, false);
+		NodeById('stats-notloadedsegments').textContent = _cNotLoadedSegments = 0;
+		UpdateValue('stats-exhausted', _cUnderrunsBuffer = 0, false);
+		UpdateValue('stats-overflowed', _cOverflowsBuffer = 0, false).nextElementSibling.nextElementSibling.textContent = (_nSkippedInBuffer = 0).toFixed(1);
 	}
-	function ПолучитьTargetDuration() {
+	function GetTargetDuration() {
 		return _nTargetDuration;
 	}
-	function ПолучитьДлительностьКадраВСекундах() {
+	function GetDurationFrameInSeconds() {
 		return {
-			чМинимальная: Math.max(17, _чМинДлительностьВидеосемпла) / 1e3,
-			чМаксимальная: Math.min(1e3 / 25, _чМаксДлительностьВидеосемпла) / 1e3
+			nMin: Math.max(17, _nMinFrameDuration) / 1e3,
+			nMax: Math.min(1e3 / 25, _nMaxFrameDuration) / 1e3
 		};
 	}
-	function ПолучитьДанныеДляОтчета() {
+	function GetDataForReport() {
 		return {
-			ПараметрыВидео: Узел('статистика-разрешениевидео').textContent + ' ' + Узел('статистика-сжатиевидео').textContent,
-			ПараметрыЗвука: Узел('статистика-сжатиезвука').textContent,
-			ЗабракованныхСегментов: _кЗабракованныхСегментов,
-			ПропущенныхСегментов: _кПропущенныхСегментов,
-			ОшибокЗагрузки: _кОшибокЗагрузки,
-			НезагруженныхСегментов: _кНезагруженныхСегментов,
-			ПотерьВидео: _кПотерьВидео,
-			ПотерьЗвука: _кПотерьЗвука,
-			ИсчерпанийБуфера: _кИсчерпанийБуфера,
-			ИсчерпанийБуфераДосрочно: _кИсчерпанийБуфераДосрочно,
-			ПереполненийБуфера: _кПереполненийБуфера,
-			ПропущеноВБуфере: _чПропущеноВБуфере,
-			Реклама: `${_кКоличествоРекламы} ${получитьЧастотуРекламы()}`
+			ParamsVideo: NodeById('stats-resolutionvideo').textContent + ' ' + NodeById('stats-compressionvideo').textContent,
+			ParamsSound: NodeById('stats-compressionsound').textContent,
+			RejectedSegments: _cRejectedSegments,
+			SkippedSegments: _cSkippedSegments,
+			ErrorsDownload: _cErrorsDownload,
+			NotLoadedSegments: _cNotLoadedSegments,
+			LossesVideo: _cLossesVideo,
+			LossesSound: _cLossesSound,
+			UnderrunsBuffer: _cUnderrunsBuffer,
+			UnderrunsBufferEarly: _cUnderrunsBufferEarly,
+			OverflowsBuffer: _cOverflowsBuffer,
+			SkippedInBuffer: _nSkippedInBuffer,
+			Ads: `${_cCountAds} ${getRateAds()}`
 		};
 	}
-	function РазобранСписокСегментов(оСписок) {
-		_nTargetDuration = оСписок.nTargetDuration;
-		if (ОкноОткрыто()) {
-			if (оСписок.моСегменты.length !== 0) {
-				Узел('статистика-сервер').textContent = new URL(оСписок.моСегменты[оСписок.моСегменты.length - 1].сАдрес).host;
+	function ParsedListSegments(oList) {
+		_nTargetDuration = oList.nTargetDuration;
+		if (WindowOpen()) {
+			if (oList.aoSegments.length !== 0) {
+				NodeById('stats-server').textContent = new URL(oList.aoSegments[oList.aoSegments.length - 1].sUrl).host;
 			}
-			const чДлительностьСписка = оСписок.моСегменты.reduce((чСумма, {чДлительность}) => чСумма + чДлительность, 0);
-			Узел('статистика-список').textContent = `${оСписок.моСегменты.length} × ${(чДлительностьСписка / оСписок.моСегменты.length).toFixed(1)} = ${чДлительностьСписка.toFixed(1)} − ${оСписок.кРекламныхСегментов}`;
-			Узел('статистика-targetduration').textContent = оСписок.nTargetDuration;
+			const nDurationList = oList.aoSegments.reduce((nSum, {nDuration}) => nSum + nDuration, 0);
+			NodeById('stats-list').textContent = `${oList.aoSegments.length} × ${(nDurationList / oList.aoSegments.length).toFixed(1)} = ${nDurationList.toFixed(1)} − ${oList.cAdsSegments}`;
+			NodeById('stats-targetduration').textContent = oList.nTargetDuration;
 		}
 	}
-	function ДобавленыСегментыВОчередь(кСегментовДобавлено, кСекундДобавлено) {
-		if (ОкноОткрыто()) {
-			const чВремя = performance.now();
-			_оИнтервалОбновления.ДобавитьЧисло((чВремя - _чВремяПоследнегоОбновления) / 1e3);
-			_чВремяПоследнегоОбновления = чВремя;
-			_оСегментовДобавлено.ДобавитьЧисло(кСегментовДобавлено, ВыделитьСегментовДобавлено, ВыделитьСегментовДобавлено);
-			_оСекундДобавлено.ДобавитьЧисло(кСекундДобавлено);
+	function AddedSegmentsInQueue(cSegmentsAdded, cSecondsAdded) {
+		if (WindowOpen()) {
+			const nTime = performance.now();
+			_oIntervalUpdate.AddNum((nTime - _nTimeLastUpdate) / 1e3);
+			_nTimeLastUpdate = nTime;
+			_oSegmentsAdded.AddNum(cSegmentsAdded, HighlightSegmentsAdded, HighlightSegmentsAdded);
+			_oSecondsAdded.AddNum(cSecondsAdded);
 		}
 	}
-	function ПолученИсходныйСегмент() {
-		++_кИсходныхСегментов;
-		if (ОкноОткрыто()) {
-			document.getElementById('статистика-исходных').textContent = _кИсходныхСегментов;
+	function ReceivedRawSegment() {
+		++_cRawSegments;
+		if (WindowOpen()) {
+			document.getElementById('stats-raw').textContent = _cRawSegments;
 		}
 	}
-	function ЗабракованСегмент() {
-		++_кЗабракованныхСегментов;
-		if (ОкноОткрыто()) {
-			ОбновитьЗначение('статистика-забракованных', _кЗабракованныхСегментов, true);
+	function RejectedSegment() {
+		++_cRejectedSegments;
+		if (WindowOpen()) {
+			UpdateValue('stats-rejected', _cRejectedSegments, true);
 		}
 	}
-	function СкачаноНечто(кбСкачано) {
-		if (Number.isFinite(кбСкачано)) {
-			_кбВсегоСкачано += кбСкачано;
-			if (ОкноОткрыто()) {
-				document.getElementById('статистика-скачано').textContent = (_кбВсегоСкачано / 1024 / 1024).toFixed();
+	function DownloadedSomething(cbDownloaded) {
+		if (Number.isFinite(cbDownloaded)) {
+			_cbTotalDownloaded += cbDownloaded;
+			if (WindowOpen()) {
+				document.getElementById('stats-downloaded').textContent = (_cbTotalDownloaded / 1024 / 1024).toFixed();
 			}
 		}
 	}
-	function ЗагруженСегмент(чРазмерСегмента, чДлительностьСегмента, чДлительностьЗагрузки, чОжиданиеОтвета) {
-		if (ОкноОткрыто()) {
-			const чСредняяТолщинаСегмента = _оТолщинаСегмента.ДобавитьЧисло(чРазмерСегмента * 8 / 1e6 / чДлительностьСегмента);
-			чДлительностьЗагрузки /= 1e3;
-			_оТолщинаКанала.ДобавитьЧисло(чРазмерСегмента * 8 / 1e6 / чДлительностьЗагрузки, чДлительностьЗагрузки > чДлительностьСегмента, чЧисло => чЧисло < чСредняяТолщинаСегмента);
-			_оОжиданиеОтвета.ДобавитьЧисло(чОжиданиеОтвета / 1e3, ВыделитьОжиданиеОтвета, ВыделитьОжиданиеОтвета);
+	function LoadedSegment(nSizeSegment, nDurationSegment, nDurationDownload, nWaitingResponse) {
+		if (WindowOpen()) {
+			const nAvgThroughputSegment = _oThroughputSegment.AddNum(nSizeSegment * 8 / 1e6 / nDurationSegment);
+			nDurationDownload /= 1e3;
+			_oThroughputChannel.AddNum(nSizeSegment * 8 / 1e6 / nDurationDownload, nDurationDownload > nDurationSegment, nNum => nNum < nAvgThroughputSegment);
+			_oWaitingResponse.AddNum(nWaitingResponse / 1e3, HighlightWaitingResponse, HighlightWaitingResponse);
 		}
 	}
-	function НеЗагруженыСегменты(кНезагруженныхСегментов) {
-		Проверить(кНезагруженныхСегментов > 0);
-		_кОшибокЗагрузки++;
-		_кНезагруженныхСегментов += кНезагруженныхСегментов;
-		if (ОкноОткрыто()) {
-			ОбновитьЗначение('статистика-ошибокзагрузки', _кОшибокЗагрузки, true);
-			Узел('статистика-незагруженныхсегментов').textContent = _кНезагруженныхСегментов;
+	function SegmentsNotLoaded(cNotLoadedSegments) {
+		Check(cNotLoadedSegments > 0);
+		_cErrorsDownload++;
+		_cNotLoadedSegments += cNotLoadedSegments;
+		if (WindowOpen()) {
+			UpdateValue('stats-errorsdownload', _cErrorsDownload, true);
+			NodeById('stats-notloadedsegments').textContent = _cNotLoadedSegments;
 		}
 	}
-	function пропущеныСегменты(кПропущенныхСегментов) {
-		Проверить(кПропущенныхСегментов > 0);
-		_кПропущенныхСегментов++;
-		_кНезагруженныхСегментов += кПропущенныхСегментов;
-		if (ОкноОткрыто()) {
-			ОбновитьЗначение('статистика-пропущенныхсегментов', _кПропущенныхСегментов, true);
-			Узел('статистика-незагруженныхсегментов').textContent = _кНезагруженныхСегментов;
+	function skippedSegments(cSkippedSegments) {
+		Check(cSkippedSegments > 0);
+		_cSkippedSegments++;
+		_cNotLoadedSegments += cSkippedSegments;
+		if (WindowOpen()) {
+			UpdateValue('stats-skippedsegments', _cSkippedSegments, true);
+			NodeById('stats-notloadedsegments').textContent = _cNotLoadedSegments;
 		}
 	}
-	function ПолученПреобразованныйСегмент(оСегмент) {
-		const лОкноОткрыто = ОкноОткрыто();
-		const оДанные = оСегмент.пДанные;
-		if (оДанные.hasOwnProperty('мбМедиасегмент')) {
-			if (оСегмент.лРазрыв) {
-				if (оДанные.лЕстьВидео) {
-					let сСжатиеВидео = оДанные.сСжатиеВидео ? оДанные.сСжатиеВидео : 'H.264' + ` ${ПолучитьНазваниеПрофиляH264(оДанные.nProfileIndication, оДанные.nConstraintSetFlag)}` + ` L${(оДанные.nLevelIndication / 10).toFixed(1)}` + ` RF${оДанные.nMaxNumberReferenceFrames}`;
-					if (оДанные.чДиапазон !== -1) {
-						сСжатиеВидео += оДанные.чДиапазон === 0 ? ' 16-235' : ' 0-255';
+	function ReceivedConvertedSegment(oSegment) {
+		const bWindowOpen = WindowOpen();
+		const oData = oSegment.vData;
+		if (oData.hasOwnProperty('abMediaSegment')) {
+			if (oSegment.bDiscontinuity) {
+				if (oData.bHasVideo) {
+					let sCompressionVideo = oData.sCompressionVideo ? oData.sCompressionVideo : 'H.264' + ` ${GetTitleProfileH264(oData.nProfileIndication, oData.nConstraintSetFlag)}` + ` L${(oData.nLevelIndication / 10).toFixed(1)}` + ` RF${oData.nMaxNumberReferenceFrames}`;
+					if (oData.nRange !== -1) {
+						sCompressionVideo += oData.nRange === 0 ? ' 16-235' : ' 0-255';
 					}
-					if (оДанные.лЧересстрочное) {
-						сСжатиеВидео += ' чересстрочное';
+					if (oData.bInterlaced) {
+						sCompressionVideo += ' чересстрочное';
 					}
-					if (оДанные.чЧастотаКадров !== 0) {
-						сСжатиеВидео += ` ${оДанные.чЧастотаКадров < 0 ? '≈' : ''}${Math.abs(оДанные.чЧастотаКадров).toFixed(2)} ${Текст('J0140')}`;
+					if (oData.nFrameRate !== 0) {
+						sCompressionVideo += ` ${oData.nFrameRate < 0 ? '≈' : ''}${Math.abs(oData.nFrameRate).toFixed(2)} ${Text('J0140')}`;
 					}
-					Узел('статистика-сжатиевидео').textContent = сСжатиеВидео;
-					Узел('статистика-разрешениевидео').textContent = `${оДанные.чШиринаКартинки}x${оДанные.чВысотаКартинки}`;
+					NodeById('stats-compressionvideo').textContent = sCompressionVideo;
+					NodeById('stats-resolutionvideo').textContent = `${oData.nWidthPicture}x${oData.nHeightPicture}`;
 				} else {
-					Узел('статистика-сжатиевидео').textContent = '—';
-					Узел('статистика-разрешениевидео').textContent = '—';
+					NodeById('stats-compressionvideo').textContent = '—';
+					NodeById('stats-resolutionvideo').textContent = '—';
 				}
-				Узел('статистика-частотакадров').textContent = '';
-				if (оДанные.лЕстьЗвук) {
-					Узел('статистика-сжатиезвука').textContent = [ 'AAC-Main', 'AAC-LC', 'AAC-SSR', 'AAC-LTP' ][оДанные.nAudioObjectType - 1] + ` ${оДанные.чЧастотаДискретизации} ${Текст('J0141')}` + ` ${оДанные.чКоличествоКаналов} ${Текст('J0142')}`;
+				NodeById('stats-framerate').textContent = '';
+				if (oData.bHasSound) {
+					NodeById('stats-compressionsound').textContent = [ 'AAC-Main', 'AAC-LC', 'AAC-SSR', 'AAC-LTP' ][oData.nAudioObjectType - 1] + ` ${oData.nSampleRate} ${Text('J0141')}` + ` ${oData.nCountChannels} ${Text('J0142')}`;
 				} else {
-					Узел('статистика-сжатиезвука').textContent = '—';
+					NodeById('stats-compressionsound').textContent = '—';
 				}
-				Узел('статистика-битрейтзвука').textContent = '';
+				NodeById('stats-bitratesound').textContent = '';
 			}
-			if (Number.isFinite(оДанные.чСредняяДлительностьВидеоСемпла)) {
-				_чМинДлительностьВидеосемпла = оДанные.чМинДлительностьВидеоСемпла;
-				_чМаксДлительностьВидеосемпла = оДанные.чМаксДлительностьВидеоСемпла;
-				Проверить(_чМинДлительностьВидеосемпла <= _чМаксДлительностьВидеосемпла);
-				const чОтносительноеОтклонение = оДанные.чСредняяДлительностьВидеоСемпла / оДанные.чМаксДлительностьВидеоСемпла;
-				const чАбсолютноеОтклонение = оДанные.чМаксДлительностьВидеоСемпла - оДанные.чСредняяДлительностьВидеоСемпла;
-				if (чОтносительноеОтклонение <= ВЫДЕЛИТЬ_ПОТЕРЮ_ВИДЕО_ОТН && чАбсолютноеОтклонение >= ВЫДЕЛИТЬ_ПОТЕРЮ_ВИДЕО_АБС) {
-					м_Журнал.Ой(`[Статистика] Превышено отклонение длительности кадра в сегменте ${оСегмент.чНомер}` + ` СредняяДлительностьКадра=${м_Журнал.F0(оДанные.чСредняяДлительностьВидеоСемпла)}мс` + ` АбсолютноеОтклонение=${м_Журнал.F0(чАбсолютноеОтклонение)}мс` + ` ОтносительноеОтклонение=${м_Журнал.F2(чОтносительноеОтклонение)}`);
-					оДанные.лПотериВидео = true;
+			if (Number.isFinite(oData.nAvgDurationVideoSample)) {
+				_nMinFrameDuration = oData.nMinDurationVideoSample;
+				_nMaxFrameDuration = oData.nMaxDurationVideoSample;
+				Check(_nMinFrameDuration <= _nMaxFrameDuration);
+				const nRelativeDeviation = oData.nAvgDurationVideoSample / oData.nMaxDurationVideoSample;
+				const nAbsoluteDeviation = oData.nMaxDurationVideoSample - oData.nAvgDurationVideoSample;
+				if (nRelativeDeviation <= HIGHLIGHT_LOSS_VIDEO_REL && nAbsoluteDeviation >= HIGHLIGHT_LOSS_VIDEO_ABS) {
+					m_Log.Warn(`[Статистика] Превышено отклонение длительности кадра в сегменте ${oSegment.nNumber}` + ` СредняяДлительностьКадра=${m_Log.F0(oData.nAvgDurationVideoSample)}мс` + ` АбсолютноеОтклонение=${m_Log.F0(nAbsoluteDeviation)}мс` + ` ОтносительноеОтклонение=${m_Log.F2(nRelativeDeviation)}`);
+					oData.bLossVideo = true;
 				}
-				if (лОкноОткрыто) {
-					let сОтклонение = `@${(1e3 / оДанные.чСредняяДлительностьВидеоСемпла).toFixed(1)}`;
-					if (оДанные.чМаксДлительностьВидеоСемпла - оДанные.чМинДлительностьВидеоСемпла > 2) {
-						сОтклонение += ` −${(100 - оДанные.чСредняяДлительностьВидеоСемпла / оДанные.чМаксДлительностьВидеоСемпла * 100).toFixed()}%` + ` +${(оДанные.чСредняяДлительностьВидеоСемпла / оДанные.чМинДлительностьВидеоСемпла * 100 - 100).toFixed()}%`;
+				if (bWindowOpen) {
+					let sDeviation = `@${(1e3 / oData.nAvgDurationVideoSample).toFixed(1)}`;
+					if (oData.nMaxDurationVideoSample - oData.nMinDurationVideoSample > 2) {
+						sDeviation += ` −${(100 - oData.nAvgDurationVideoSample / oData.nMaxDurationVideoSample * 100).toFixed()}%` + ` +${(oData.nAvgDurationVideoSample / oData.nMinDurationVideoSample * 100 - 100).toFixed()}%`;
 					}
-					ОбновитьЗначение('статистика-частотакадров', сОтклонение, чОтносительноеОтклонение <= ВЫДЕЛИТЬ_ЧАСТОТУ_КАДРОВ);
+					UpdateValue('stats-framerate', sDeviation, nRelativeDeviation <= HIGHLIGHT_RATE_FRAMES);
 				}
 			}
-			if (Number.isFinite(оДанные.чБитрейтЗвука) && лОкноОткрыто) {
-				Узел('статистика-битрейтзвука').textContent = `${оДанные.чБитрейтЗвука.toFixed()} ${Текст('J0143')}`;
+			if (Number.isFinite(oData.nBitrateSound) && bWindowOpen) {
+				NodeById('stats-bitratesound').textContent = `${oData.nBitrateSound.toFixed()} ${Text('J0143')}`;
 			}
 		}
-		if (ЭтоЧисло(оДанные.чПреобразованЗа) && лОкноОткрыто) {
-			Узел('статистика-преобразованза').textContent = оДанные.чПреобразованЗа.toFixed();
+		if (IsNum(oData.nConvertedIn) && bWindowOpen) {
+			NodeById('stats-convertedin').textContent = oData.nConvertedIn.toFixed();
 		}
-		if (оДанные.лЗабраковано) {
-			ЗабракованСегмент();
+		if (oData.bRejected) {
+			RejectedSegment();
 		}
-		if (оДанные.лПотериВидео) {
-			++_кПотерьВидео;
-			if (лОкноОткрыто) {
-				ОбновитьЗначение('статистика-потерьвидео', _кПотерьВидео, true);
+		if (oData.bLossVideo) {
+			++_cLossesVideo;
+			if (bWindowOpen) {
+				UpdateValue('stats-lossesvideo', _cLossesVideo, true);
 			}
 		}
-		if (оДанные.лПотериЗвука) {
-			++_кПотерьЗвука;
-			if (лОкноОткрыто) {
-				ОбновитьЗначение('статистика-потерьзвука', _кПотерьЗвука, true);
+		if (oData.bLossSound) {
+			++_cLossesSound;
+			if (bWindowOpen) {
+				UpdateValue('stats-lossessound', _cLossesSound, true);
 			}
 		}
 	}
-	function обновитьЗаполненностьБуфера(чНеПросмотрено) {
-		if (ОкноОткрыто()) {
-			_оНеПросмотрено.ДобавитьЧисло(чНеПросмотрено, ВыделитьНеПросмотрено, ВыделитьНеПросмотрено);
+	function updateFullnessBuffer(nNotWatched) {
+		if (WindowOpen()) {
+			_oNotWatched.AddNum(nNotWatched, HighlightNotWatched, HighlightNotWatched);
 		}
 	}
-	function ИсчерпанБуферПроигрывателя(лДосрочно) {
-		++_кИсчерпанийБуфера;
-		if (лДосрочно) {
-			++_кИсчерпанийБуфераДосрочно;
+	function ExhaustedBufferPlayer(bEarly) {
+		++_cUnderrunsBuffer;
+		if (bEarly) {
+			++_cUnderrunsBufferEarly;
 		}
-		if (ОкноОткрыто()) {
-			ОбновитьЗначение('статистика-исчерпано', _кИсчерпанийБуфера, _кИсчерпанийБуфера >= ВЫДЕЛИТЬ_ИСЧЕРПАНИЕ_БУФЕРА);
+		if (WindowOpen()) {
+			UpdateValue('stats-exhausted', _cUnderrunsBuffer, _cUnderrunsBuffer >= HIGHLIGHT_UNDERRUN_BUFFER);
 		}
 	}
-	function получитьЧастотуРекламы() {
-		let сРезультат = '';
-		for (let ы = 0; ы < _мчНачалоРекламы.length; ++ы) {
-			if (ы !== 0) {
-				сРезультат += ` <${((_мчНачалоРекламы[ы] - _мчКонецРекламы[ы - 1]) / 1e3).toFixed()}> `;
+	function getRateAds() {
+		let sResult = '';
+		for (let ix = 0; ix < _anStartAds.length; ++ix) {
+			if (ix !== 0) {
+				sResult += ` <${((_anStartAds[ix] - _anEndAds[ix - 1]) / 1e3).toFixed()}> `;
 			}
-			if (ы < _мчКонецРекламы.length) {
-				сРезультат += ((_мчКонецРекламы[ы] - _мчНачалоРекламы[ы]) / 1e3).toFixed();
+			if (ix < _anEndAds.length) {
+				sResult += ((_anEndAds[ix] - _anStartAds[ix]) / 1e3).toFixed();
 			} else {
-				сРезультат += '?';
+				sResult += '?';
 			}
 		}
-		return сРезультат;
+		return sResult;
 	}
-	м_События.ДобавитьОбработчик('список-началорекламы', () => {
-		Проверить(_мчНачалоРекламы.length === _мчКонецРекламы.length);
-		_кКоличествоРекламы++;
-		_мчНачалоРекламы.push(performance.now());
-		if (ОкноОткрыто()) {
-			Узел('статистика-количестворекламы').textContent = _кКоличествоРекламы;
-			Узел('статистика-частотарекламы').textContent = получитьЧастотуРекламы();
+	m_Event.AddHandler('list-startads', () => {
+		Check(_anStartAds.length === _anEndAds.length);
+		_cCountAds++;
+		_anStartAds.push(performance.now());
+		if (WindowOpen()) {
+			NodeById('stats-countads').textContent = _cCountAds;
+			NodeById('stats-rateads').textContent = getRateAds();
 		}
 	});
-	м_События.ДобавитьОбработчик('список-конецрекламы', () => {
-		if (_мчНачалоРекламы.length !== _мчКонецРекламы.length) {
-			if (_мчКонецРекламы.length === РАЗМЕР_ИСТОРИИ_РЕКЛАМЫ) {
-				_мчНачалоРекламы.shift();
-				_мчКонецРекламы.shift();
+	m_Event.AddHandler('list-endads', () => {
+		if (_anStartAds.length !== _anEndAds.length) {
+			if (_anEndAds.length === SIZE_HISTORY_ADS) {
+				_anStartAds.shift();
+				_anEndAds.shift();
 			}
-			_мчКонецРекламы.push(performance.now());
-			if (ОкноОткрыто()) {
-				Узел('статистика-частотарекламы').textContent = получитьЧастотуРекламы();
+			_anEndAds.push(performance.now());
+			if (WindowOpen()) {
+				NodeById('stats-rateads').textContent = getRateAds();
 			}
 		}
 	});
-	м_События.ДобавитьОбработчик('проигрыватель-переполненбуфер', чПропущено => {
-		++_кПереполненийБуфера;
-		_чПропущеноВБуфере += чПропущено;
-		if (ОкноОткрыто()) {
-			ОбновитьЗначение('статистика-переполнено', _кПереполненийБуфера, true).nextElementSibling.nextElementSibling.textContent = _чПропущеноВБуфере.toFixed(1);
+	m_Event.AddHandler('playerbox-overflowedbuffer', nSkipped => {
+		++_cOverflowsBuffer;
+		_nSkippedInBuffer += nSkipped;
+		if (WindowOpen()) {
+			UpdateValue('stats-overflowed', _cOverflowsBuffer, true).nextElementSibling.nextElementSibling.textContent = _nSkippedInBuffer.toFixed(1);
 		}
 	});
-	м_События.ДобавитьОбработчик('управление-изменилосьсостояние', чСостояние => {
-		if (чСостояние === СОСТОЯНИЕ_ЗАПУСК) {
-			ОчиститьИсторию();
+	m_Event.AddHandler('control-changedstate', nState => {
+		if (nState === STATE_START) {
+			ClearHistory();
 		}
 	});
-	м_События.ДобавитьОбработчик('список-выбранварианттрансляции', ([моВарианты]) => {
-		if (моВарианты) {
-			ОчиститьИсторию();
+	m_Event.AddHandler('list-selectedvariantbroadcast', ([aoVariants]) => {
+		if (aoVariants) {
+			ClearHistory();
 		}
 	});
 	return {
-		Запустить,
-		ОкноОткрыто,
-		ОткрытьОкно,
-		ЗакрытьОкно,
-		ОбновитьЗначение,
-		ОчиститьИсторию,
-		ПолучитьTargetDuration,
-		ПолучитьДлительностьКадраВСекундах,
-		ПолучитьДанныеДляОтчета,
-		РазобранСписокСегментов,
-		ДобавленыСегментыВОчередь,
-		ПолученИсходныйСегмент,
-		ЗабракованСегмент,
-		СкачаноНечто,
-		ЗагруженСегмент,
-		НеЗагруженыСегменты,
-		пропущеныСегменты,
-		ПолученПреобразованныйСегмент,
-		обновитьЗаполненностьБуфера,
-		ИсчерпанБуферПроигрывателя
+		Start,
+		WindowOpen,
+		OpenWindow,
+		CloseWindow,
+		UpdateValue,
+		ClearHistory,
+		GetTargetDuration,
+		GetDurationFrameInSeconds,
+		GetDataForReport,
+		ParsedListSegments,
+		AddedSegmentsInQueue,
+		ReceivedRawSegment,
+		RejectedSegment,
+		DownloadedSomething,
+		LoadedSegment,
+		SegmentsNotLoaded,
+		skippedSegments,
+		ReceivedConvertedSegment,
+		updateFullnessBuffer,
+		ExhaustedBufferPlayer
 	};
 })();
 
-const м_Окно = (() => {
-	function получитьОткрытое() {
-		return document.body.getAttribute('data-окно-открыто') || '';
+const m_Window = (() => {
+	function getOpen() {
+		return document.body.getAttribute('data-wnd-opened') || '';
 	}
-	function открытьОкно(сИдОкна) {
-		const элОкно = Узел(сИдОкна);
-		Проверить(элОкно.classList.contains('окно'));
-		элОкно.classList.add('окнооткрыто', 'анимацияокна');
-		document.body.setAttribute('data-окно-открыто', сИдОкна);
-		м_События.ПослатьСобытие(`окно-открыто-${сИдОкна}`);
+	function openWindow(sIdWindow) {
+		const elemWindow = NodeById(sIdWindow);
+		Check(elemWindow.classList.contains('wnd'));
+		elemWindow.classList.add('windowopen', 'animationwindow');
+		document.body.setAttribute('data-wnd-opened', sIdWindow);
+		m_Event.PostEvent(`wnd-opened-${sIdWindow}`);
 	}
-	function закрытьОкно(сИдОкна, лСАнимацией = true) {
-		const элОкно = Узел(сИдОкна);
-		Проверить(элОкно.classList.contains('окно'));
-		элОкно.classList.remove('окнооткрыто');
-		элОкно.classList.toggle('анимацияокна', лСАнимацией);
-		document.body.removeAttribute('data-окно-открыто');
-		м_События.ПослатьСобытие(`окно-закрыто-${сИдОкна}`);
+	function closeWindow(sIdWindow, bWithAnimation = true) {
+		const elemWindow = NodeById(sIdWindow);
+		Check(elemWindow.classList.contains('wnd'));
+		elemWindow.classList.remove('windowopen');
+		elemWindow.classList.toggle('animationwindow', bWithAnimation);
+		document.body.removeAttribute('data-wnd-opened');
+		m_Event.PostEvent(`wnd-closed-${sIdWindow}`);
 	}
-	function открыть(сИдОкна) {
-		Проверить(ЭтоНепустаяСтрока(сИдОкна));
-		const сИдОткрытогоОкна = получитьОткрытое();
-		if (сИдОкна === сИдОткрытогоОкна) {
+	function doOpen(sIdWindow) {
+		Check(IsNonEmptyString(sIdWindow));
+		const sIdOpenWindow = getOpen();
+		if (sIdWindow === sIdOpenWindow) {
 			return false;
 		}
-		if (сИдОткрытогоОкна) {
-			закрытьОкно(сИдОткрытогоОкна);
+		if (sIdOpenWindow) {
+			closeWindow(sIdOpenWindow);
 		}
-		открытьОкно(сИдОкна);
+		openWindow(sIdWindow);
 		return true;
 	}
-	function закрыть(лСАнимацией = true) {
-		const сИдОткрытогоОкна = получитьОткрытое();
-		if (сИдОткрытогоОкна) {
-			закрытьОкно(сИдОткрытогоОкна, лСАнимацией);
+	function doClose(bWithAnimation = true) {
+		const sIdOpenWindow = getOpen();
+		if (sIdOpenWindow) {
+			closeWindow(sIdOpenWindow, bWithAnimation);
 		}
 	}
-	function переключить(сИдОкна) {
-		открыть(сИдОкна) || закрытьОкно(сИдОкна);
+	function flip(sIdWindow) {
+		doOpen(sIdWindow) || closeWindow(sIdWindow);
 	}
-	function настроитьИндикаторПрокрутки(пПрокрутка) {
-		const элПрокрутка = Узел(пПрокрутка);
-		элПрокрутка.scrollTop = 0;
-		обновитьИндикаторПрокрутки(элПрокрутка);
+	function configureIndicatorScroll(vScroll) {
+		const elemScroll = NodeById(vScroll);
+		elemScroll.scrollTop = 0;
+		updateIndicatorScroll(elemScroll);
 	}
-	function обновитьИндикаторПрокрутки(элПрокрутка) {
-		const лПоказать = !этотЭлементПолностьюПрокручен(элПрокрутка);
-		ПоказатьЭлемент(Узел(`индикаторпрокрутки-${элПрокрутка.id}`), лПоказать);
-		элПрокрутка[лПоказать ? 'addEventListener' : 'removeEventListener']('scroll', обработатьПрокрутку);
+	function updateIndicatorScroll(elemScroll) {
+		const bShow = !thisElementFullyScrolled(elemScroll);
+		ShowElement(NodeById(`indicatorscroll-${elemScroll.id}`), bShow);
+		elemScroll[bShow ? 'addEventListener' : 'removeEventListener']('scroll', handleScroll);
 	}
-	const обработатьПрокрутку = ДобавитьОбработчикИсключений(оСобытие => {
-		обновитьИндикаторПрокрутки(оСобытие.target);
+	const handleScroll = AddHandlerExceptions(oEvent => {
+		updateIndicatorScroll(oEvent.target);
 	});
-	м_События.ДобавитьОбработчик('управление-левыйщелчок', ({target: элЩелчок}) => {
-		const сИдОкна = элЩелчок.getAttribute('data-окно-переключить');
-		if (сИдОкна) {
-			переключить(сИдОкна);
+	m_Event.AddHandler('control-leftclick', ({target: elemClick}) => {
+		const sIdWindow = elemClick.getAttribute('data-wnd-flip');
+		if (sIdWindow) {
+			flip(sIdWindow);
 			return;
 		}
-		const сИдОткрытогоОкна = получитьОткрытое();
-		if (сИдОткрытогоОкна && !Узел(сИдОткрытогоОкна).contains(элЩелчок) && Узел('проигрыватель').contains(элЩелчок)) {
-			закрытьОкно(сИдОткрытогоОкна);
+		const sIdOpenWindow = getOpen();
+		if (sIdOpenWindow && !NodeById(sIdOpenWindow).contains(elemClick) && NodeById('playerbox').contains(elemClick)) {
+			closeWindow(sIdOpenWindow);
 		}
 	});
 	return {
-		открыть,
-		закрыть,
-		переключить,
-		настроитьИндикаторПрокрутки
+		doOpen,
+		doClose,
+		flip,
+		configureIndicatorScroll
 	};
 })();
 
-const м_Меню = (() => {
-	function задатьДоступностьПункта(пПункт, лДоступен) {
-		Узел(пПункт).tabIndex = лДоступен ? 0 : -1;
+const m_Menu = (() => {
+	function setAvailabilityItem(vItem, bAvailable) {
+		NodeById(vItem).tabIndex = bAvailable ? 0 : -1;
 	}
-	Узел('глаз').addEventListener('contextmenu', оСобытие => {
-		оСобытие.preventDefault();
-		м_Окно.переключить('главноеменю');
+	NodeById('eye').addEventListener('contextmenu', oEvent => {
+		oEvent.preventDefault();
+		m_Window.flip('mainmenu');
 	});
-	м_События.ДобавитьОбработчик('управление-левыйщелчок', оСобытие => {
-		if (оСобытие.target.classList.contains('меню-пункт')) {
-			м_Окно.закрыть(false);
+	m_Event.AddHandler('control-leftclick', oEvent => {
+		if (oEvent.target.classList.contains('menubox-menuitem')) {
+			m_Window.doClose(false);
 		}
 	});
 	return {
-		задатьДоступностьПункта
+		setAvailabilityItem
 	};
 })();
 
-const м_ПолноэкранныйРежим = (() => {
+const m_FullscreenMode = (() => {
 	let _sRequestFullscreen = 'requestFullscreen';
 	let _sExitFullscreen = 'exitFullscreen';
 	let _sFullscreenElement = 'fullscreenElement';
@@ -1641,1010 +1641,1010 @@ const м_ПолноэкранныйРежим = (() => {
 		_sFullscreenElement = 'mozFullScreenElement';
 		_sFullscreenchange = 'mozfullscreenchange';
 	}
-	const ОбработатьИзменениеРежима = ДобавитьОбработчикИсключений(() => {
-		м_События.ПослатьСобытие('полноэкранныйрежим-изменен', Обновить());
+	const HandleChangeMode = AddHandlerExceptions(() => {
+		m_Event.PostEvent('fullscreenmode-changed', Update());
 	});
-	const ОбработатьДвойнойЩелчок = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.button === ЛЕВАЯ_КНОПКА) {
-			оСобытие.preventDefault();
-			Переключить();
+	const HandleDoubleClick = AddHandlerExceptions(oEvent => {
+		if (oEvent.button === LEFT_BUTTON) {
+			oEvent.preventDefault();
+			Toggle();
 		}
 	});
-	function ПолучитьЭлемент() {
-		return Узел('проигрывательичат');
+	function GetElement() {
+		return NodeById('playerandchat');
 	}
-	function Включен() {
+	function Enabled() {
 		return !!document[_sFullscreenElement];
 	}
-	function Обновить() {
-		const лВключен = Включен();
-		м_Журнал.Окак(`[ПолноэкранныйРежим] Режим включен: ${лВключен}`);
-		ИзменитьКнопку('переключитьполноэкранный', лВключен);
-		return лВключен;
+	function Update() {
+		const bEnabled = Enabled();
+		m_Log.Notice(`[ПолноэкранныйРежим] Режим включен: ${bEnabled}`);
+		ChangeButton('togglefullscreen', bEnabled);
+		return bEnabled;
 	}
-	function Включить() {
-		if (Включен()) {
+	function Enable() {
+		if (Enabled()) {
 			return false;
 		}
-		м_Журнал.Вот('[ПолноэкранныйРежим] Включаю режим');
-		м_Автоскрытие.Скрыть(false);
-		м_КартинкаВКартинке.отключить();
-		ПолучитьЭлемент()[_sRequestFullscreen]();
+		m_Log.Info('[ПолноэкранныйРежим] Включаю режим');
+		m_AutoHide.Hide(false);
+		m_PictureInPicture.turnoff();
+		GetElement()[_sRequestFullscreen]();
 		return true;
 	}
-	function Отключить() {
-		if (!Включен()) {
+	function TurnOff() {
+		if (!Enabled()) {
 			return false;
 		}
-		м_Журнал.Вот('[ПолноэкранныйРежим] Отключаю режим');
-		м_Автоскрытие.Скрыть(false);
+		m_Log.Info('[ПолноэкранныйРежим] Отключаю режим');
+		m_AutoHide.Hide(false);
 		document[_sExitFullscreen]();
 		return true;
 	}
-	function Переключить() {
-		Включить() || Отключить();
+	function Toggle() {
+		Enable() || TurnOff();
 	}
-	document.addEventListener(_sFullscreenchange, ОбработатьИзменениеРежима);
-	Узел('глаз').addEventListener('dblclick', ОбработатьДвойнойЩелчок);
-	Обновить();
+	document.addEventListener(_sFullscreenchange, HandleChangeMode);
+	NodeById('eye').addEventListener('dblclick', HandleDoubleClick);
+	Update();
 	return {
-		Включен,
-		Отключить,
-		Переключить,
-		ПолучитьЭлемент
+		Enabled,
+		TurnOff,
+		Toggle,
+		GetElement
 	};
 })();
 
-const м_КартинкаВКартинке = (() => {
+const m_PictureInPicture = (() => {
 	let _oMediaElement = null;
-	const обработатьИзменениеРежима = ДобавитьОбработчикИсключений(() => {
-		обновить();
+	const handleChangeMode = AddHandlerExceptions(() => {
+		refresh();
 	});
-	function включен() {
+	function enabled() {
 		return Boolean(document.pictureInPictureElement);
 	}
-	function обновить() {
-		const лВключен = включен();
-		м_Журнал.Окак(`[КартинкаВКартинке] Режим включен: ${лВключен}`);
-		ИзменитьКнопку('переключитькартинкавкартинке', лВключен);
+	function refresh() {
+		const bEnabled = enabled();
+		m_Log.Notice(`[КартинкаВКартинке] Режим включен: ${bEnabled}`);
+		ChangeButton('togglepictureinpicture', bEnabled);
 	}
-	function включить() {
-		if (включен()) {
+	function enable() {
+		if (enabled()) {
 			return false;
 		}
-		м_Журнал.Вот('[КартинкаВКартинке] Включаю режим');
-		м_ПолноэкранныйРежим.Отключить();
+		m_Log.Info('[КартинкаВКартинке] Включаю режим');
+		m_FullscreenMode.TurnOff();
 		_oMediaElement.requestPictureInPicture();
 		return true;
 	}
-	function отключить() {
-		if (!включен()) {
+	function turnoff() {
+		if (!enabled()) {
 			return false;
 		}
-		м_Журнал.Вот('[КартинкаВКартинке] Отключаю режим');
+		m_Log.Info('[КартинкаВКартинке] Отключаю режим');
 		document.exitPictureInPicture();
 		return true;
 	}
-	function переключить() {
-		_oMediaElement && !document.body.classList.contains('нетвидео') && (включить() || отключить());
+	function flip() {
+		_oMediaElement && !document.body.classList.contains('novideo') && (enable() || turnoff());
 	}
-	function запустить(oMediaElement) {
+	function launch(oMediaElement) {
 		if (!document.pictureInPictureEnabled || oMediaElement.disablePictureInPicture) {
-			м_Журнал.Ой(`[КартинкаВКартинке] pictureInPictureEnabled=${document.pictureInPictureEnabled} disablePictureInPicture=${oMediaElement.disablePictureInPicture}`);
+			m_Log.Warn(`[КартинкаВКартинке] pictureInPictureEnabled=${document.pictureInPictureEnabled} disablePictureInPicture=${oMediaElement.disablePictureInPicture}`);
 			return;
 		}
 		_oMediaElement = oMediaElement;
-		oMediaElement.addEventListener('enterpictureinpicture', обработатьИзменениеРежима);
-		oMediaElement.addEventListener('leavepictureinpicture', обработатьИзменениеРежима);
-		обновить();
-		ПоказатьЭлемент('переключитькартинкавкартинке', true);
+		oMediaElement.addEventListener('enterpictureinpicture', handleChangeMode);
+		oMediaElement.addEventListener('leavepictureinpicture', handleChangeMode);
+		refresh();
+		ShowElement('togglepictureinpicture', true);
 	}
 	return {
-		запустить,
-		отключить,
-		переключить
+		launch,
+		turnoff,
+		flip
 	};
 })();
 
-const м_Тащилка = (() => {
-	const МИН_ИНТЕРВАЛ_ПЕРЕТАСКИВАНИЯ = 45;
-	let _чИдУказателя = NaN;
-	let _оПараметры = null;
-	let _чВремяПоследнегоПеретаскивания;
-	let _чНачальнаяX, _чНачальнаяY;
-	let _чПоследняяX, _чПоследняяY;
-	function Параметры(узНажат, узТащится) {
-		this.узНажат = узНажат;
-		this.узТащится = узТащится;
-		this.чШаг = 1;
-		this.лОтмена = false;
-		this.лИзмениласьX = false;
-		this.лИзмениласьY = false;
-		this.чИзменениеX = 0;
-		this.чИзменениеY = 0;
+const m_Dragger = (() => {
+	const MIN_INTERVAL_DRAG = 45;
+	let _nIdPointer = NaN;
+	let _oParams = null;
+	let _nTimeLastDrag;
+	let _nInitialX, _nInitialY;
+	let _nLastX, _nLastY;
+	function Params(elPressed, elDragging) {
+		this.elPressed = elPressed;
+		this.elDragging = elDragging;
+		this.nStep = 1;
+		this.bCancel = false;
+		this.bChangedX = false;
+		this.bChangedY = false;
+		this.nChangeX = 0;
+		this.nChangeY = 0;
 	}
-	const ОбработатьPointerDown = создатьОбработчикСобытийЭлемента(оСобытие => {
-		if (!Number.isNaN(_чИдУказателя) || оСобытие.button !== ЛЕВАЯ_КНОПКА) {
+	const HandlePointerDown = createHandlerEventsElement(oEvent => {
+		if (!Number.isNaN(_nIdPointer) || oEvent.button !== LEFT_BUTTON) {
 			return;
 		}
-		const узНажат = оСобытие.target.closest('[data-тащилка]');
-		if (узНажат === null) {
+		const elPressed = oEvent.target.closest('[data-dragger]');
+		if (elPressed === null) {
 			return;
 		}
-		const идТащится = узНажат.getAttribute('data-тащилка');
-		_чИдУказателя = оСобытие.pointerId;
-		_оПараметры = new Параметры(узНажат, Узел(идТащится));
-		_чВремяПоследнегоПеретаскивания = 0;
-		_чНачальнаяX = _чПоследняяX = оСобытие.clientX;
-		_чНачальнаяY = _чПоследняяY = оСобытие.clientY;
-		м_Журнал.Окак(`[Тащилка] Начинаю перетаскивать ${идТащится} X=${_чНачальнаяX} Y=${_чНачальнаяY} id=${_чИдУказателя} type=${оСобытие.pointerType} primary=${оСобытие.isPrimary}`);
-		document.addEventListener('pointermove', ОбработатьPointerMove, ПАССИВНЫЙ_ОБРАБОТЧИК);
-		document.addEventListener('pointerup', ОбработатьPointerUpИPointerCancel, ПАССИВНЫЙ_ОБРАБОТЧИК);
-		document.addEventListener('pointercancel', ОбработатьPointerUpИPointerCancel);
-		м_События.ДобавитьОбработчик('фокусник-изменилосьсостояние', ОбработатьПокиданиеВкладки);
-		const перехват = ПолучитьЭлементПерехватчик();
-		перехват.setAttribute('data-тащилка-событиявводадля', идТащится);
-		перехват.style.setProperty('cursor', getComputedStyle(узНажат).cursor, 'important');
-		перехват.classList.add('тащилка-перехват');
-		_оПараметры.узТащится.classList.add('тащилка');
-		м_События.ПослатьСобытие(`тащилка-перетаскивание-${идТащится}`, _оПараметры);
+		const idDragging = elPressed.getAttribute('data-dragger');
+		_nIdPointer = oEvent.pointerId;
+		_oParams = new Params(elPressed, NodeById(idDragging));
+		_nTimeLastDrag = 0;
+		_nInitialX = _nLastX = oEvent.clientX;
+		_nInitialY = _nLastY = oEvent.clientY;
+		m_Log.Notice(`[Тащилка] Начинаю перетаскивать ${idDragging} X=${_nInitialX} Y=${_nInitialY} id=${_nIdPointer} type=${oEvent.pointerType} primary=${oEvent.isPrimary}`);
+		document.addEventListener('pointermove', HandlePointerMove, PASSIVE_HANDLER);
+		document.addEventListener('pointerup', HandlePointerUpAndPointerCancel, PASSIVE_HANDLER);
+		document.addEventListener('pointercancel', HandlePointerUpAndPointerCancel);
+		m_Event.AddHandler('magician-changedstate', HandleLeaveTab);
+		const intercept = GetElementInterceptor();
+		intercept.setAttribute('data-dragger-evententryfor', idDragging);
+		intercept.style.setProperty('cursor', getComputedStyle(elPressed).cursor, 'important');
+		intercept.classList.add('dragger-intercept');
+		_oParams.elDragging.classList.add('dragger');
+		m_Event.PostEvent(`dragger-drag-${idDragging}`, _oParams);
 	});
-	const ОбработатьPointerMove = ДобавитьОбработчикИсключений(оСобытие => {
-		if (_чИдУказателя === оСобытие.pointerId) {
-			if ((оСобытие.buttons & НАЖАТА_ЛЕВАЯ_КНОПКА) == 0) {
-				ЗавершитьПеретаскивание('кнопка отпущена');
+	const HandlePointerMove = AddHandlerExceptions(oEvent => {
+		if (_nIdPointer === oEvent.pointerId) {
+			if ((oEvent.buttons & PRESSED_LEFT_BUTTON) == 0) {
+				FinishDrag('кнопка отпущена');
 			} else {
-				const чВремя = performance.now();
-				if (чВремя - _чВремяПоследнегоПеретаскивания >= МИН_ИНТЕРВАЛ_ПЕРЕТАСКИВАНИЯ) {
-					_чВремяПоследнегоПеретаскивания = чВремя;
-					_оПараметры.лИзмениласьX = _чПоследняяX !== оСобытие.clientX;
-					_оПараметры.лИзмениласьY = _чПоследняяY !== оСобытие.clientY;
-					if (_оПараметры.лИзмениласьX || _оПараметры.лИзмениласьY) {
-						_чПоследняяX = оСобытие.clientX;
-						_чПоследняяY = оСобытие.clientY;
-						_оПараметры.чШаг = 2;
-						_оПараметры.чИзменениеX = _чПоследняяX - _чНачальнаяX;
-						_оПараметры.чИзменениеY = _чПоследняяY - _чНачальнаяY;
-						м_События.ПослатьСобытие(`тащилка-перетаскивание-${_оПараметры.узТащится.id}`, _оПараметры);
+				const nTime = performance.now();
+				if (nTime - _nTimeLastDrag >= MIN_INTERVAL_DRAG) {
+					_nTimeLastDrag = nTime;
+					_oParams.bChangedX = _nLastX !== oEvent.clientX;
+					_oParams.bChangedY = _nLastY !== oEvent.clientY;
+					if (_oParams.bChangedX || _oParams.bChangedY) {
+						_nLastX = oEvent.clientX;
+						_nLastY = oEvent.clientY;
+						_oParams.nStep = 2;
+						_oParams.nChangeX = _nLastX - _nInitialX;
+						_oParams.nChangeY = _nLastY - _nInitialY;
+						m_Event.PostEvent(`dragger-drag-${_oParams.elDragging.id}`, _oParams);
 					}
 				}
 			}
 		}
 	});
-	const ОбработатьPointerUpИPointerCancel = ДобавитьОбработчикИсключений(оСобытие => {
-		if (_чИдУказателя === оСобытие.pointerId) {
-			ЗавершитьПеретаскивание(оСобытие.type);
+	const HandlePointerUpAndPointerCancel = AddHandlerExceptions(oEvent => {
+		if (_nIdPointer === oEvent.pointerId) {
+			FinishDrag(oEvent.type);
 		}
 	});
-	function ОбработатьПокиданиеВкладки({лАктивен}) {
-		if (!лАктивен) {
-			ЗавершитьПеретаскивание('вкладка неактивна');
+	function HandleLeaveTab({bActive}) {
+		if (!bActive) {
+			FinishDrag('вкладка неактивна');
 		}
 	}
-	function ОтменитьПеретаскивание(сИдУзла) {
-		Проверить(сИдУзла === void 0 || ЭтоНепустаяСтрока(сИдУзла));
-		if (!Number.isNaN(_чИдУказателя) && (сИдУзла === void 0 || сИдУзла === _оПараметры.узТащится.id)) {
-			_оПараметры.лОтмена = true;
-			ЗавершитьПеретаскивание('операция отменена');
+	function CancelDrag(sIdNode) {
+		Check(sIdNode === void 0 || IsNonEmptyString(sIdNode));
+		if (!Number.isNaN(_nIdPointer) && (sIdNode === void 0 || sIdNode === _oParams.elDragging.id)) {
+			_oParams.bCancel = true;
+			FinishDrag('операция отменена');
 		}
 	}
-	function ЗавершитьПеретаскивание(сПричина) {
-		if (_оПараметры.чШаг !== 3) {
-			м_Журнал.Окак(`[Тащилка] Заканчиваю перетаскивание: ${сПричина} X=${_чПоследняяX} Y=${_чПоследняяY}`);
-			_оПараметры.чШаг = 3;
-			м_События.ПослатьСобытие(`тащилка-перетаскивание-${_оПараметры.узТащится.id}`, _оПараметры);
-			const перехват = ПолучитьЭлементПерехватчик();
-			перехват.style.removeProperty('cursor');
-			перехват.classList.remove('тащилка-перехват');
-			_оПараметры.узТащится.classList.remove('тащилка');
-			document.removeEventListener('pointermove', ОбработатьPointerMove, ПАССИВНЫЙ_ОБРАБОТЧИК);
-			document.removeEventListener('pointerup', ОбработатьPointerUpИPointerCancel, ПАССИВНЫЙ_ОБРАБОТЧИК);
-			document.removeEventListener('pointercancel', ОбработатьPointerUpИPointerCancel);
-			м_События.УдалитьОбработчик('фокусник-изменилосьсостояние', ОбработатьПокиданиеВкладки);
-			_чИдУказателя = NaN;
-			_оПараметры = null;
+	function FinishDrag(sReason) {
+		if (_oParams.nStep !== 3) {
+			m_Log.Notice(`[Тащилка] Заканчиваю перетаскивание: ${sReason} X=${_nLastX} Y=${_nLastY}`);
+			_oParams.nStep = 3;
+			m_Event.PostEvent(`dragger-drag-${_oParams.elDragging.id}`, _oParams);
+			const intercept = GetElementInterceptor();
+			intercept.style.removeProperty('cursor');
+			intercept.classList.remove('dragger-intercept');
+			_oParams.elDragging.classList.remove('dragger');
+			document.removeEventListener('pointermove', HandlePointerMove, PASSIVE_HANDLER);
+			document.removeEventListener('pointerup', HandlePointerUpAndPointerCancel, PASSIVE_HANDLER);
+			document.removeEventListener('pointercancel', HandlePointerUpAndPointerCancel);
+			m_Event.RemoveHandler('magician-changedstate', HandleLeaveTab);
+			_nIdPointer = NaN;
+			_oParams = null;
 		}
 	}
-	function ПолучитьЭлементПерехватчик() {
-		return м_ПолноэкранныйРежим.ПолучитьЭлемент();
+	function GetElementInterceptor() {
+		return m_FullscreenMode.GetElement();
 	}
-	document.addEventListener('pointerdown', ОбработатьPointerDown, ПАССИВНЫЙ_ОБРАБОТЧИК);
+	document.addEventListener('pointerdown', HandlePointerDown, PASSIVE_HANDLER);
 	return {
-		ОтменитьПеретаскивание,
-		ПолучитьЭлементПерехватчик
+		CancelDrag,
+		GetElementInterceptor
 	};
 })();
 
-const м_Автоскрытие = (() => {
-	const МИН_ИНТЕРВАЛ_ДВИЖЕНИЯ = 150;
-	const ПОРОГ_ДВИЖЕНИЯ = 3;
-	const _узАвтоскрытие = document.getElementById('проигрыватель');
-	let _чТаймер = 0;
-	let _чСкрытьПосле = 0;
-	let _чНеПоказыватьДо = 0;
-	let _чЭкранX = 0, _чЭкранY = 0;
-	let _чКлиентX = 0, _чКлиентY = 0;
-	let _чИдТаймераВыбораСкорости = 0;
-	function Показать() {
-		if (_чТаймер === 0) {
-			document.body.classList.remove('автоскрытие');
-			document.body.classList.add('анимацияпанели');
-			_чТаймер = setTimeout(обработатьТаймер, м_Настройки.Получить('чИнтервалАвтоскрытия') * 1e3);
-			_чСкрытьПосле = _чНеПоказыватьДо = 0;
+const m_AutoHide = (() => {
+	const MIN_INTERVAL_MOVE = 150;
+	const THRESHOLD_MOVE = 3;
+	const _elAutoHide = document.getElementById('playerbox');
+	let _nTimer = 0;
+	let _nHideAfter = 0;
+	let _nNotDisplayTo = 0;
+	let _nScreenX = 0, _nScreenY = 0;
+	let _nClientX = 0, _nClientY = 0;
+	let _nIdTimerChoiceSpeed = 0;
+	function Show() {
+		if (_nTimer === 0) {
+			document.body.classList.remove('autohide');
+			document.body.classList.add('animationpanel');
+			_nTimer = setTimeout(handleTimer, m_Settings.Get('nIntervalAutoHide') * 1e3);
+			_nHideAfter = _nNotDisplayTo = 0;
 		} else {
-			_чСкрытьПосле = performance.now() + м_Настройки.Получить('чИнтервалАвтоскрытия') * 1e3;
+			_nHideAfter = performance.now() + m_Settings.Get('nIntervalAutoHide') * 1e3;
 		}
 	}
-	function Скрыть(лСАнимацией = true) {
-		if (_чТаймер !== 0) {
-			clearTimeout(_чТаймер);
-			_чТаймер = 0;
-			document.body.classList.add('автоскрытие');
+	function Hide(bWithAnimation = true) {
+		if (_nTimer !== 0) {
+			clearTimeout(_nTimer);
+			_nTimer = 0;
+			document.body.classList.add('autohide');
 		}
-		document.body.classList.toggle('анимацияпанели', лСАнимацией);
-		if (!лСАнимацией) {
+		document.body.classList.toggle('animationpanel', bWithAnimation);
+		if (!bWithAnimation) {
 			document.body.clientTop;
-			document.body.classList.add('анимацияпанели');
-			_чНеПоказыватьДо = performance.now() + 500;
+			document.body.classList.add('animationpanel');
+			_nNotDisplayTo = performance.now() + 500;
 		}
 	}
-	const обработатьТаймер = ДобавитьОбработчикИсключений(() => {
-		Проверить(_чТаймер !== 0);
-		const чСкрытьЧерез = _чСкрытьПосле - performance.now();
-		if (чСкрытьЧерез > 50) {
-			_чТаймер = setTimeout(обработатьТаймер, чСкрытьЧерез);
-			_чСкрытьПосле = 0;
+	const handleTimer = AddHandlerExceptions(() => {
+		Check(_nTimer !== 0);
+		const nHideVia = _nHideAfter - performance.now();
+		if (nHideVia > 50) {
+			_nTimer = setTimeout(handleTimer, nHideVia);
+			_nHideAfter = 0;
 		} else {
-			Скрыть();
+			Hide();
 		}
 	});
-	const обработатьДвижениеУказателя = ДобавитьОбработчикИсключений(({screenX, screenY, clientX, clientY}) => {
-		_узАвтоскрытие.removeEventListener('pointermove', обработатьДвижениеУказателя, ПАССИВНЫЙ_ОБРАБОТЧИК);
-		setTimeout(перехватитьДвижениеУказателя, МИН_ИНТЕРВАЛ_ДВИЖЕНИЯ);
-		if ((_чЭкранX !== screenX || _чЭкранY !== screenY) && (_чКлиентX !== clientX || _чКлиентY !== clientY) && (Math.abs(_чКлиентX - clientX) >= ПОРОГ_ДВИЖЕНИЯ || Math.abs(_чКлиентY - clientY) >= ПОРОГ_ДВИЖЕНИЯ) && performance.now() >= _чНеПоказыватьДо) {
-			Показать();
+	const handleMovePointer = AddHandlerExceptions(({screenX, screenY, clientX, clientY}) => {
+		_elAutoHide.removeEventListener('pointermove', handleMovePointer, PASSIVE_HANDLER);
+		setTimeout(interceptMovePointer, MIN_INTERVAL_MOVE);
+		if ((_nScreenX !== screenX || _nScreenY !== screenY) && (_nClientX !== clientX || _nClientY !== clientY) && (Math.abs(_nClientX - clientX) >= THRESHOLD_MOVE || Math.abs(_nClientY - clientY) >= THRESHOLD_MOVE) && performance.now() >= _nNotDisplayTo) {
+			Show();
 		}
-		_чЭкранX = screenX;
-		_чЭкранY = screenY;
-		_чКлиентX = clientX;
-		_чКлиентY = clientY;
+		_nScreenX = screenX;
+		_nScreenY = screenY;
+		_nClientX = clientX;
+		_nClientY = clientY;
 	});
-	const перехватитьДвижениеУказателя = ДобавитьОбработчикИсключений(() => {
-		_узАвтоскрытие.addEventListener('pointermove', обработатьДвижениеУказателя, ПАССИВНЫЙ_ОБРАБОТЧИК);
+	const interceptMovePointer = AddHandlerExceptions(() => {
+		_elAutoHide.addEventListener('pointermove', handleMovePointer, PASSIVE_HANDLER);
 	});
-	const обработатьЩелчок = ДобавитьОбработчикИсключений(() => {
-		Показать();
+	const handleClick = AddHandlerExceptions(() => {
+		Show();
 	});
-	const обработатьПокиданиеУказателя = ДобавитьОбработчикИсключений(() => {
-		Скрыть();
+	const handleLeavePointer = AddHandlerExceptions(() => {
+		Hide();
 	});
-	const обработатьВыборСкорости = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.button === ЛЕВАЯ_КНОПКА) {
-			if (_чИдТаймераВыбораСкорости !== 0) {
-				clearTimeout(_чИдТаймераВыбораСкорости);
+	const handleChoiceSpeed = AddHandlerExceptions(oEvent => {
+		if (oEvent.button === LEFT_BUTTON) {
+			if (_nIdTimerChoiceSpeed !== 0) {
+				clearTimeout(_nIdTimerChoiceSpeed);
 			}
-			_чИдТаймераВыбораСкорости = setTimeout(() => document.body.classList.remove('выборскорости'), 5e3);
-			document.body.classList.add('выборскорости');
+			_nIdTimerChoiceSpeed = setTimeout(() => document.body.classList.remove('choicespeed'), 5e3);
+			document.body.classList.add('choicespeed');
 		}
 	});
-	function Запустить() {
-		перехватитьДвижениеУказателя();
-		_узАвтоскрытие.addEventListener('click', обработатьЩелчок);
-		_узАвтоскрытие.addEventListener('mouseleave', обработатьПокиданиеУказателя);
-		Узел('скорость').addEventListener('pointerdown', обработатьВыборСкорости);
+	function Start() {
+		interceptMovePointer();
+		_elAutoHide.addEventListener('click', handleClick);
+		_elAutoHide.addEventListener('mouseleave', handleLeavePointer);
+		NodeById('speed').addEventListener('pointerdown', handleChoiceSpeed);
 	}
 	return {
-		Запустить,
-		Показать,
-		Скрыть
+		Start,
+		Show,
+		Hide
 	};
 })();
 
-const м_Медиазапрос = (() => {
-	let _чТаймер = -2;
-	const обновить = ДобавитьОбработчикИсключений(() => {
-		Проверить(_чТаймер !== 0);
-		_чТаймер = 0;
-		const элПроигрыватель = Узел('проигрыватель');
-		const чВысотаПроигрывателя = элПроигрыватель.clientHeight * 100 / м_Настройки.Получить('чРазмерИнтерфейса');
-		Проверить(чВысотаПроигрывателя > 0);
-		элПроигрыватель.classList.toggle('ужатьглавноеменю', чВысотаПроигрывателя <= 460);
-		элПроигрыватель.classList.toggle('ужатьнастройки', чВысотаПроигрывателя <= 412);
-		const РАЗМЕР_ШРИФТА_МИН = 100;
-		const РАЗМЕР_ШРИФТА_МАКС = 124;
-		const РАЗМЕР_ШРИФТА_ШАГ = 8;
-		const оСтильПанели = Узел('верхняяпанель').style;
-		const элЗаполнитель = Узел('заполнитель');
-		for (let чРазмерШрифта = РАЗМЕР_ШРИФТА_МАКС; ;чРазмерШрифта -= РАЗМЕР_ШРИФТА_ШАГ) {
-			оСтильПанели.fontSize = `${чРазмерШрифта}%`;
-			if (чРазмерШрифта === РАЗМЕР_ШРИФТА_МИН || элЗаполнитель.clientWidth > 0) {
+const m_MediaQuery = (() => {
+	let _nTimer = -2;
+	const refresh = AddHandlerExceptions(() => {
+		Check(_nTimer !== 0);
+		_nTimer = 0;
+		const elemPlayer = NodeById('playerbox');
+		const nHeightPlayer = elemPlayer.clientHeight * 100 / m_Settings.Get('nSizeInterface');
+		Check(nHeightPlayer > 0);
+		elemPlayer.classList.toggle('shrinkmainmenu', nHeightPlayer <= 460);
+		elemPlayer.classList.toggle('shrinksettings', nHeightPlayer <= 412);
+		const SIZE_FONT_MIN = 100;
+		const SIZE_FONT_MAX = 124;
+		const SIZE_FONT_STEP = 8;
+		const oStylePanel = NodeById('toppanel').style;
+		const elemPlaceholder = NodeById('placeholder');
+		for (let nSizeFont = SIZE_FONT_MAX; ;nSizeFont -= SIZE_FONT_STEP) {
+			oStylePanel.fontSize = `${nSizeFont}%`;
+			if (nSizeFont === SIZE_FONT_MIN || elemPlaceholder.clientWidth > 0) {
 				break;
 			}
 		}
 	});
-	function обновитьБыстро() {
-		if (_чТаймер !== -1) {
-			if (_чТаймер > 0) {
-				clearTimeout(_чТаймер);
+	function updateFast() {
+		if (_nTimer !== -1) {
+			if (_nTimer > 0) {
+				clearTimeout(_nTimer);
 			}
-			_чТаймер = -1;
-			requestAnimationFrame(обновить);
+			_nTimer = -1;
+			requestAnimationFrame(refresh);
 		}
 	}
-	function обновитьМедленно() {
-		if (_чТаймер === -2 || _чТаймер === 0) {
-			_чТаймер = setTimeout(обновить, 200);
-			Проверить(_чТаймер > 0);
+	function updateSlow() {
+		if (_nTimer === -2 || _nTimer === 0) {
+			_nTimer = setTimeout(refresh, 200);
+			Check(_nTimer > 0);
 		}
 	}
-	window.addEventListener('resize', ДобавитьОбработчикИсключений(() => {
-		if (_чТаймер !== -2) {
-			обновитьМедленно();
+	window.addEventListener('resize', AddHandlerExceptions(() => {
+		if (_nTimer !== -2) {
+			updateSlow();
 		}
 	}));
 	return {
-		обновитьБыстро,
-		обновитьМедленно
+		updateFast,
+		updateSlow
 	};
 })();
 
-const м_Оформление = (() => {
-	const СЕЛЕКТОР_КНОПКИ_ЦВЕТА = 'input[type="color"]';
-	let _оПрозрачность = null;
-	const ОбработатьВводЦвета = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.target.matches(СЕЛЕКТОР_КНОПКИ_ЦВЕТА)) {
-			ОбновитьСтили();
+const m_Look = (() => {
+	const SELECTOR_BUTTON_COLOR = 'input[type="color"]';
+	let _oTransparency = null;
+	const HandleEntryColor = AddHandlerExceptions(oEvent => {
+		if (oEvent.target.matches(SELECTOR_BUTTON_COLOR)) {
+			UpdateStyles();
 		}
 	});
-	const ОбработатьИзменениеЦвета = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.target.matches(СЕЛЕКТОР_КНОПКИ_ЦВЕТА)) {
-			м_Настройки.Изменить(оСобытие.target.id, оСобытие.target.value);
+	const HandleChangeColor = AddHandlerExceptions(oEvent => {
+		if (oEvent.target.matches(SELECTOR_BUTTON_COLOR)) {
+			m_Settings.Change(oEvent.target.id, oEvent.target.value);
 		}
 	});
-	function ОбработатьИзменениеПредустановкиОформления() {
-		ОбновитьОкноНастроек();
-		ОбновитьСтили();
+	function HandleChangePresetsLook() {
+		UpdateWindowSettings();
+		UpdateStyles();
 	}
-	function ОбновитьОкноНастроек() {
-		for (let узКнопка of document.querySelectorAll(СЕЛЕКТОР_КНОПКИ_ЦВЕТА)) {
-			узКнопка.value = м_Настройки.Получить(узКнопка.id);
+	function UpdateWindowSettings() {
+		for (let elButton of document.querySelectorAll(SELECTOR_BUTTON_COLOR)) {
+			elButton.value = m_Settings.Get(elButton.id);
 		}
-		_оПрозрачность.Обновить();
+		_oTransparency.Update();
 	}
-	function ОбновитьСтили() {
-		const оСтиль = document.documentElement.style;
-		for (let узКнопка of document.querySelectorAll(СЕЛЕКТОР_КНОПКИ_ЦВЕТА)) {
-			оСтиль.setProperty(`--${узКнопка.id}`, Number.parseInt(узКнопка.value.slice(1, 3), 16) + ',' + Number.parseInt(узКнопка.value.slice(3, 5), 16) + ',' + Number.parseInt(узКнопка.value.slice(5, 7), 16));
+	function UpdateStyles() {
+		const oStyle = document.documentElement.style;
+		for (let elButton of document.querySelectorAll(SELECTOR_BUTTON_COLOR)) {
+			oStyle.setProperty(`--${elButton.id}`, Number.parseInt(elButton.value.slice(1, 3), 16) + ',' + Number.parseInt(elButton.value.slice(3, 5), 16) + ',' + Number.parseInt(elButton.value.slice(5, 7), 16));
 		}
-		const чНепрозрачность = Округлить(1 - м_Настройки.Получить('чПрозрачность') / 100, 2);
-		оСтиль.setProperty('--чНепрозрачность', чНепрозрачность);
-		оСтиль.setProperty('--чНепрозрачностьОкна', Ограничить(чНепрозрачность, .85, 1));
+		const nOpacity = Round(1 - m_Settings.Get('nTransparency') / 100, 2);
+		oStyle.setProperty('--nOpacity', nOpacity);
+		oStyle.setProperty('--nOpacityWindow', Limit(nOpacity, .85, 1));
 	}
-	function ПрименитьРазмерИнтерфейса() {
-		document.documentElement.style.fontSize = `${16 * м_Настройки.Получить('чРазмерИнтерфейса') / 100}px`;
-		м_Медиазапрос.обновитьМедленно();
+	function ApplySizeInterface() {
+		document.documentElement.style.fontSize = `${16 * m_Settings.Get('nSizeInterface') / 100}px`;
+		m_MediaQuery.updateSlow();
 	}
-	function Запустить() {
-		м_i18n.TranslateDocument(document);
-		_оПрозрачность = new ВводЧисла('чПрозрачность', 5, 0, 'прозрачность');
-		_оПрозрачность.ПослеИзменения = ОбновитьСтили;
-		document.addEventListener('input', ОбработатьВводЦвета);
-		document.addEventListener('change', ОбработатьИзменениеЦвета);
-		м_События.ДобавитьОбработчик('настройки-измениласьпредустановка-оформление', ОбработатьИзменениеПредустановкиОформления);
-		ОбработатьИзменениеПредустановкиОформления();
-		new ВводЧисла('чРазмерИнтерфейса', 1, 0, 'размеринтерфейса').ПослеИзменения = ПрименитьРазмерИнтерфейса;
-		ПрименитьРазмерИнтерфейса();
-		ПоказатьЭлемент(document.body, true);
+	function Start() {
+		m_i18n.TranslateDocument(document);
+		_oTransparency = new EntryNum('nTransparency', 5, 0, 'transparency');
+		_oTransparency.AfterChange = UpdateStyles;
+		document.addEventListener('input', HandleEntryColor);
+		document.addEventListener('change', HandleChangeColor);
+		m_Event.AddHandler('prefs-changedpreset-look', HandleChangePresetsLook);
+		HandleChangePresetsLook();
+		new EntryNum('nSizeInterface', 1, 0, 'sizeinterface').AfterChange = ApplySizeInterface;
+		ApplySizeInterface();
+		ShowElement(document.body, true);
 	}
 	return {
-		Запустить
+		Start
 	};
 })();
 
-const м_Уведомление = (() => {
-	const ПОКАЗЫВАТЬ_УВЕДОМЛЕНИЕ = 2e3;
-	let _чТаймер = 0;
-	function Показать(сИдЗначка, лЖопа) {
-		Проверить(document.getElementById(сИдЗначка) && typeof лЖопа == 'boolean');
-		const узУведомление = Узел('уведомление');
-		узУведомление.classList.toggle('жопа', лЖопа);
-		ПоказатьЭлемент(узУведомление, true);
-		узУведомление.firstElementChild.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${сИдЗначка}`);
-		if (_чТаймер !== 0) {
-			clearTimeout(_чТаймер);
+const m_Notification = (() => {
+	const DISPLAY_NOTIFICATION = 2e3;
+	let _nTimer = 0;
+	function Show(sIdIcon, bRear) {
+		Check(document.getElementById(sIdIcon) && typeof bRear == 'boolean');
+		const elNotification = NodeById('notice');
+		elNotification.classList.toggle('rear', bRear);
+		ShowElement(elNotification, true);
+		elNotification.firstElementChild.setAttributeNS('http://www.w3.org/1999/xlink', 'href', `#${sIdIcon}`);
+		if (_nTimer !== 0) {
+			clearTimeout(_nTimer);
 		}
-		_чТаймер = setTimeout(СкрытьУведомление, ПОКАЗЫВАТЬ_УВЕДОМЛЕНИЕ);
+		_nTimer = setTimeout(HideNotification, DISPLAY_NOTIFICATION);
 	}
-	function ПоказатьСчастье() {
-		Показать('svg-success', false);
+	function ShowHappiness() {
+		Show('svg-success', false);
 	}
-	function ПоказатьЖопу() {
-		Показать('svg-fail', true);
+	function ShowRear() {
+		Show('svg-fail', true);
 	}
-	const СкрытьУведомление = ДобавитьОбработчикИсключений(() => {
-		ПоказатьЭлемент('уведомление', false);
-		_чТаймер = 0;
+	const HideNotification = AddHandlerExceptions(() => {
+		ShowElement('notice', false);
+		_nTimer = 0;
 	});
 	return {
-		Показать,
-		ПоказатьСчастье,
-		ПоказатьЖопу
+		Show,
+		ShowHappiness,
+		ShowRear
 	};
 })();
 
-const м_Шкала = (() => {
-	let _чНачало = 0;
-	let _чКонец = 0;
-	let _чПросмотрено;
-	function ОграничитьВремя(чВремя) {
-		return Ограничить(чВремя, _чНачало, _чКонец);
+const m_Seekbar = (() => {
+	let _nStart = 0;
+	let _nEnd = 0;
+	let _nWatched;
+	function LimitTime(nTime) {
+		return Limit(nTime, _nStart, _nEnd);
 	}
-	function Обновить() {
-		Проверить(Number.isFinite(_чНачало) && Number.isFinite(_чКонец) && Number.isFinite(_чПросмотрено));
-		Узел('шкала-просмотрено').style.transform = `scaleX(${((_чПросмотрено - _чНачало) / (_чКонец - _чНачало)).toFixed(4)})`;
+	function Update() {
+		Check(Number.isFinite(_nStart) && Number.isFinite(_nEnd) && Number.isFinite(_nWatched));
+		NodeById('seekbar-seen').style.transform = `scaleX(${((_nWatched - _nStart) / (_nEnd - _nStart)).toFixed(4)})`;
 	}
-	const ОбработатьЩелчок = ДобавитьОбработчикИсключений(оСобытие => {
-		if (м_Управление.ПолучитьСостояние() !== СОСТОЯНИЕ_ПОВТОР) {
+	const HandleClick = AddHandlerExceptions(oEvent => {
+		if (m_Control.GetState() !== STATE_REPLAY) {
 			return;
 		}
-		const оБордюр = оСобытие.currentTarget.getBoundingClientRect();
-		const оСтиль = getComputedStyle(оСобытие.currentTarget);
-		const чНачалоШкалы = Math.round(оБордюр.left + Number.parseFloat(оСтиль.paddingLeft));
-		const чКонецШкалы = Math.round(оБордюр.right - Number.parseFloat(оСтиль.paddingRight));
-		const чУказатель = оСобытие.clientX + 1;
-		const чПеремотатьДо = ОграничитьВремя((чУказатель - чНачалоШкалы) / (чКонецШкалы - чНачалоШкалы) * (_чКонец - _чНачало) + _чНачало);
-		м_Журнал.Окак(`[Шкала] Перематываю до ${чПеремотатьДо}`);
-		м_Проигрыватель.ПеремотатьПовторДо(чПеремотатьДо);
+		const oBorder = oEvent.currentTarget.getBoundingClientRect();
+		const oStyle = getComputedStyle(oEvent.currentTarget);
+		const nStartSeekbar = Math.round(oBorder.left + Number.parseFloat(oStyle.paddingLeft));
+		const nEndSeekbar = Math.round(oBorder.right - Number.parseFloat(oStyle.paddingRight));
+		const nPointer = oEvent.clientX + 1;
+		const nSeekTo = LimitTime((nPointer - nStartSeekbar) / (nEndSeekbar - nStartSeekbar) * (_nEnd - _nStart) + _nStart);
+		m_Log.Notice(`[Шкала] Перематываю до ${nSeekTo}`);
+		m_Player.SeekReplayTo(nSeekTo);
 	});
-	function ЗадатьНачалоИКонец(чНачало, чКонец) {
-		Проверить(чНачало <= чКонец);
-		_чНачало = чНачало;
-		_чКонец = чКонец;
-		document.getElementById('шкала').addEventListener('click', ОбработатьЩелчок);
+	function SetStartAndEnd(nStart, nEnd) {
+		Check(nStart <= nEnd);
+		_nStart = nStart;
+		_nEnd = nEnd;
+		document.getElementById('seekbar').addEventListener('click', HandleClick);
 	}
-	function ЗадатьПросмотрено(чПросмотрено) {
-		_чПросмотрено = ОграничитьВремя(чПросмотрено);
-		Обновить();
+	function SetWatched(nWatched) {
+		_nWatched = LimitTime(nWatched);
+		Update();
 	}
-	function ПолучитьНачало() {
-		return _чНачало;
+	function GetStart() {
+		return _nStart;
 	}
-	function ПолучитьКонец() {
-		return _чКонец;
+	function GetEnd() {
+		return _nEnd;
 	}
 	return {
-		ЗадатьНачалоИКонец,
-		ЗадатьПросмотрено,
-		ПолучитьНачало,
-		ПолучитьКонец
+		SetStartAndEnd,
+		SetWatched,
+		GetStart,
+		GetEnd
 	};
 })();
 
-const м_Новости = (() => {
-	const ПОКАЗАТЬ_ОДИН_РАЗ = '2000.1.1';
-	const ПОКАЗЫВАТЬ_ВСЕГДА = '2000.2.2';
-	const ПОЛНАЯ_СПРАВКА = '2000.3.3';
-	const ДЛЯ_ПЛАНШЕТА = '2000.4.4';
-	const _мНовости = [ [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ ПОЛНАЯ_СПРАВКА, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1515', 'F1584', 'F1574', 'F1504', 'F1507', 'F1516', 'F1511', 'F1514' ], [ ПОЛНАЯ_СПРАВКА, 'J1513', 'F1570', 'F1581', 'F1517', 'F1506', 'F1510' ], [ ПОКАЗАТЬ_ОДИН_РАЗ, 'F1500', 'F1501' ], [ ДЛЯ_ПЛАНШЕТА, 'J1055', 'F1056' ], [ ПОКАЗЫВАТЬ_ВСЕГДА, 'J1003', 'F1000' ] ];
-	function задатьАдресДляПеревода(ссылка, переводимыйТекст) {
-		Проверить(ЭтоНепустаяСтрока(переводимыйТекст));
-		ссылка.href = `https://translate.google.com/?op=translate&sl=en&text=${encodeURIComponent(переводимыйТекст.trim())}`;
+const m_News = (() => {
+	const SHOW_ONE_TIMES = '2000.1.1';
+	const DISPLAY_ALWAYS = '2000.2.2';
+	const FULL_HELP = '2000.3.3';
+	const FOR_TABLET = '2000.4.4';
+	const _aNews = [ [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ FULL_HELP, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1515', 'F1584', 'F1574', 'F1504', 'F1507', 'F1516', 'F1511', 'F1514' ], [ FULL_HELP, 'J1513', 'F1570', 'F1581', 'F1517', 'F1506', 'F1510' ], [ SHOW_ONE_TIMES, 'F1500', 'F1501' ], [ FOR_TABLET, 'J1055', 'F1056' ], [ DISPLAY_ALWAYS, 'J1003', 'F1000' ] ];
+	function setUrlForTranslation(anchor, translatableText) {
+		Check(IsNonEmptyString(translatableText));
+		anchor.href = `https://translate.google.com/?op=translate&sl=en&text=${encodeURIComponent(translatableText.trim())}`;
 	}
-	function добавитьСсылкуДляПеревода(добавитьВ, переводимыйТекст) {
-		if (Текст('M0010') !== 'ru') {
-			const ссылка = добавитьВ.appendChild(document.createElement('a'));
-			ссылка.className = 'новость-перевести js-непереведено';
-			ссылка.target = '_blank';
-			ссылка.rel = 'noopener noreferrer';
-			ссылка.title = Текст('J0148');
-			задатьАдресДляПеревода(ссылка, переводимыйТекст);
+	function addLinkForTranslation(addIn, translatableText) {
+		if (Text('M0010') !== 'ru') {
+			const anchor = addIn.appendChild(document.createElement('a'));
+			anchor.className = 'newsitem-translateText js-непереведено';
+			anchor.target = '_blank';
+			anchor.rel = 'noopener noreferrer';
+			anchor.title = Text('J0148');
+			setUrlForTranslation(anchor, translatableText);
 		}
 	}
-	function ПеревестиВерсиюВМиллисекунды(сВерсия) {
-		const мчЧасти = /^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$/.exec(сВерсия);
-		мчЧасти[1] |= 0;
-		мчЧасти[2] |= 0;
-		мчЧасти[3] |= 0;
-		мчЧасти[4] |= 0;
-		return Date.UTC(мчЧасти[1], мчЧасти[2] - 1, мчЧасти[3], 0, 0, 0, мчЧасти[4]);
+	function TranslateVersionInMilliseconds(sVersion) {
+		const anParts = /^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$/.exec(sVersion);
+		anParts[1] |= 0;
+		anParts[2] |= 0;
+		anParts[3] |= 0;
+		anParts[4] |= 0;
+		return Date.UTC(anParts[1], anParts[2] - 1, anParts[3], 0, 0, 0, anParts[4]);
 	}
-	function ЕстьНовостиСВерсиейСтарше(сВерсия) {
-		const чВерсия = ПеревестиВерсиюВМиллисекунды(сВерсия);
-		return _мНовости.some(мНовость => ПеревестиВерсиюВМиллисекунды(мНовость[0]) > чВерсия);
+	function HasNewsWithVersionOlder(sVersion) {
+		const nVersion = TranslateVersionInMilliseconds(sVersion);
+		return _aNews.some(aNews => TranslateVersionInMilliseconds(aNews[0]) > nVersion);
 	}
-	function ДобавитьНовости(чДобавитьВерсииСтарше, сДобавитьВерсиюСправки) {
-		Проверить(typeof чДобавитьВерсииСтарше == 'number' && чДобавитьВерсииСтарше >= 0);
-		Проверить(сДобавитьВерсиюСправки === '' || сДобавитьВерсиюСправки.startsWith('2000'));
-		Проверить(Number.isFinite(чДобавитьВерсииСтарше) || сДобавитьВерсиюСправки !== '');
-		const элДобавитьВ = Узел('текстновостей');
-		элДобавитьВ.textContent = '';
-		for (let мНовость of _мНовости) {
-			const сВерсия = мНовость[0];
-			if (сВерсия.startsWith('2000')) {
-				if (сВерсия === сДобавитьВерсиюСправки || сВерсия === ПОКАЗЫВАТЬ_ВСЕГДА || сВерсия === ДЛЯ_ПЛАНШЕТА && этоМобильноеУстройство()) {
-					ДобавитьНовость(элДобавитьВ, мНовость, 0);
+	function AddNews(nAddVersionOlder, sAddVersionHelp) {
+		Check(typeof nAddVersionOlder == 'number' && nAddVersionOlder >= 0);
+		Check(sAddVersionHelp === '' || sAddVersionHelp.startsWith('2000'));
+		Check(Number.isFinite(nAddVersionOlder) || sAddVersionHelp !== '');
+		const elemAddIn = NodeById('textnews');
+		elemAddIn.textContent = '';
+		for (let aNews of _aNews) {
+			const sVersion = aNews[0];
+			if (sVersion.startsWith('2000')) {
+				if (sVersion === sAddVersionHelp || sVersion === DISPLAY_ALWAYS || sVersion === FOR_TABLET && isMobileDevice()) {
+					AddNewsItem(elemAddIn, aNews, 0);
 				}
 			} else {
-				const чВерсия = ПеревестиВерсиюВМиллисекунды(сВерсия);
-				if (чВерсия > чДобавитьВерсииСтарше) {
-					ДобавитьНовость(элДобавитьВ, мНовость, чВерсия);
+				const nVersion = TranslateVersionInMilliseconds(sVersion);
+				if (nVersion > nAddVersionOlder) {
+					AddNewsItem(elemAddIn, aNews, nVersion);
 				}
 			}
 		}
-		элДобавитьВ.addEventListener('mousedown', обработатьПереводНовости);
-		м_Окно.настроитьИндикаторПрокрутки(элДобавитьВ);
+		elemAddIn.addEventListener('mousedown', handleTranslationNews);
+		m_Window.configureIndicatorScroll(elemAddIn);
 	}
-	function ДобавитьНовость(элДобавитьВ, мНовость, чДатаНовости) {
-		if (элДобавитьВ.firstElementChild) {
-			элДобавитьВ.appendChild(document.createElement('hr'));
+	function AddNewsItem(elemAddIn, aNews, nDateNews) {
+		if (elemAddIn.firstElementChild) {
+			elemAddIn.appendChild(document.createElement('hr'));
 		}
-		const узЗаголовок = document.createElement('h4');
-		if (чДатаНовости === 0) {
-			узЗаголовок.textContent = Текст(мНовость[1]);
+		const elHeader = document.createElement('h4');
+		if (nDateNews === 0) {
+			elHeader.textContent = Text(aNews[1]);
 		} else {
-			узЗаголовок.textContent = `${м_i18n.ФорматироватьДату(чДатаНовости)} · ${Текст(мНовость[1])}`;
+			elHeader.textContent = `${m_i18n.FormatDate(nDateNews)} · ${Text(aNews[1])}`;
 		}
-		добавитьСсылкуДляПеревода(узЗаголовок, '...');
-		элДобавитьВ.appendChild(узЗаголовок);
-		for (let ы = 2; ы < мНовость.length; ++ы) {
-			м_i18n.InsertAdjacentHtmlMessage(элДобавитьВ, 'beforeend', мНовость[ы]);
+		addLinkForTranslation(elHeader, '...');
+		elemAddIn.appendChild(elHeader);
+		for (let ix = 2; ix < aNews.length; ++ix) {
+			m_i18n.InsertAdjacentHtmlMessage(elemAddIn, 'beforeend', aNews[ix]);
 		}
 	}
-	function ОткрытьОкно(лПодтвердитьПрочтение) {
-		if (лПодтвердитьПрочтение) {
-			м_i18n.InsertAdjacentHtmlMessage('закрытьновости', 'content', 'F0619').title = Текст('A0620');
-			ПоказатьЭлемент('отложитьновости', true);
+	function OpenWindow(bConfirmRead) {
+		if (bConfirmRead) {
+			m_i18n.InsertAdjacentHtmlMessage('closenews', 'content', 'F0619').title = Text('A0620');
+			ShowElement('defernews', true);
 		} else {
-			м_i18n.InsertAdjacentHtmlMessage('закрытьновости', 'content', 'F0663').title = '';
-			ПоказатьЭлемент('отложитьновости', false);
+			m_i18n.InsertAdjacentHtmlMessage('closenews', 'content', 'F0663').title = '';
+			ShowElement('defernews', false);
 		}
-		м_События.ДобавитьОбработчик('управление-левыйщелчок', ОбработатьЛевыйЩелчок);
-		м_Окно.открыть('новости');
+		m_Event.AddHandler('control-leftclick', HandleLeftClick);
+		m_Window.doOpen('news');
 	}
-	function ОбработатьЛевыйЩелчок(оСобытие) {
-		if (оСобытие.сПозывной === 'закрытьновости' && ЭлементПоказан('отложитьновости')) {
-			ПоказатьЭлемент('открытьновости', false);
-			м_Настройки.Изменить('сПредыдущаяВерсия', ВЕРСИЯ_РАСШИРЕНИЯ);
+	function HandleLeftClick(oEvent) {
+		if (oEvent.sCallsign === 'closenews' && ElementShown('defernews')) {
+			ShowElement('opennews', false);
+			m_Settings.Change('sPreviousVersion', VERSION_EXTENSION);
 		}
 	}
-	const обработатьПереводНовости = создатьОбработчикСобытийЭлемента(({target}) => {
-		if (!target.classList.contains('js-непереведено')) {
+	const handleTranslationNews = createHandlerEventsElement(({target}) => {
+		if (!target.classList.contains('js-untranslated')) {
 			return;
 		}
-		target.classList.remove('js-непереведено');
-		let переводимыйТекст = '';
-		for (let блок = target.parentElement; блок && блок.nodeName !== 'HR'; блок = блок.nextElementSibling) {
-			if (блок.nodeName === 'OL' || блок.nodeName === 'UL') {
-				for (const пункт of блок.children) {
-					переводимыйТекст += ` • ${пункт.innerText}\n`;
+		target.classList.remove('js-untranslated');
+		let translatableText = '';
+		for (let block = target.parentElement; block && block.nodeName !== 'HR'; block = block.nextElementSibling) {
+			if (block.nodeName === 'OL' || block.nodeName === 'UL') {
+				for (const menuitem of block.children) {
+					translatableText += ` • ${menuitem.innerText}\n`;
 				}
-				переводимыйТекст += '\n';
+				translatableText += '\n';
 			} else {
-				Проверить('innerText' in блок);
-				переводимыйТекст += `${блок.innerText}\n\n`;
+				Check('innerText' in block);
+				translatableText += `${block.innerText}\n\n`;
 			}
 		}
-		задатьАдресДляПеревода(target, переводимыйТекст);
+		setUrlForTranslation(target, translatableText);
 	});
-	function ОткрытьСправку() {
-		ДобавитьНовости(Infinity, ПОЛНАЯ_СПРАВКА);
-		ОткрытьОкно(false);
+	function OpenHelp() {
+		AddNews(Infinity, FULL_HELP);
+		OpenWindow(false);
 	}
-	function ОткрытьНовости() {
-		const {пТекущее: сПредыдущаяВерсия, пНачальное: сНачальнаяВерсия} = м_Настройки.ПолучитьПараметрыНастройки('сПредыдущаяВерсия');
-		if (сПредыдущаяВерсия === сНачальнаяВерсия) {
-			ДобавитьНовости(Infinity, ПОКАЗАТЬ_ОДИН_РАЗ);
-			ОткрытьОкно(false);
-			ПоказатьЭлемент('открытьновости', false);
-			м_Настройки.Изменить('сПредыдущаяВерсия', ВЕРСИЯ_РАСШИРЕНИЯ);
-		} else if (сПредыдущаяВерсия !== ВЕРСИЯ_РАСШИРЕНИЯ) {
-			ДобавитьНовости(ПеревестиВерсиюВМиллисекунды(сПредыдущаяВерсия), '');
-			ОткрытьОкно(true);
-			Узел('открытьновости').classList.remove('непрочитано');
+	function OpenNews() {
+		const {vCurrent: sPreviousVersion, vInitial: sInitialVersion} = m_Settings.GetParamsSettings('sPreviousVersion');
+		if (sPreviousVersion === sInitialVersion) {
+			AddNews(Infinity, SHOW_ONE_TIMES);
+			OpenWindow(false);
+			ShowElement('opennews', false);
+			m_Settings.Change('sPreviousVersion', VERSION_EXTENSION);
+		} else if (sPreviousVersion !== VERSION_EXTENSION) {
+			AddNews(TranslateVersionInMilliseconds(sPreviousVersion), '');
+			OpenWindow(true);
+			NodeById('opennews').classList.remove('unread');
 		} else {
-			ДобавитьНовости(0, '');
-			ОткрытьОкно(false);
+			AddNews(0, '');
+			OpenWindow(false);
 		}
 	}
-	function уведомитьОНеобходимостиОбновитьРасширение(результатПроверки) {
-		const текст = м_i18n.InsertAdjacentHtmlMessage('расширениеустарело-текст', 'afterbegin', результатПроверки === -1 ? 'F0680' : 'F0668');
-		добавитьСсылкуДляПеревода(текст, текст.textContent);
-		м_Окно.открыть('расширениеустарело');
-		м_События.ДобавитьОбработчик('окно-закрыто-расширениеустарело', () => {
-			м_Настройки.Изменить('чПроверкаВерсии', -Date.now());
+	function notifyAboutNeedUpdateExtension(resultCheck) {
+		const txt = m_i18n.InsertAdjacentHtmlMessage('extensionoutdated-txt', 'afterbegin', resultCheck === -1 ? 'F0680' : 'F0668');
+		addLinkForTranslation(txt, txt.textContent);
+		m_Window.doOpen('extensionoutdated');
+		m_Event.AddHandler('wnd-closed-extensionoutdated', () => {
+			m_Settings.Change('nCheckVersion', -Date.now());
 		});
 	}
-	function проверитьПоддержкуТекущейВерсииРасширения() {
+	function checkSupportCurrentVersionExtension() {
 		// Fork: no update check (the original author's version.json describes the original extension).
 	}
-	function Запустить() {
-		const {пТекущее: сПредыдущаяВерсия, пНачальное: сНачальнаяВерсия} = м_Настройки.ПолучитьПараметрыНастройки('сПредыдущаяВерсия');
-		if (сПредыдущаяВерсия !== ВЕРСИЯ_РАСШИРЕНИЯ) {
-			м_Журнал.Окак(`[Новости] Версия расширения изменилась с ${сПредыдущаяВерсия} на ${ВЕРСИЯ_РАСШИРЕНИЯ}`);
-			if (сПредыдущаяВерсия === сНачальнаяВерсия || ЕстьНовостиСВерсиейСтарше(сПредыдущаяВерсия)) {
-				ПоказатьЭлемент('открытьновости', true).classList.add('непрочитано');
+	function Start() {
+		const {vCurrent: sPreviousVersion, vInitial: sInitialVersion} = m_Settings.GetParamsSettings('sPreviousVersion');
+		if (sPreviousVersion !== VERSION_EXTENSION) {
+			m_Log.Notice(`[Новости] Версия расширения изменилась с ${sPreviousVersion} на ${VERSION_EXTENSION}`);
+			if (sPreviousVersion === sInitialVersion || HasNewsWithVersionOlder(sPreviousVersion)) {
+				ShowElement('opennews', true).classList.add('unread');
 			} else {
-				м_Настройки.Изменить('сПредыдущаяВерсия', ВЕРСИЯ_РАСШИРЕНИЯ);
+				m_Settings.Change('sPreviousVersion', VERSION_EXTENSION);
 			}
 		}
-		проверитьПоддержкуТекущейВерсииРасширения();
+		checkSupportCurrentVersionExtension();
 	}
 	return {
-		Запустить,
-		ОткрытьНовости,
-		ОткрытьСправку
+		Start,
+		OpenNews,
+		OpenHelp
 	};
 })();
 
-const м_Управление = (() => {
-	const ПЕРЕМАТЫВАТЬ_СТРЕЛКАМИ_НА = 5;
-	const ПЕРЕМАТЫВАТЬ_ПО_КАДРАМ_НА = 3;
-	const НАЗВАНИЕ_ТРАНСЛЯЦИИ_НЕИЗВЕСТНО = '• • •';
-	let _чСостояние;
-	let _оНачалоВоспроизведения, _оРазмерБуфера, _оРастягиваниеБуфера, _оДлительностьПовтора;
-	let _оИнтервалАвтоскрытия;
-	function запуститьИзменениеГромкостиКолесом() {
-		document.removeEventListener('pointerdown', обработатьНажатиеКолеса);
-		document.removeEventListener('wheel', обработатьВращениеКолеса);
-		if (м_Настройки.Получить('лМенятьГромкостьКолесом')) {
-			document.addEventListener('pointerdown', обработатьНажатиеКолеса);
-			if (м_Настройки.Получить('чШагИзмененияГромкостиКолесом') !== 0) {
-				document.addEventListener('wheel', обработатьВращениеКолеса, {
+const m_Control = (() => {
+	const SEEKING_ARROWS_BY = 5;
+	const SEEKING_BY_FRAMES_BY = 3;
+	const TITLE_BROADCAST_UNKNOWN = '• • •';
+	let _nState;
+	let _oStartPlayback, _oSizeBuffer, _oStretchBuffer, _oDurationReplay;
+	let _oIntervalAutoHide;
+	function startChangeVolumeWheel() {
+		document.removeEventListener('pointerdown', handlePressWheel);
+		document.removeEventListener('wheel', handleRotationWheel);
+		if (m_Settings.Get('bChangeVolumeWheel')) {
+			document.addEventListener('pointerdown', handlePressWheel);
+			if (m_Settings.Get('nStepChangeVolumeWheel') !== 0) {
+				document.addEventListener('wheel', handleRotationWheel, {
 					passive: false
 				});
 			}
 		}
 	}
-	const обработатьНажатиеКолеса = создатьОбработчикСобытийЭлемента(оСобытие => {
-		if (!(оСобытие.button !== СРЕДНЯЯ_КНОПКА || оСобытие.shiftKey || оСобытие.ctrlKey || оСобытие.altKey || оСобытие.metaKey || ЭтоСобытиеДляСсылки(оСобытие))) {
-			оСобытие.preventDefault();
-			СохранитьИПрименитьГромкость(!м_Настройки.Получить('лПриглушить'));
+	const handlePressWheel = createHandlerEventsElement(oEvent => {
+		if (!(oEvent.button !== AVG_BUTTON || oEvent.shiftKey || oEvent.ctrlKey || oEvent.altKey || oEvent.metaKey || IsEventForLinks(oEvent))) {
+			oEvent.preventDefault();
+			SaveAndApplyVolume(!m_Settings.Get('bMute'));
 		}
 	});
-	const обработатьВращениеКолеса = ДобавитьОбработчикИсключений(оСобытие => {
-		if (!(оСобытие.shiftKey || оСобытие.ctrlKey || оСобытие.altKey || оСобытие.metaKey || ЭлементВЭтойТочкеМожноПрокрутить(оСобытие.clientX, оСобытие.clientY))) {
-			оСобытие.preventDefault();
-			м_Журнал.Вот(`[Управление] Движение колеса deltaY=${оСобытие.deltaY} deltaMode=${оСобытие.deltaMode}`);
-			if (оСобытие.deltaY !== 0) {
-				СохранитьИПрименитьГромкость(void 0, Ограничить(м_Настройки.Получить('чГромкость2') - м_Настройки.Получить('чШагИзмененияГромкостиКолесом') * Math.sign(оСобытие.deltaY), МИНИМАЛЬНАЯ_ГРОМКОСТЬ, МАКСИМАЛЬНАЯ_ГРОМКОСТЬ));
+	const handleRotationWheel = AddHandlerExceptions(oEvent => {
+		if (!(oEvent.shiftKey || oEvent.ctrlKey || oEvent.altKey || oEvent.metaKey || ElementInThisPointCanScroll(oEvent.clientX, oEvent.clientY))) {
+			oEvent.preventDefault();
+			m_Log.Info(`[Управление] Движение колеса deltaY=${oEvent.deltaY} deltaMode=${oEvent.deltaMode}`);
+			if (oEvent.deltaY !== 0) {
+				SaveAndApplyVolume(void 0, Limit(m_Settings.Get('nVolume2') - m_Settings.Get('nStepChangeVolumeWheel') * Math.sign(oEvent.deltaY), MIN_VOLUME, MAX_VOLUME));
 			}
 		}
 	});
-	function ПрименитьМасштабированиеИзображения() {
-		Узел('глаз').classList.toggle('масштабировать', м_Настройки.Получить('лМасштабироватьИзображение'));
+	function ApplyScalingImage() {
+		NodeById('eye').classList.toggle('scale', m_Settings.Get('bScaleImage'));
 	}
-	function ПрименитьАнимациюИнтерфейса() {
-		document.body.classList.toggle('анимацияинтерфейса', м_Настройки.Получить('лАнимацияИнтерфейса'));
+	function ApplyAnimationInterface() {
+		document.body.classList.toggle('animationinterface', m_Settings.Get('bAnimationInterface'));
 	}
-	function ОстановитьПросмотрТрансляции() {
-		if (_чСостояние === СОСТОЯНИЕ_ОСТАНОВКА || _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
+	function StopViewBroadcast() {
+		if (_nState === STATE_STOPPED || _nState === STATE_REPLAY) {
 			return false;
 		}
-		м_Журнал.Окак('[Управление] Останавливаю просмотр трансляции');
-		м_Список.Остановить();
-		м_Преобразователь.Остановить();
-		г_моОчередь.Очистить();
-		г_моОчередь.Добавить(new Сегмент(ОБРАБОТКА_ПРЕОБРАЗОВАН, СОСТОЯНИЕ_ПОВТОР));
-		м_Проигрыватель.ДобавитьСледующийСегмент();
+		m_Log.Notice('[Управление] Останавливаю просмотр трансляции');
+		m_List.Stop();
+		m_Converter.Stop();
+		g_aoQueue.Clear();
+		g_aoQueue.Add(new Segment(PROCESSING_CONVERTED, STATE_REPLAY));
+		m_Player.AddNextSegment();
 		return true;
 	}
-	function ПереключитьПросмотрТрансляции() {
-		if (!ОстановитьПросмотрТрансляции()) {
-			м_Журнал.Окак('[Управление] Начинаю просмотр трансляции');
-			г_моОчередь.Очистить();
-			м_Проигрыватель.Перезагрузить(СОСТОЯНИЕ_ЗАПУСК);
-			м_Список.Запустить();
+	function ToggleViewBroadcast() {
+		if (!StopViewBroadcast()) {
+			m_Log.Notice('[Управление] Начинаю просмотр трансляции');
+			g_aoQueue.Clear();
+			m_Player.Reload(STATE_START);
+			m_List.Start();
 		}
 	}
-	function ПереключитьОкноСтатистики() {
-		if (м_Статистика.ОкноОткрыто()) {
-			м_Статистика.ЗакрытьОкно();
+	function ToggleWindowStats() {
+		if (m_Stats.WindowOpen()) {
+			m_Stats.CloseWindow();
 		} else {
-			м_Статистика.ОткрытьОкно();
+			m_Stats.OpenWindow();
 		}
 	}
-	function ПереключитьПроверкуЦвета(оСобытие) {
-		if (document.body.classList.toggle('проверкацвета')) {
-			document.body.classList.toggle('проверкацветафон', !оСобытие.shiftKey);
-			м_Новости.ОткрытьСправку();
+	function ToggleCheckColor(oEvent) {
+		if (document.body.classList.toggle('checkcolor')) {
+			document.body.classList.toggle('checkcolorbackground', !oEvent.shiftKey);
+			m_News.OpenHelp();
 		} else {
-			document.body.classList.remove('проверкацветафон');
+			document.body.classList.remove('checkcolorbackground');
 		}
 	}
-	function КопироватьТекстВБуферОбмена(сТекст) {
-		Проверить(typeof сТекст == 'string');
-		if (сТекст === '') {
-			м_Уведомление.ПоказатьЖопу();
+	function CopyTextInClipboard(sText) {
+		Check(typeof sText == 'string');
+		if (sText === '') {
+			m_Notification.ShowRear();
 			return;
 		}
-		navigator.clipboard.writeText(сТекст).then(() => {
-			м_Журнал.Вот('[Управление] Копирование в буфер обмена завершено');
-			м_Уведомление.ПоказатьСчастье();
-		}, пПричина => {
-			м_Журнал.Ой(`[Управление] Ошибка при копировании в буфер обмена: ${пПричина}`);
-			м_Уведомление.ПоказатьЖопу();
-		}).catch(м_Отладка.ПойманоИсключение);
+		navigator.clipboard.writeText(sText).then(() => {
+			m_Log.Info('[Управление] Копирование в буфер обмена завершено');
+			m_Notification.ShowHappiness();
+		}, vReason => {
+			m_Log.Warn(`[Управление] Ошибка при копировании в буфер обмена: ${vReason}`);
+			m_Notification.ShowRear();
+		}).catch(m_Debug.CaughtException);
 	}
-	function КопироватьАдресТрансляцииВБуферОбмена() {
-		if (КопироватьАдресТрансляцииВБуферОбмена.лИдетВыполнение) {
+	function CopyUrlBroadcastInClipboard() {
+		if (CopyUrlBroadcastInClipboard.bInProgressExecution) {
 			return;
 		}
-		КопироватьАдресТрансляцииВБуферОбмена.лИдетВыполнение = true;
-		м_Журнал.Окак('[Управление] Получаю адрес трансляции для копирования');
-		м_Twitch.ПолучитьАбсолютныйАдресСпискаВариантов(null, true, false).then(сРезультат => {
-			м_Журнал.Вот('[Управление] Копирую адрес трансляции в буфер обмена');
-			return navigator.clipboard.writeText(сРезультат).then(() => {
-				КопироватьАдресТрансляцииВБуферОбмена.лИдетВыполнение = false;
-				м_Журнал.Вот('[Управление] Копирование в буфер обмена завершено');
-				м_Управление.ОстановитьПросмотрТрансляции();
-				м_Уведомление.ПоказатьСчастье();
-			}, пПричина => {
-				throw `Ошибка при копировании в буфер обмена: ${пПричина}`;
+		CopyUrlBroadcastInClipboard.bInProgressExecution = true;
+		m_Log.Notice('[Управление] Получаю адрес трансляции для копирования');
+		m_Twitch.GetAbsoluteUrlListVariants(null, true, false).then(sResult => {
+			m_Log.Info('[Управление] Копирую адрес трансляции в буфер обмена');
+			return navigator.clipboard.writeText(sResult).then(() => {
+				CopyUrlBroadcastInClipboard.bInProgressExecution = false;
+				m_Log.Info('[Управление] Копирование в буфер обмена завершено');
+				m_Control.StopViewBroadcast();
+				m_Notification.ShowHappiness();
+			}, vReason => {
+				throw `Ошибка при копировании в буфер обмена: ${vReason}`;
 			});
-		}).catch(ДобавитьОбработчикИсключений(пПричина => {
-			КопироватьАдресТрансляцииВБуферОбмена.лИдетВыполнение = false;
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Управление] Ошибка при копировании адреса трансляции в буфер обмена: ${пПричина}`);
-				м_Уведомление.ПоказатьЖопу();
+		}).catch(AddHandlerExceptions(vReason => {
+			CopyUrlBroadcastInClipboard.bInProgressExecution = false;
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Управление] Ошибка при копировании адреса трансляции в буфер обмена: ${vReason}`);
+				m_Notification.ShowRear();
 			} else {
-				throw пПричина;
+				throw vReason;
 			}
 		}));
 	}
-	const ОбработатьИзменениеГромкости = ДобавитьОбработчикИсключений(оСобытие => {
-		СохранитьИПрименитьГромкость(false, оСобытие.target.valueAsNumber);
+	const HandleChangeVolume = AddHandlerExceptions(oEvent => {
+		SaveAndApplyVolume(false, oEvent.target.valueAsNumber);
 	});
-	function СохранитьИПрименитьГромкость(лПриглушить, чГромкость) {
-		Проверить(лПриглушить !== void 0 || чГромкость !== void 0);
-		if (document.body.classList.contains('нетзвука')) {
+	function SaveAndApplyVolume(bMute, nVolume) {
+		Check(bMute !== void 0 || nVolume !== void 0);
+		if (document.body.classList.contains('nosound')) {
 			return;
 		}
-		if (лПриглушить !== void 0) {
-			м_Настройки.Изменить('лПриглушить', лПриглушить);
+		if (bMute !== void 0) {
+			m_Settings.Change('bMute', bMute);
 		}
-		if (чГромкость !== void 0) {
-			м_Настройки.Изменить('чГромкость2', Math.round(чГромкость));
+		if (nVolume !== void 0) {
+			m_Settings.Change('nVolume2', Math.round(nVolume));
 		}
-		м_Проигрыватель.ПрименитьГромкость();
-		ОбновитьГромкость();
-		м_Автоскрытие.Показать();
+		m_Player.ApplyVolume();
+		UpdateVolume();
+		m_AutoHide.Show();
 	}
-	function ОбновитьГромкость() {
-		const чГромкость = м_Настройки.Получить('чГромкость2');
-		const узГромкость = Узел('громкость');
-		узГромкость.value = чГромкость;
-		ИзменитьКнопку('переключитьприглушить', м_Настройки.Получить('лПриглушить'));
+	function UpdateVolume() {
+		const nVolume = m_Settings.Get('nVolume2');
+		const elVolume = NodeById('volume');
+		elVolume.value = nVolume;
+		ChangeButton('togglemute', m_Settings.Get('bMute'));
 	}
-	function ОбновитьКоличествоДорожек(лЕстьВидео, лЕстьЗвук) {
-		document.body.classList.toggle('нетвидео', !лЕстьВидео);
-		document.body.classList.toggle('нетзвука', !лЕстьЗвук);
+	function UpdateCountTracks(bHasVideo, bHasSound) {
+		document.body.classList.toggle('novideo', !bHasVideo);
+		document.body.classList.toggle('nosound', !bHasSound);
 	}
-	function ИзменитьПодпискуЗрителяНаКанал(чПодписка) {
-		if (!document.getElementById('зритель-подписка').classList.contains('обновляется')) {
-			м_Twitch.ИзменитьПодпискуЗрителяНаКанал(чПодписка);
+	function ChangeSubscriptionViewerByChannel(nSubscription) {
+		if (!document.getElementById('spectator-subscription').classList.contains('updating')) {
+			m_Twitch.ChangeSubscriptionViewerByChannel(nSubscription);
 		}
 	}
-	const ОбработатьЛевыйЩелчок = создатьОбработчикСобытийЭлемента(оСобытие => {
-		if (оСобытие.button !== ЛЕВАЯ_КНОПКА) {
+	const HandleLeftClick = createHandlerEventsElement(oEvent => {
+		if (oEvent.button !== LEFT_BUTTON) {
 			return;
 		}
-		const узЩелчок = оСобытие.target;
-		let узПозывной = узЩелчок;
-		let сПозывной = узПозывной.id || узПозывной.name;
-		if (!сПозывной && узЩелчок.parentNode) {
-			узПозывной = узЩелчок.parentNode;
-			сПозывной = узПозывной.id || узПозывной.name;
+		const elClick = oEvent.target;
+		let elCallsign = elClick;
+		let sCallsign = elCallsign.id || elCallsign.name;
+		if (!sCallsign && elClick.parentNode) {
+			elCallsign = elClick.parentNode;
+			sCallsign = elCallsign.id || elCallsign.name;
 		}
-		оСобытие.узПозывной = узПозывной;
-		оСобытие.сПозывной = сПозывной;
-		м_События.ПослатьСобытие('управление-левыйщелчок', оСобытие);
-		switch (сПозывной) {
-		  case 'переключитьтрансляцию':
-			ПереключитьПросмотрТрансляции();
+		oEvent.elCallsign = elCallsign;
+		oEvent.sCallsign = sCallsign;
+		m_Event.PostEvent('control-leftclick', oEvent);
+		switch (sCallsign) {
+		  case 'togglebroadcast':
+			ToggleViewBroadcast();
 			break;
 
-		  case 'переключитьпаузу':
-			if (_чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Проигрыватель.ПереключитьПаузу();
+		  case 'togglepause':
+			if (_nState === STATE_REPLAY) {
+				m_Player.TogglePause();
 			}
 			break;
 
-		  case 'переключитьприглушить':
-			СохранитьИПрименитьГромкость(!м_Настройки.Получить('лПриглушить'));
+		  case 'togglemute':
+			SaveAndApplyVolume(!m_Settings.Get('bMute'));
 			break;
 
-		  case 'переключитьчат':
-			м_Чат.ПереключитьСостояниеПанели();
+		  case 'togglechat':
+			m_Chat.ToggleStatePanel();
 			break;
 
-		  case 'создатьклип':
-			м_Twitch.СоздатьКлип();
+		  case 'createclip':
+			m_Twitch.CreateClip();
 			break;
 
-		  case 'переключитькартинкавкартинке':
-			м_КартинкаВКартинке.переключить();
+		  case 'togglepictureinpicture':
+			m_PictureInPicture.flip();
 			break;
 
-		  case 'переключитьполноэкранный':
-			м_ПолноэкранныйРежим.Переключить();
+		  case 'togglefullscreen':
+			m_FullscreenMode.Toggle();
 			break;
 
-		  case 'одновременныхзагрузок':
-			Проверить(узЩелчок.checked);
-			м_Настройки.Изменить('кОдновременныхЗагрузок', Number.parseInt(узЩелчок.value, 10));
-			м_Статистика.ОчиститьИсторию();
+		  case 'concurrentdownloads':
+			Check(elClick.checked);
+			m_Settings.Change('cConcurrentDownloads', Number.parseInt(elClick.value, 10));
+			m_Stats.ClearHistory();
 			break;
 
-		  case 'анимацияинтерфейса':
-			м_Настройки.Изменить('лАнимацияИнтерфейса', узЩелчок.checked);
-			ПрименитьАнимациюИнтерфейса();
+		  case 'animationinterface':
+			m_Settings.Change('bAnimationInterface', elClick.checked);
+			ApplyAnimationInterface();
 			break;
 
-		  case 'масштабироватьизображение':
-			м_Настройки.Изменить('лМасштабироватьИзображение', узЩелчок.checked);
-			ПрименитьМасштабированиеИзображения();
+		  case 'scaleimage':
+			m_Settings.Change('bScaleImage', elClick.checked);
+			ApplyScalingImage();
 			break;
 
-		  case 'автоположениечата':
-			м_Настройки.Изменить('лАвтоПоложениеЧата', узЩелчок.checked);
-			ОбновитьОкноНастроек();
-			м_Чат.ПрименитьПоложениеПанели();
+		  case 'autoplacementchat':
+			m_Settings.Change('bAutoPlacementChat', elClick.checked);
+			UpdateWindowSettings();
+			m_Chat.ApplyPlacementPanel();
 			break;
 
-		  case 'горизонтальноеположениечата':
-			Проверить(узЩелчок.checked);
-			м_Настройки.Изменить('чГоризонтальноеПоложениеЧата', Number.parseInt(узЩелчок.value, 10));
-			м_Чат.ПрименитьПоложениеПанели();
+		  case 'horizontalplacementchat':
+			Check(elClick.checked);
+			m_Settings.Change('nHorizontalPlacementChat', Number.parseInt(elClick.value, 10));
+			m_Chat.ApplyPlacementPanel();
 			break;
 
-		  case 'вертикальноеположениечата':
-			Проверить(узЩелчок.checked);
-			м_Настройки.Изменить('чВертикальноеПоложениеЧата', Number.parseInt(узЩелчок.value, 10));
-			м_Чат.ПрименитьПоложениеПанели();
+		  case 'verticalplacementchat':
+			Check(elClick.checked);
+			m_Settings.Change('nVerticalPlacementChat', Number.parseInt(elClick.value, 10));
+			m_Chat.ApplyPlacementPanel();
 			break;
 
-		  case 'положениечата':
-			Проверить(узЩелчок.checked);
-			м_Настройки.Изменить('чПоложениеПанелиЧата', Number.parseInt(узЩелчок.value, 10));
-			м_Чат.ПрименитьПоложениеПанели();
+		  case 'placementchat':
+			Check(elClick.checked);
+			m_Settings.Change('nPlacementPanelChat', Number.parseInt(elClick.value, 10));
+			m_Chat.ApplyPlacementPanel();
 			break;
 
-		  case 'состояниезакрытогочата':
-			Проверить(узЩелчок.checked);
-			м_Чат.СохранитьИПрименитьСостояниеЗакрытойПанели(Number.parseInt(узЩелчок.value, 10));
+		  case 'stateclosedchat':
+			Check(elClick.checked);
+			m_Chat.SaveAndApplyStateClosedPanel(Number.parseInt(elClick.value, 10));
 			break;
 
-		  case 'переключитьстатистику':
-		  case 'позиция':
-			ПереключитьОкноСтатистики();
+		  case 'togglestats':
+		  case 'posn':
+			ToggleWindowStats();
 			break;
 
-		  case 'открытьновости':
-		  case 'открытьновости2':
-			м_Новости.ОткрытьНовости();
+		  case 'opennews':
+		  case 'opennews2':
+			m_News.OpenNews();
 			break;
 
-		  case 'открытьсправку':
-			м_Новости.ОткрытьСправку();
+		  case 'openhelp':
+			m_News.OpenHelp();
 			break;
 
-		  case 'отправитьотзыв':
-			м_Отладка.ЗавершитьРаботуИОтправитьОтзыв();
+		  case 'sendfeedback':
+			m_Debug.FinishWorkAndSendFeedback();
 			break;
 
-		  case 'экспортнастроек':
-			м_Настройки.Экспорт();
+		  case 'exportsettings':
+			m_Settings.Export();
 			break;
 
-		  case 'импортнастроек':
-			const уз = document.getElementById('выборфайладляимпортанастроек');
-			уз.value = '';
-			уз.click();
+		  case 'importsettings':
+			const node = document.getElementById('choicefileforimportsettings');
+			node.value = '';
+			node.click();
 			break;
 
-		  case 'сброситьнастройки':
-			м_Настройки.Сбросить();
+		  case 'resetsettings':
+			m_Settings.Reset();
 			break;
 
-		  case 'проверкацвета':
-			ПереключитьПроверкуЦвета(оСобытие);
+		  case 'checkcolor':
+			ToggleCheckColor(oEvent);
 			break;
 
-		  case 'зритель-подписаться':
-			ИзменитьПодпискуЗрителяНаКанал(ПОДПИСКА_УВЕДОМЛЯТЬ);
+		  case 'spectator-subscribe':
+			ChangeSubscriptionViewerByChannel(SUBSCRIPTION_NOTIFY);
 			break;
 
-		  case 'зритель-отписаться':
-			ИзменитьПодпискуЗрителяНаКанал(ПОДПИСКА_НЕОФОРМЛЕНА);
+		  case 'spectator-unsubscribe':
+			ChangeSubscriptionViewerByChannel(SUBSCRIPTION_UNSTYLED);
 			break;
 
-		  case 'зритель-уведомлять':
-			ИзменитьПодпискуЗрителяНаКанал(узЩелчок.checked ? ПОДПИСКА_УВЕДОМЛЯТЬ : ПОДПИСКА_НЕУВЕДОМЛЯТЬ);
+		  case 'spectator-notify':
+			ChangeSubscriptionViewerByChannel(elClick.checked ? SUBSCRIPTION_NOTIFY : SUBSCRIPTION_NOT_NOTIFY);
 			break;
 
-		  case 'закрытьстатистику':
-			м_Статистика.ЗакрытьОкно();
+		  case 'closestats':
+			m_Stats.CloseWindow();
 			break;
 
-		  case 'копироватьадресканала':
-			м_Журнал.Вот('[Управление] Копирую адрес канала в буфер обмена');
-			КопироватьТекстВБуферОбмена(м_Twitch.ПолучитьАдресКанала(false));
+		  case 'copyurlchannel':
+			m_Log.Info('[Управление] Копирую адрес канала в буфер обмена');
+			CopyTextInClipboard(m_Twitch.GetUrlChannel(false));
 			break;
 
-		  case 'копироватьадрестрансляции':
-			КопироватьАдресТрансляцииВБуферОбмена();
+		  case 'copyurlbroadcast':
+			CopyUrlBroadcastInClipboard();
 		}
 	});
-	const ОбработатьНажатиеИОтпусканиеКлавы = ДобавитьОбработчикИсключений(оСобытие => {
+	const HandlePressAndReleaseKeyboard = AddHandlerExceptions(oEvent => {
 		const SHIFT_KEY = 1 << 16;
 		const CTRL_KEY = 1 << 17;
 		const ALT_KEY = 1 << 18;
 		const META_KEY = 1 << 19;
-		const лНажатие = оСобытие.type === 'keydown';
-		const лНажатие1 = лНажатие && !оСобытие.repeat;
-		switch (оСобытие.keyCode + оСобытие.shiftKey * SHIFT_KEY + оСобытие.ctrlKey * CTRL_KEY + оСобытие.altKey * ALT_KEY + оСобытие.metaKey * META_KEY) {
+		const bPress = oEvent.type === 'keydown';
+		const bPress1 = bPress && !oEvent.repeat;
+		switch (oEvent.keyCode + oEvent.shiftKey * SHIFT_KEY + oEvent.ctrlKey * CTRL_KEY + oEvent.altKey * ALT_KEY + oEvent.metaKey * META_KEY) {
 		  case 27:
-			оСобытие.preventDefault();
-			if (лНажатие1) {
+			oEvent.preventDefault();
+			if (bPress1) {
 				getSelection().removeAllRanges();
-				м_Окно.закрыть(false);
-				м_Автоскрытие.Скрыть(false);
+				m_Window.doClose(false);
+				m_AutoHide.Hide(false);
 			}
 			break;
 
 		  case 70:
 		  case 13:
 		  case 13 + ALT_KEY:
-			if (лНажатие1) {
-				м_ПолноэкранныйРежим.Переключить();
+			if (bPress1) {
+				m_FullscreenMode.Toggle();
 			}
 			break;
 
 		  case 13 + SHIFT_KEY:
-			if (лНажатие1) {
-				м_КартинкаВКартинке.переключить();
+			if (bPress1) {
+				m_PictureInPicture.flip();
 			}
 			break;
 
 		  case 93:
-			if (!лНажатие) {
-				Узел('глаз').focus();
+			if (!bPress) {
+				NodeById('eye').focus();
 			}
 			return;
 
 		  case 88:
-			if (лНажатие1) {
-				м_Окно.переключить('главноеменю');
+			if (bPress1) {
+				m_Window.flip('mainmenu');
 			}
 			break;
 
 		  case 67:
-			if (лНажатие1) {
-				м_Чат.ПереключитьСостояниеПанели();
+			if (bPress1) {
+				m_Chat.ToggleStatePanel();
 			}
 			break;
 
 		  case 86:
-			if (лНажатие1) {
-				м_Окно.переключить('настройки');
+			if (bPress1) {
+				m_Window.flip('prefs');
 			}
 			break;
 
 		  case 73:
-			if (лНажатие1) {
-				м_Окно.переключить('канал');
+			if (bPress1) {
+				m_Window.flip('chan');
 			}
 			break;
 
 		  case 83:
-			if (лНажатие1) {
-				ПереключитьОкноСтатистики();
+			if (bPress1) {
+				ToggleWindowStats();
 			}
 			break;
 
 		  case 112:
-			if (лНажатие1) {
-				м_Новости.ОткрытьСправку();
+			if (bPress1) {
+				m_News.OpenHelp();
 			}
 			break;
 
@@ -2652,16 +2652,16 @@ const м_Управление = (() => {
 			break;
 
 		  case 85 + CTRL_KEY:
-			if (лНажатие1) {
-				м_Чат.ПереключитьПоложениеПанели();
-				ОбновитьОкноНастроек();
+			if (bPress1) {
+				m_Chat.TogglePlacementPanel();
+				UpdateWindowSettings();
 			}
 			break;
 
 		  case 32:
-			if (лНажатие1) {
-				ПереключитьПросмотрТрансляции();
-				м_Автоскрытие.Показать();
+			if (bPress1) {
+				ToggleViewBroadcast();
+				m_AutoHide.Show();
 			}
 			break;
 
@@ -2675,1555 +2675,1555 @@ const м_Управление = (() => {
 		  case 56:
 		  case 57:
 		  case 48:
-			if (лНажатие1 && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				задатьСкоростьПовтора(58 - (оСобытие.keyCode === 48 ? 58 : оСобытие.keyCode));
-				м_Автоскрытие.Показать();
+			if (bPress1 && _nState === STATE_REPLAY) {
+				setSpeedReplay(58 - (oEvent.keyCode === 48 ? 58 : oEvent.keyCode));
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 61:
 		  case 107:
 		  case 190:
-			if (лНажатие1 && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				задатьСкоростьПовтора(-Infinity);
-				м_Автоскрытие.Показать();
+			if (bPress1 && _nState === STATE_REPLAY) {
+				setSpeedReplay(-Infinity);
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 173:
 		  case 109:
 		  case 188:
-			if (лНажатие1 && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				задатьСкоростьПовтора(Infinity);
-				м_Автоскрытие.Показать();
+			if (bPress1 && _nState === STATE_REPLAY) {
+				setSpeedReplay(Infinity);
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 75:
 		  case 12:
-			if (лНажатие1 && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Проигрыватель.ПереключитьПаузу();
-				м_Автоскрытие.Показать();
+			if (bPress1 && _nState === STATE_REPLAY) {
+				m_Player.TogglePause();
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 74:
 		  case 37:
-			if (лНажатие && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Журнал.Окак(`[Управление] Перематываю на -${ПЕРЕМАТЫВАТЬ_СТРЕЛКАМИ_НА}с`);
-				м_Проигрыватель.ПеремотатьПовторНа(false, -ПЕРЕМАТЫВАТЬ_СТРЕЛКАМИ_НА);
-				м_Автоскрытие.Показать();
+			if (bPress && _nState === STATE_REPLAY) {
+				m_Log.Notice(`[Управление] Перематываю на -${SEEKING_ARROWS_BY}str`);
+				m_Player.SeekReplayBy(false, -SEEKING_ARROWS_BY);
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 76:
 		  case 39:
-			if (лНажатие && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Журнал.Окак(`[Управление] Перематываю на +${ПЕРЕМАТЫВАТЬ_СТРЕЛКАМИ_НА}с`);
-				м_Проигрыватель.ПеремотатьПовторНа(false, ПЕРЕМАТЫВАТЬ_СТРЕЛКАМИ_НА);
-				м_Автоскрытие.Показать();
+			if (bPress && _nState === STATE_REPLAY) {
+				m_Log.Notice(`[Управление] Перематываю на +${SEEKING_ARROWS_BY}str`);
+				m_Player.SeekReplayBy(false, SEEKING_ARROWS_BY);
+				m_AutoHide.Show();
 			}
 			break;
 
 		  case 74 + SHIFT_KEY:
 		  case 37 + SHIFT_KEY:
-			if (лНажатие && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Журнал.Окак(`[Управление] Перематываю на -${ПЕРЕМАТЫВАТЬ_ПО_КАДРАМ_НА} кадров`);
-				м_Проигрыватель.ПеремотатьПовторНа(true, -ПЕРЕМАТЫВАТЬ_ПО_КАДРАМ_НА);
+			if (bPress && _nState === STATE_REPLAY) {
+				m_Log.Notice(`[Управление] Перематываю на -${SEEKING_BY_FRAMES_BY} кадров`);
+				m_Player.SeekReplayBy(true, -SEEKING_BY_FRAMES_BY);
 			}
 			break;
 
 		  case 76 + SHIFT_KEY:
 		  case 39 + SHIFT_KEY:
-			if (лНажатие && _чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-				м_Журнал.Окак(`[Управление] Перематываю на +1 кадр`);
-				м_Проигрыватель.ПеремотатьПовторНа(true, 1);
+			if (bPress && _nState === STATE_REPLAY) {
+				m_Log.Notice(`[Управление] Перематываю на +1 кадр`);
+				m_Player.SeekReplayBy(true, 1);
 			}
 			break;
 
 		  case 38:
-			if (лНажатие) {
-				СохранитьИПрименитьГромкость(false, Math.min(м_Настройки.Получить('чГромкость2') + ШАГ_ПОВЫШЕНИЯ_ГРОМКОСТИ_КЛАВОЙ, МАКСИМАЛЬНАЯ_ГРОМКОСТЬ));
+			if (bPress) {
+				SaveAndApplyVolume(false, Math.min(m_Settings.Get('nVolume2') + STEP_INCREASE_VOLUME_KEYBOARD, MAX_VOLUME));
 			}
 			break;
 
 		  case 40:
-			if (лНажатие) {
-				СохранитьИПрименитьГромкость(false, Math.max(м_Настройки.Получить('чГромкость2') - ШАГ_ПОНИЖЕНИЯ_ГРОМКОСТИ_КЛАВОЙ, МИНИМАЛЬНАЯ_ГРОМКОСТЬ));
+			if (bPress) {
+				SaveAndApplyVolume(false, Math.max(m_Settings.Get('nVolume2') - STEP_DECREASE_VOLUME_KEYBOARD, MIN_VOLUME));
 			}
 			break;
 
 		  case 33:
-			if (лНажатие1) {
-				СохранитьИПрименитьГромкость(false);
+			if (bPress1) {
+				SaveAndApplyVolume(false);
 			}
 			break;
 
 		  case 34:
-			if (лНажатие1) {
-				СохранитьИПрименитьГромкость(true);
+			if (bPress1) {
+				SaveAndApplyVolume(true);
 			}
 			break;
 
 		  case 77:
-			if (лНажатие1) {
-				СохранитьИПрименитьГромкость(!м_Настройки.Получить('лПриглушить'));
+			if (bPress1) {
+				SaveAndApplyVolume(!m_Settings.Get('bMute'));
 			}
 			break;
 
 		  case 73 + CTRL_KEY:
-			if (лНажатие1) {
-				const лМасштабироватьИзображение = м_Настройки.Получить('лМасштабироватьИзображение');
-				м_Настройки.Изменить('лМасштабироватьИзображение', !лМасштабироватьИзображение);
-				ОбновитьОкноНастроек();
-				ПрименитьМасштабированиеИзображения();
-				м_Уведомление.Показать(`svg-fullscreen-${лМасштабироватьИзображение}`, false);
+			if (bPress1) {
+				const bScaleImage = m_Settings.Get('bScaleImage');
+				m_Settings.Change('bScaleImage', !bScaleImage);
+				UpdateWindowSettings();
+				ApplyScalingImage();
+				m_Notification.Show(`svg-fullscreen-${bScaleImage}`, false);
 			}
 			break;
 
 		  case 88 + ALT_KEY:
-			if (лНажатие1) {
-				м_Twitch.СоздатьКлип();
+			if (bPress1) {
+				m_Twitch.CreateClip();
 			}
 			break;
 
 		  default:
 			return;
 		}
-		оСобытие.preventDefault();
+		oEvent.preventDefault();
 	});
-	function ОбновитьОкноНастроек() {
-		document.querySelector(`input[name="одновременныхзагрузок"][value="${м_Настройки.Получить('кОдновременныхЗагрузок')}"]`).checked = true;
-		document.querySelector(`input[name="состояниезакрытогочата"][value="${м_Настройки.Получить('чСостояниеЗакрытогоЧата')}"]`).checked = true;
-		Узел('адресчата').selectedIndex = м_Настройки.Получить('лПолноценныйЧат') ? 0 : м_Настройки.Получить('лЗатемнитьЧат') ? 2 : 1;
-		Узел('масштабироватьизображение').checked = м_Настройки.Получить('лМасштабироватьИзображение');
-		Узел('анимацияинтерфейса').checked = м_Настройки.Получить('лАнимацияИнтерфейса');
-		Узел('менятьгромкостьколесом').value = м_Настройки.Получить('лМенятьГромкостьКолесом') ? м_Настройки.Получить('чШагИзмененияГромкостиКолесом') : '';
-		const лАвтоПоложение = м_Настройки.Получить('лАвтоПоложениеЧата');
-		Узел('автоположениечата').checked = лАвтоПоложение;
-		const сузСтороны = document.querySelectorAll('.положениечата input');
-		if (лАвтоПоложение) {
-			const чГоризонтальноеПоложение = м_Настройки.Получить('чГоризонтальноеПоложениеЧата');
-			const чВертикальноеПоложение = м_Настройки.Получить('чВертикальноеПоложениеЧата');
-			let узГоризонтальноеПоложение, узВертикальноеПоложение;
-			for (let узСторона of сузСтороны) {
-				const чСторона = Number.parseInt(узСторона.value, 10);
-				if (чГоризонтальноеПоложение === чСторона) {
-					узГоризонтальноеПоложение = узСторона;
+	function UpdateWindowSettings() {
+		document.querySelector(`input[name="concurrentdownloads"][value="${m_Settings.Get('cConcurrentDownloads')}"]`).checked = true;
+		document.querySelector(`input[name="stateclosedchat"][value="${m_Settings.Get('nStateClosedChat')}"]`).checked = true;
+		NodeById('urlchat').selectedIndex = m_Settings.Get('bFullFeaturedChat') ? 0 : m_Settings.Get('bDimChat') ? 2 : 1;
+		NodeById('scaleimage').checked = m_Settings.Get('bScaleImage');
+		NodeById('animationinterface').checked = m_Settings.Get('bAnimationInterface');
+		NodeById('changevolumewheel').value = m_Settings.Get('bChangeVolumeWheel') ? m_Settings.Get('nStepChangeVolumeWheel') : '';
+		const bAutoPlacement = m_Settings.Get('bAutoPlacementChat');
+		NodeById('autoplacementchat').checked = bAutoPlacement;
+		const selSide = document.querySelectorAll('.placementchat input');
+		if (bAutoPlacement) {
+			const nHorizontalPlacement = m_Settings.Get('nHorizontalPlacementChat');
+			const nVerticalPlacement = m_Settings.Get('nVerticalPlacementChat');
+			let elHorizontalPlacement, elVerticalPlacement;
+			for (let elSide of selSide) {
+				const nSide = Number.parseInt(elSide.value, 10);
+				if (nHorizontalPlacement === nSide) {
+					elHorizontalPlacement = elSide;
 				}
-				if (чВертикальноеПоложение === чСторона) {
-					узВертикальноеПоложение = узСторона;
+				if (nVerticalPlacement === nSide) {
+					elVerticalPlacement = elSide;
 				}
-				узСторона.name = чСторона === ПРАВАЯ_СТОРОНА || чСторона === ЛЕВАЯ_СТОРОНА ? 'горизонтальноеположениечата' : 'вертикальноеположениечата';
+				elSide.name = nSide === RIGHT_SIDE || nSide === LEFT_SIDE ? 'horizontalplacementchat' : 'verticalplacementchat';
 			}
-			узГоризонтальноеПоложение.checked = узВертикальноеПоложение.checked = true;
+			elHorizontalPlacement.checked = elVerticalPlacement.checked = true;
 		} else {
-			const чПоложение = м_Настройки.Получить('чПоложениеПанелиЧата');
-			let узПоложение;
-			for (let узСторона of сузСтороны) {
-				if (чПоложение === Number.parseInt(узСторона.value, 10)) {
-					узПоложение = узСторона;
+			const nPlacement = m_Settings.Get('nPlacementPanelChat');
+			let elPlacement;
+			for (let elSide of selSide) {
+				if (nPlacement === Number.parseInt(elSide.value, 10)) {
+					elPlacement = elSide;
 				}
-				узСторона.name = 'положениечата';
+				elSide.name = 'placementchat';
 			}
-			узПоложение.checked = true;
+			elPlacement.checked = true;
 		}
-		if (_оНачалоВоспроизведения) {
-			_оНачалоВоспроизведения.Обновить();
-			_оРазмерБуфера.Обновить();
-			_оРастягиваниеБуфера.Обновить();
-			_оДлительностьПовтора.Обновить();
-			_оИнтервалАвтоскрытия.Обновить();
+		if (_oStartPlayback) {
+			_oStartPlayback.Update();
+			_oSizeBuffer.Update();
+			_oStretchBuffer.Update();
+			_oDurationReplay.Update();
+			_oIntervalAutoHide.Update();
 		} else {
-			_оНачалоВоспроизведения = new ВводЧисла('чНачалоВоспроизведения', .5, 1, 'началовоспроизведения');
-			_оРазмерБуфера = new ВводЧисла('чРазмерБуфера', .5, 1, 'размербуфера');
-			_оРастягиваниеБуфера = new ВводЧисла('чРастягиваниеБуфера', .5, 1, 'растягиваниебуфера');
-			_оДлительностьПовтора = new ВводЧисла('чДлительностьПовтора2', 30, 0, 'длительностьповтора');
-			_оНачалоВоспроизведения.ПослеИзменения = _оРазмерБуфера.ПослеИзменения = _оРастягиваниеБуфера.ПослеИзменения = м_Статистика.ОчиститьИсторию;
-			_оИнтервалАвтоскрытия = new ВводЧисла('чИнтервалАвтоскрытия', .5, 1, 'интервалавтоскрытия');
+			_oStartPlayback = new EntryNum('nStartPlayback', .5, 1, 'startplayback');
+			_oSizeBuffer = new EntryNum('nSizeBuffer', .5, 1, 'sizebuffer');
+			_oStretchBuffer = new EntryNum('nStretchBuffer', .5, 1, 'stretchbuffer');
+			_oDurationReplay = new EntryNum('nDurationReplay2', 30, 0, 'durationreplay');
+			_oStartPlayback.AfterChange = _oSizeBuffer.AfterChange = _oStretchBuffer.AfterChange = m_Stats.ClearHistory;
+			_oIntervalAutoHide = new EntryNum('nIntervalAutoHide', .5, 1, 'intervalautohide');
 		}
 	}
-	function ОбработатьОткрытиеГлавногоМеню() {
-		const элПункт = Узел('адресзаписи');
-		const сАдрес = м_Twitch.ПолучитьАдресЗаписиДляТекущейПозиции();
-		if (сАдрес) {
-			элПункт.href = сАдрес;
-			м_Меню.задатьДоступностьПункта(элПункт, true);
+	function HandleOpeningMainMenu() {
+		const elemItem = NodeById('urlrecords');
+		const sUrl = m_Twitch.GetUrlRecordsForCurrentPosition();
+		if (sUrl) {
+			elemItem.href = sUrl;
+			m_Menu.setAvailabilityItem(elemItem, true);
 		} else {
-			элПункт.removeAttribute('href');
-			м_Меню.задатьДоступностьПункта(элПункт, false);
+			elemItem.removeAttribute('href');
+			m_Menu.setAvailabilityItem(elemItem, false);
 		}
 	}
-	function ОбработатьПаузу(лПауза) {
-		ИзменитьКнопку('переключитьпаузу', лПауза);
+	function HandlePause(bPause) {
+		ChangeButton('togglepause', bPause);
 	}
-	function ОбработатьИзменениеПредустановкиБуферизации() {
-		ОбновитьОкноНастроек();
-		м_Статистика.ОчиститьИсторию();
+	function HandleChangePresetsBuffering() {
+		UpdateWindowSettings();
+		m_Stats.ClearHistory();
 	}
-	function получитьСкоростьПовтора() {
-		const узСкорость = Узел('скорость');
-		if (узСкорость.options[0].text === '') {
-			for (const уз of узСкорость.options) {
-				уз.text = уз.defaultSelected ? '1x' : м_i18n.ФорматироватьЧисло(уз.value, 2);
+	function getSpeedReplay() {
+		const elSpeed = NodeById('speed');
+		if (elSpeed.options[0].text === '') {
+			for (const node of elSpeed.options) {
+				node.text = node.defaultSelected ? '1x' : m_i18n.FormatNum(node.value, 2);
 			}
 		}
-		const чСкорость = Number.parseFloat(узСкорость.value);
-		Проверить(чСкорость > 0);
-		return чСкорость;
+		const nSpeed = Number.parseFloat(elSpeed.value);
+		Check(nSpeed > 0);
+		return nSpeed;
 	}
-	function задатьСкоростьПовтора(чКод) {
-		const узСкорость = Узел('скорость');
-		if (!Number.isSafeInteger(чКод)) {
-			Проверить(узСкорость.selectedIndex >= 0 && (чКод === -Infinity || чКод === Infinity));
-			чКод = узСкорость.selectedIndex + Math.sign(чКод);
+	function setSpeedReplay(nCode) {
+		const elSpeed = NodeById('speed');
+		if (!Number.isSafeInteger(nCode)) {
+			Check(elSpeed.selectedIndex >= 0 && (nCode === -Infinity || nCode === Infinity));
+			nCode = elSpeed.selectedIndex + Math.sign(nCode);
 		}
-		if (чКод >= 0 && чКод < узСкорость.options.length) {
-			узСкорость.selectedIndex = чКод;
-			м_Проигрыватель.ЗадатьСкоростьПовтора(получитьСкоростьПовтора());
+		if (nCode >= 0 && nCode < elSpeed.options.length) {
+			elSpeed.selectedIndex = nCode;
+			m_Player.SetSpeedReplay(getSpeedReplay());
 		}
 	}
-	const ОбработатьИзменениеСкоростиВоспроизведения = ДобавитьОбработчикИсключений(оСобытие => {
-		if (_чСостояние === СОСТОЯНИЕ_ПОВТОР) {
-			м_Проигрыватель.ЗадатьСкоростьПовтора(получитьСкоростьПовтора());
+	const HandleChangeSpeedPlayback = AddHandlerExceptions(oEvent => {
+		if (_nState === STATE_REPLAY) {
+			m_Player.SetSpeedReplay(getSpeedReplay());
 		}
 	});
-	const ОбработатьИзменениеВариантаТрансляции = ДобавитьОбработчикИсключений(({target: {selectedIndex}}) => {
+	const HandleChangeVariantBroadcast = AddHandlerExceptions(({target: {selectedIndex}}) => {
 		if (selectedIndex !== -1) {
-			м_Журнал.Окак(`[Управление] Выбран вариант ${selectedIndex}`);
-			м_Список.ИзменитьВариантТрансляции(selectedIndex);
+			m_Log.Notice(`[Управление] Выбран вариант ${selectedIndex}`);
+			m_List.ChangeVariantBroadcast(selectedIndex);
 		}
 	});
-	const ОбработатьИзменениеГромкостиКолесом = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.target.value) {
-			м_Настройки.Изменить('лМенятьГромкостьКолесом', true);
-			м_Настройки.Изменить('чШагИзмененияГромкостиКолесом', Number(оСобытие.target.value));
+	const HandleChangeVolumeWheel = AddHandlerExceptions(oEvent => {
+		if (oEvent.target.value) {
+			m_Settings.Change('bChangeVolumeWheel', true);
+			m_Settings.Change('nStepChangeVolumeWheel', Number(oEvent.target.value));
 		} else {
-			м_Настройки.Изменить('лМенятьГромкостьКолесом', false);
+			m_Settings.Change('bChangeVolumeWheel', false);
 		}
-		запуститьИзменениеГромкостиКолесом();
+		startChangeVolumeWheel();
 	});
-	const ОбработатьИзменениеАдресаЧата = ДобавитьОбработчикИсключений(оСобытие => {
-		м_Журнал.Окак(`[Управление] Выбран адрес чата ${оСобытие.target.selectedIndex}`);
-		switch (оСобытие.target.selectedIndex) {
+	const HandleChangeUrlChat = AddHandlerExceptions(oEvent => {
+		m_Log.Notice(`[Управление] Выбран адрес чата ${oEvent.target.selectedIndex}`);
+		switch (oEvent.target.selectedIndex) {
 		  case 0:
-			м_Настройки.Изменить('лПолноценныйЧат', true);
+			m_Settings.Change('bFullFeaturedChat', true);
 			break;
 
 		  case 1:
-			м_Настройки.Изменить('лПолноценныйЧат', false);
-			м_Настройки.Изменить('лЗатемнитьЧат', false);
+			m_Settings.Change('bFullFeaturedChat', false);
+			m_Settings.Change('bDimChat', false);
 			break;
 
 		  case 2:
-			м_Настройки.Изменить('лПолноценныйЧат', false);
-			м_Настройки.Изменить('лЗатемнитьЧат', true);
+			m_Settings.Change('bFullFeaturedChat', false);
+			m_Settings.Change('bDimChat', true);
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		м_Чат.ПрименитьАдрес();
+		m_Chat.ApplyUrl();
 	});
-	const ОбработатьВыборФайлаДляИмпортаНастроек = ДобавитьОбработчикИсключений(оСобытие => {
-		if (оСобытие.target.files.length === 1) {
-			м_Настройки.Импорт(оСобытие.target.files[0]);
+	const HandleChoiceFileForImportSettings = AddHandlerExceptions(oEvent => {
+		if (oEvent.target.files.length === 1) {
+			m_Settings.Import(oEvent.target.files[0]);
 		}
 	});
-	function ОбновитьСписокВариантовТрансляции([моВарианты, оВыбранныйВариант]) {
-		const узСписок = Узел('варианттрансляции');
-		узСписок.length = 0;
-		if (моВарианты) {
-			for (const оВариант of моВарианты) {
-				let сНазвание = оВариант.сНазвание;
-				if (сНазвание === 'audio_only') {
-					сНазвание = Текст('J0144');
-				} else if (сНазвание.endsWith('(source)')) {
-					сНазвание = сНазвание.slice(0, -8) + Текст('J0139');
+	function UpdateListVariantsBroadcast([aoVariants, oSelectedVariant]) {
+		const elList = NodeById('variantbroadcast');
+		elList.length = 0;
+		if (aoVariants) {
+			for (const oVariant of aoVariants) {
+				let sTitle = oVariant.sTitle;
+				if (sTitle === 'audio_only') {
+					sTitle = Text('J0144');
+				} else if (sTitle.endsWith('(source)')) {
+					sTitle = sTitle.slice(0, -8) + Text('J0139');
 				}
-				узСписок.add(new Option(сНазвание, void 0, оВариант === оВыбранныйВариант, оВариант === оВыбранныйВариант));
+				elList.add(new Option(sTitle, void 0, oVariant === oSelectedVariant, oVariant === oSelectedVariant));
 			}
 		}
-		узСписок.disabled = узСписок.length < 2;
+		elList.disabled = elList.length < 2;
 	}
-	function обработатьНачалоРекламы() {
-		document.body.classList.add('реклама');
+	function handleStartAds() {
+		document.body.classList.add('ads');
 	}
-	function обработатьКонецРекламы() {
-		document.body.classList.remove('реклама');
+	function handleEndAds() {
+		document.body.classList.remove('ads');
 	}
-	function обработатьПереполнениеБуфера() {
-		м_Уведомление.Показать('svg-cut', true);
+	function handleOverflowBuffer() {
+		m_Notification.Show('svg-cut', true);
 	}
-	function Запустить() {
-		Проверить(_чСостояние === void 0);
-		Узел('названиетрансляции').href = м_Twitch.ПолучитьАдресКанала(true);
-		const узГромкость = Узел('громкость');
-		узГромкость.min = МИНИМАЛЬНАЯ_ГРОМКОСТЬ;
-		узГромкость.addEventListener('input', ОбработатьИзменениеГромкости);
-		ОбновитьГромкость();
-		ОбновитьОкноНастроек();
-		м_Настройки.НастроитьСпискиПредустановок();
-		м_Автоскрытие.Запустить();
-		м_Автоскрытие.Показать();
-		м_Новости.Запустить();
-		м_Чат.Восстановить();
-		м_События.ДобавитьОбработчик('окно-открыто-главноеменю', ОбработатьОткрытиеГлавногоМеню);
-		м_События.ДобавитьОбработчик('список-выбранварианттрансляции', ОбновитьСписокВариантовТрансляции);
-		м_События.ДобавитьОбработчик('список-началорекламы', обработатьНачалоРекламы);
-		м_События.ДобавитьОбработчик('список-конецрекламы', обработатьКонецРекламы);
-		м_События.ДобавитьОбработчик('проигрыватель-переполненбуфер', обработатьПереполнениеБуфера);
-		м_События.ДобавитьОбработчик('проигрыватель-пауза', ОбработатьПаузу);
-		м_События.ДобавитьОбработчик('настройки-измениласьпредустановка-буферизация', ОбработатьИзменениеПредустановкиБуферизации);
-		м_События.ДобавитьОбработчик('twitch-полученыметаданныеканала', ПоказатьМетаданныеКанала);
-		м_События.ДобавитьОбработчик('twitch-полученыметаданныезрителя', ПоказатьМетаданныеЗрителя);
-		м_События.ДобавитьОбработчик('twitch-полученыметаданныетрансляции', ПоказатьМетаданныеТрансляции);
-		document.documentElement.addEventListener('click', ОбработатьЛевыйЩелчок);
-		document.addEventListener('keydown', ОбработатьНажатиеИОтпусканиеКлавы);
-		document.addEventListener('keyup', ОбработатьНажатиеИОтпусканиеКлавы);
-		Узел('скорость').addEventListener('change', ОбработатьИзменениеСкоростиВоспроизведения);
-		Узел('варианттрансляции').addEventListener('change', ОбработатьИзменениеВариантаТрансляции);
-		Узел('менятьгромкостьколесом').addEventListener('change', ОбработатьИзменениеГромкостиКолесом);
-		Узел('адресчата').addEventListener('change', ОбработатьИзменениеАдресаЧата);
-		Узел('выборфайладляимпортанастроек').addEventListener('change', ОбработатьВыборФайлаДляИмпортаНастроек);
-		запуститьИзменениеГромкостиКолесом();
-		ИзменитьСостояние(СОСТОЯНИЕ_ЗАПУСК);
-		ПрименитьМасштабированиеИзображения();
-		ПрименитьАнимациюИнтерфейса();
-		м_Оформление.Запустить();
+	function Start() {
+		Check(_nState === void 0);
+		NodeById('titlebroadcast').href = m_Twitch.GetUrlChannel(true);
+		const elVolume = NodeById('volume');
+		elVolume.min = MIN_VOLUME;
+		elVolume.addEventListener('input', HandleChangeVolume);
+		UpdateVolume();
+		UpdateWindowSettings();
+		m_Settings.ConfigureListsPresets();
+		m_AutoHide.Start();
+		m_AutoHide.Show();
+		m_News.Start();
+		m_Chat.Restore();
+		m_Event.AddHandler('wnd-opened-mainmenu', HandleOpeningMainMenu);
+		m_Event.AddHandler('list-selectedvariantbroadcast', UpdateListVariantsBroadcast);
+		m_Event.AddHandler('list-startads', handleStartAds);
+		m_Event.AddHandler('list-endads', handleEndAds);
+		m_Event.AddHandler('playerbox-overflowedbuffer', handleOverflowBuffer);
+		m_Event.AddHandler('playerbox-pause', HandlePause);
+		m_Event.AddHandler('prefs-changedpreset-buffering', HandleChangePresetsBuffering);
+		m_Event.AddHandler('twitch-receivedmetadatachannel', ShowMetadataChannel);
+		m_Event.AddHandler('twitch-receivedmetadataviewer', ShowMetadataViewer);
+		m_Event.AddHandler('twitch-receivedmetadatabroadcast', ShowMetadataBroadcast);
+		document.documentElement.addEventListener('click', HandleLeftClick);
+		document.addEventListener('keydown', HandlePressAndReleaseKeyboard);
+		document.addEventListener('keyup', HandlePressAndReleaseKeyboard);
+		NodeById('speed').addEventListener('change', HandleChangeSpeedPlayback);
+		NodeById('variantbroadcast').addEventListener('change', HandleChangeVariantBroadcast);
+		NodeById('changevolumewheel').addEventListener('change', HandleChangeVolumeWheel);
+		NodeById('urlchat').addEventListener('change', HandleChangeUrlChat);
+		NodeById('choicefileforimportsettings').addEventListener('change', HandleChoiceFileForImportSettings);
+		startChangeVolumeWheel();
+		ChangeState(STATE_START);
+		ApplyScalingImage();
+		ApplyAnimationInterface();
+		m_Look.Start();
 	}
-	function ИзменитьСостояние(чНовоеСостояние) {
-		Проверить(Number.isInteger(чНовоеСостояние));
-		if (_чСостояние === чНовоеСостояние) {
+	function ChangeState(nNewState) {
+		Check(Number.isInteger(nNewState));
+		if (_nState === nNewState) {
 			return;
 		}
-		м_Журнал.Вот(`[Управление] Состояние трансляции изменилось с ${_чСостояние} на ${чНовоеСостояние}`);
-		_чСостояние = чНовоеСостояние;
-		document.body.setAttribute('data-состояние', чНовоеСостояние);
-		ИзменитьКнопку('переключитьтрансляцию', чНовоеСостояние === СОСТОЯНИЕ_ОСТАНОВКА || чНовоеСостояние === СОСТОЯНИЕ_ПОВТОР);
-		м_События.ПослатьСобытие('управление-изменилосьсостояние', чНовоеСостояние);
-		switch (чНовоеСостояние) {
-		  case СОСТОЯНИЕ_ЗАПУСК:
-			ПоказатьМетаданныеТрансляции({
-				сТипТрансляции: null,
-				сНазваниеТрансляции: НАЗВАНИЕ_ТРАНСЛЯЦИИ_НЕИЗВЕСТНО,
-				сНазваниеИгры: null,
-				сАдресИгры: null,
-				кЗрителей: null,
-				чДлительностьТрансляции: null
+		m_Log.Info(`[Управление] Состояние трансляции изменилось с ${_nState} на ${nNewState}`);
+		_nState = nNewState;
+		document.body.setAttribute('data-stateval', nNewState);
+		ChangeButton('togglebroadcast', nNewState === STATE_STOPPED || nNewState === STATE_REPLAY);
+		m_Event.PostEvent('control-changedstate', nNewState);
+		switch (nNewState) {
+		  case STATE_START:
+			ShowMetadataBroadcast({
+				sTypeBroadcast: null,
+				sTitleBroadcast: TITLE_BROADCAST_UNKNOWN,
+				sTitleGame: null,
+				sUrlGame: null,
+				cViewers: null,
+				nDurationBroadcast: null
 			});
-			м_Twitch.ЗавершитьСборМетаданныхТрансляции(true);
+			m_Twitch.FinishCollectMetadataBroadcast(true);
 			break;
 
-		  case СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ:
-			ПоказатьМетаданныеТрансляции({
-				сТипТрансляции: null,
-				сНазваниеТрансляции: НАЗВАНИЕ_ТРАНСЛЯЦИИ_НЕИЗВЕСТНО,
-				сНазваниеИгры: null,
-				сАдресИгры: null,
-				кЗрителей: null,
-				чДлительностьТрансляции: null
+		  case STATE_START_BROADCAST:
+			ShowMetadataBroadcast({
+				sTypeBroadcast: null,
+				sTitleBroadcast: TITLE_BROADCAST_UNKNOWN,
+				sTitleGame: null,
+				sUrlGame: null,
+				cViewers: null,
+				nDurationBroadcast: null
 			});
-			м_Twitch.НачатьСборМетаданныхТрансляции();
+			m_Twitch.BeginCollectMetadataBroadcast();
 			break;
 
-		  case СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ:
-			ПоказатьМетаданныеТрансляции({
-				сТипТрансляции: 'завершена',
-				кЗрителей: null,
-				чДлительностьТрансляции: null
+		  case STATE_FINISHING_BROADCAST:
+			ShowMetadataBroadcast({
+				sTypeBroadcast: 'finished',
+				cViewers: null,
+				nDurationBroadcast: null
 			});
-			м_Twitch.ЗавершитьСборМетаданныхТрансляции(true);
-			Узел('статистика-задержкатрансляции').textContent = '';
+			m_Twitch.FinishCollectMetadataBroadcast(true);
+			NodeById('stats-delaybroadcast').textContent = '';
 			break;
 
-		  case СОСТОЯНИЕ_ЗАГРУЗКА:
-		  case СОСТОЯНИЕ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ:
-		  case СОСТОЯНИЕ_ВОСПРОИЗВЕДЕНИЕ:
+		  case STATE_DOWNLOAD:
+		  case STATE_START_PLAYBACK:
+		  case STATE_PLAYBACK:
 			break;
 
-		  case СОСТОЯНИЕ_ОСТАНОВКА:
-		  case СОСТОЯНИЕ_ПОВТОР:
-			ПоказатьМетаданныеТрансляции({
-				кЗрителей: null
+		  case STATE_STOPPED:
+		  case STATE_REPLAY:
+			ShowMetadataBroadcast({
+				cViewers: null
 			});
-			м_Twitch.ЗавершитьСборМетаданныхТрансляции(false);
-			Узел('статистика-задержкатрансляции').textContent = '';
+			m_Twitch.FinishCollectMetadataBroadcast(false);
+			NodeById('stats-delaybroadcast').textContent = '';
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	}
-	function ПолучитьСостояние() {
-		Проверить(_чСостояние !== void 0);
-		return _чСостояние;
+	function GetState() {
+		Check(_nState !== void 0);
+		return _nState;
 	}
-	function ПоказатьМетаданныеКанала(оМетаданные) {
-		if (оМетаданные.сИмя !== void 0) {
-			ИзменитьЗаголовокДокумента(`${оМетаданные.сИмя} - Alternate Player for Twitch.tv`);
-			Узел('канал-имя').textContent = оМетаданные.сИмя;
+	function ShowMetadataChannel(oMetadata) {
+		if (oMetadata.sName !== void 0) {
+			ChangeHeaderDocument(`${oMetadata.sName} - Alternate Player for Twitch.tv`);
+			NodeById('chan-theName').textContent = oMetadata.sName;
 		}
-		if (оМетаданные.сАватар !== void 0) {
-			Проверить(оМетаданные.сАватар);
-			Узел('канал-аватар').src = оМетаданные.сАватар;
+		if (oMetadata.sAvatar !== void 0) {
+			Check(oMetadata.sAvatar);
+			NodeById('chan-avatar').src = oMetadata.sAvatar;
 		}
-		if (оМетаданные.сОписание !== void 0) {
-			Узел('канал-описание').textContent = оМетаданные.сОписание || '';
+		if (oMetadata.sDescription !== void 0) {
+			NodeById('chan-descr').textContent = oMetadata.sDescription || '';
 		}
-		if (оМетаданные.сКодЯзыка !== void 0) {
-			const уз = Узел('канал-язык');
-			if (оМетаданные.сКодЯзыка) {
-				уз.textContent = м_i18n.ПолучитьНазваниеЯзыка(оМетаданные.сКодЯзыка);
-				ПоказатьЭлемент(уз.parentNode, true);
+		if (oMetadata.sCodeLanguage !== void 0) {
+			const node = NodeById('chan-lang');
+			if (oMetadata.sCodeLanguage) {
+				node.textContent = m_i18n.GetTitleLanguage(oMetadata.sCodeLanguage);
+				ShowElement(node.parentNode, true);
 			} else {
-				ПоказатьЭлемент(уз.parentNode, false);
+				ShowElement(node.parentNode, false);
 			}
 		}
-		if (оМетаданные.кПодписчиков !== void 0) {
-			const уз = Узел('канал-подписчиков');
-			if (Number.isFinite(оМетаданные.кПодписчиков)) {
-				уз.textContent = м_i18n.ФорматироватьЧисло(оМетаданные.кПодписчиков);
-				ПоказатьЭлемент(уз.parentNode, true);
+		if (oMetadata.cSubscribers !== void 0) {
+			const node = NodeById('chan-subscribers');
+			if (Number.isFinite(oMetadata.cSubscribers)) {
+				node.textContent = m_i18n.FormatNum(oMetadata.cSubscribers);
+				ShowElement(node.parentNode, true);
 			} else {
-				ПоказатьЭлемент(уз.parentNode, false);
+				ShowElement(node.parentNode, false);
 			}
 		}
-		if (оМетаданные.чКаналСоздан !== void 0) {
-			const уз = Узел('канал-создан');
-			if (Number.isFinite(оМетаданные.чКаналСоздан)) {
-				уз.textContent = м_i18n.ФорматироватьДату(оМетаданные.чКаналСоздан);
-				ПоказатьЭлемент(уз.parentNode, true);
+		if (oMetadata.nChannelCreated !== void 0) {
+			const node = NodeById('chan-made');
+			if (Number.isFinite(oMetadata.nChannelCreated)) {
+				node.textContent = m_i18n.FormatDate(oMetadata.nChannelCreated);
+				ShowElement(node.parentNode, true);
 			} else {
-				ПоказатьЭлемент(уз.parentNode, false);
+				ShowElement(node.parentNode, false);
 			}
 		}
-		if (оМетаданные.моКоманды !== void 0) {
-			ПоказатьМассивСсылок(оМетаданные.моКоманды, 'канал-команды');
+		if (oMetadata.aoTeam !== void 0) {
+			ShowArrayLinks(oMetadata.aoTeam, 'chan-teams');
 		}
 	}
-	function ПоказатьМассивСсылок(моСсылки, пВставить) {
-		const узВставить = Узел(пВставить);
-		if (моСсылки.length === 0) {
-			ПоказатьЭлемент(узВставить.parentNode, false);
+	function ShowArrayLinks(aoLinks, vInsert) {
+		const elInsert = NodeById(vInsert);
+		if (aoLinks.length === 0) {
+			ShowElement(elInsert.parentNode, false);
 		} else {
-			const оФрагмент = document.createDocumentFragment();
-			for (let оСсылка, ы = 0; оСсылка = моСсылки[ы]; ++ы) {
-				if (ы !== 0) {
-					оФрагмент.appendChild(document.createTextNode(', '));
+			const oFragment = document.createDocumentFragment();
+			for (let oLink, ix = 0; oLink = aoLinks[ix]; ++ix) {
+				if (ix !== 0) {
+					oFragment.appendChild(document.createTextNode(', '));
 				}
-				Проверить(ЭтоНепустаяСтрока(оСсылка.сАдрес) && ЭтоНепустаяСтрока(оСсылка.сИмя));
-				const узСсылка = document.createElement('a');
-				узСсылка.href = оСсылка.сАдрес;
-				узСсылка.rel = 'noopener noreferrer';
-				узСсылка.target = '_blank';
-				if (оСсылка.сОписание) {
-					узСсылка.className = 'канал-ссылка';
-					узСсылка.title = оСсылка.сОписание;
+				Check(IsNonEmptyString(oLink.sUrl) && IsNonEmptyString(oLink.sName));
+				const elLink = document.createElement('a');
+				elLink.href = oLink.sUrl;
+				elLink.rel = 'noopener noreferrer';
+				elLink.target = '_blank';
+				if (oLink.sDescription) {
+					elLink.className = 'chan-anchor';
+					elLink.title = oLink.sDescription;
 				}
-				узСсылка.textContent = оСсылка.сИмя;
-				оФрагмент.appendChild(узСсылка);
+				elLink.textContent = oLink.sName;
+				oFragment.appendChild(elLink);
 			}
-			узВставить.textContent = '';
-			узВставить.appendChild(оФрагмент);
-			ПоказатьЭлемент(узВставить.parentNode, true);
+			elInsert.textContent = '';
+			elInsert.appendChild(oFragment);
+			ShowElement(elInsert.parentNode, true);
 		}
 	}
-	function ПоказатьМетаданныеЗрителя(оМетаданные) {
-		if (оМетаданные.сИмя !== void 0) {
-			if (оМетаданные.сИмя !== '') {
-				Узел('зритель-имя').textContent = оМетаданные.сИмя;
+	function ShowMetadataViewer(oMetadata) {
+		if (oMetadata.sName !== void 0) {
+			if (oMetadata.sName !== '') {
+				NodeById('spectator-theName').textContent = oMetadata.sName;
 			} else {
-				м_i18n.InsertAdjacentHtmlMessage('зритель-имя', 'content', 'F0590');
+				m_i18n.InsertAdjacentHtmlMessage('spectator-theName', 'content', 'F0590');
 			}
 		}
-		if (оМетаданные.чПодписка !== void 0) {
-			const уз = Узел('зритель-подписка');
-			if (оМетаданные.чПодписка === ПОДПИСКА_ОБНОВЛЯЕТСЯ) {
-				уз.classList.add('обновляется');
+		if (oMetadata.nSubscription !== void 0) {
+			const node = NodeById('spectator-subscription');
+			if (oMetadata.nSubscription === SUBSCRIPTION_UPDATING) {
+				node.classList.add('updating');
 			} else {
-				уз.classList.remove('обновляется');
-				уз.setAttribute('data-подписка', оМетаданные.чПодписка);
-				Узел('зритель-уведомлять').checked = оМетаданные.чПодписка === ПОДПИСКА_УВЕДОМЛЯТЬ;
+				node.classList.remove('updating');
+				node.setAttribute('data-subscription', oMetadata.nSubscription);
+				NodeById('spectator-notify').checked = oMetadata.nSubscription === SUBSCRIPTION_NOTIFY;
 			}
 		}
 	}
-	const _оТипыТрансляции = {
-		завершена: [ 'J0145', 'J0100', false ],
-		прямая: [ 'J0146', 'J0149', true ],
-		повтор: [ 'J0147', 'J0150', false ]
+	const _oTypesBroadcast = {
+		finished: [ 'J0145', 'J0100', false ],
+		livestream: [ 'J0146', 'J0149', true ],
+		replay: [ 'J0147', 'J0150', false ]
 	};
-	function ПоказатьМетаданныеТрансляции(оМетаданные) {
-		if (оМетаданные.сТипТрансляции !== void 0) {
-			const уз = Узел('типтрансляции');
-			if (typeof оМетаданные.сТипТрансляции == 'string') {
-				Проверить(_оТипыТрансляции.hasOwnProperty(оМетаданные.сТипТрансляции));
-				уз.textContent = Текст(_оТипыТрансляции[оМетаданные.сТипТрансляции][0]);
-				уз.parentElement.title = Текст(_оТипыТрансляции[оМетаданные.сТипТрансляции][1]);
-				уз.classList.toggle('прямаятрансляция', _оТипыТрансляции[оМетаданные.сТипТрансляции][2]);
-				ПоказатьЭлемент(уз.parentElement, true);
+	function ShowMetadataBroadcast(oMetadata) {
+		if (oMetadata.sTypeBroadcast !== void 0) {
+			const node = NodeById('typebroadcast');
+			if (typeof oMetadata.sTypeBroadcast == 'string') {
+				Check(_oTypesBroadcast.hasOwnProperty(oMetadata.sTypeBroadcast));
+				node.textContent = Text(_oTypesBroadcast[oMetadata.sTypeBroadcast][0]);
+				node.parentElement.title = Text(_oTypesBroadcast[oMetadata.sTypeBroadcast][1]);
+				node.classList.toggle('livebroadcast', _oTypesBroadcast[oMetadata.sTypeBroadcast][2]);
+				ShowElement(node.parentElement, true);
 			} else {
-				ПоказатьЭлемент(уз.parentElement, false);
+				ShowElement(node.parentElement, false);
 			}
-			м_Медиазапрос.обновитьБыстро();
+			m_MediaQuery.updateFast();
 		}
-		if (оМетаданные.сНазваниеТрансляции !== void 0) {
-			Проверить(оМетаданные.сНазваниеТрансляции !== null);
-			const уз = Узел('названиетрансляции');
-			уз.title = оМетаданные.сНазваниеТрансляции + Текст('J0101');
-			уз.textContent = оМетаданные.сНазваниеТрансляции;
-			м_Медиазапрос.обновитьБыстро();
+		if (oMetadata.sTitleBroadcast !== void 0) {
+			Check(oMetadata.sTitleBroadcast !== null);
+			const node = NodeById('titlebroadcast');
+			node.title = oMetadata.sTitleBroadcast + Text('J0101');
+			node.textContent = oMetadata.sTitleBroadcast;
+			m_MediaQuery.updateFast();
 		}
-		if (оМетаданные.сНазваниеИгры !== void 0) {
-			const уз = Узел('категориятрансляции');
-			if (оМетаданные.сНазваниеИгры) {
-				уз.textContent = оМетаданные.сНазваниеИгры;
-				уз.title = уз.previousElementSibling.title = оМетаданные.сНазваниеИгры + Текст('J0102');
-				if (оМетаданные.сАдресИгры) {
-					уз.href = оМетаданные.сАдресИгры;
+		if (oMetadata.sTitleGame !== void 0) {
+			const node = NodeById('categorybroadcast');
+			if (oMetadata.sTitleGame) {
+				node.textContent = oMetadata.sTitleGame;
+				node.title = node.previousElementSibling.title = oMetadata.sTitleGame + Text('J0102');
+				if (oMetadata.sUrlGame) {
+					node.href = oMetadata.sUrlGame;
 				} else {
-					уз.removeAttribute('href');
+					node.removeAttribute('href');
 				}
-				ПоказатьЭлемент(уз, true);
-				ПоказатьЭлемент(уз.previousElementSibling, true);
+				ShowElement(node, true);
+				ShowElement(node.previousElementSibling, true);
 			} else {
-				ПоказатьЭлемент(уз, false);
-				ПоказатьЭлемент(уз.previousElementSibling, false);
+				ShowElement(node, false);
+				ShowElement(node.previousElementSibling, false);
 			}
-			м_Медиазапрос.обновитьБыстро();
+			m_MediaQuery.updateFast();
 		}
-		if (оМетаданные.кЗрителей !== void 0) {
-			const уз = Узел('количествозрителей');
-			if (Number.isFinite(оМетаданные.кЗрителей) && оМетаданные.кЗрителей >= 0) {
-				уз.textContent = м_i18n.ФорматироватьЧисло(оМетаданные.кЗрителей);
-				ПоказатьЭлемент(уз, true);
-				ПоказатьЭлемент(уз.previousElementSibling, true);
+		if (oMetadata.cViewers !== void 0) {
+			const node = NodeById('countviewers');
+			if (Number.isFinite(oMetadata.cViewers) && oMetadata.cViewers >= 0) {
+				node.textContent = m_i18n.FormatNum(oMetadata.cViewers);
+				ShowElement(node, true);
+				ShowElement(node.previousElementSibling, true);
 			} else {
-				ПоказатьЭлемент(уз, false);
-				ПоказатьЭлемент(уз.previousElementSibling, false);
+				ShowElement(node, false);
+				ShowElement(node.previousElementSibling, false);
 			}
-			м_Медиазапрос.обновитьБыстро();
+			m_MediaQuery.updateFast();
 		}
-		if (оМетаданные.чДлительностьТрансляции !== void 0) {
-			Узел('позиция').textContent = Number.isFinite(оМетаданные.чДлительностьТрансляции) && оМетаданные.чДлительностьТрансляции >= 0 ? м_i18n.ПеревестиСекундыВСтроку(оМетаданные.чДлительностьТрансляции / 1e3, false) : '';
+		if (oMetadata.nDurationBroadcast !== void 0) {
+			NodeById('posn').textContent = Number.isFinite(oMetadata.nDurationBroadcast) && oMetadata.nDurationBroadcast >= 0 ? m_i18n.TranslateSecondsInString(oMetadata.nDurationBroadcast / 1e3, false) : '';
 		}
 	}
 	return {
-		Запустить,
-		ПолучитьСостояние,
-		ИзменитьСостояние,
-		получитьСкоростьПовтора,
-		ОбновитьКоличествоДорожек,
-		ОстановитьПросмотрТрансляции
+		Start,
+		GetState,
+		ChangeState,
+		getSpeedReplay,
+		UpdateCountTracks,
+		StopViewBroadcast
 	};
 })();
 
-const м_Чат = (() => {
-	let _узЧат = null;
+const m_Chat = (() => {
+	let _elChat = null;
  //! <iframe>
-		function ПолучитьПоложениеПанели() {
-		switch (getComputedStyle(document.getElementById('проигрывательичат')).flexDirection) {
+		function GetPlacementPanel() {
+		switch (getComputedStyle(document.getElementById('playerandchat')).flexDirection) {
 		  case 'column-reverse':
-			return ВЕРХНЯЯ_СТОРОНА;
+			return TOP_SIDE;
 
 		  case 'row':
-			return ПРАВАЯ_СТОРОНА;
+			return RIGHT_SIDE;
 
 		  case 'column':
-			return НИЖНЯЯ_СТОРОНА;
+			return BOTTOM_SIDE;
 
 		  case 'row-reverse':
-			return ЛЕВАЯ_СТОРОНА;
+			return LEFT_SIDE;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	}
-	function ВставитьПанель() {
-		if (_узЧат) {
+	function InsertPanel() {
+		if (_elChat) {
 			return;
 		}
-		const сАдрес = м_Twitch.открытьЧат();
-		м_Журнал.Вот(`[Чат] Вставляю iframe ${сАдрес}`);
-		_узЧат = document.createElement('iframe');
-		_узЧат.src = сАдрес;
-		_узЧат.id = 'чат';
-		_узЧат.width = м_Настройки.Получить('чШиринаПанелиЧата');
-		_узЧат.height = м_Настройки.Получить('чВысотаПанелиЧата');
-		Узел('размерчата').insertAdjacentElement('afterend', _узЧат);
+		const sUrl = m_Twitch.openChat();
+		m_Log.Info(`[Чат] Вставляю iframe ${sUrl}`);
+		_elChat = document.createElement('iframe');
+		_elChat.src = sUrl;
+		_elChat.id = 'chatbox';
+		_elChat.width = m_Settings.Get('nWidthPanelChat');
+		_elChat.height = m_Settings.Get('nHeightPanelChat');
+		NodeById('sizechat').insertAdjacentElement('afterend', _elChat);
 	}
-	function УдалитьПанель() {
-		if (_узЧат) {
-			м_Журнал.Вот(`[Чат] Удаляю iframe ${_узЧат.src}`);
-			м_Twitch.закрытьЧат();
-			_узЧат.remove();
-			_узЧат = null;
+	function RemovePanel() {
+		if (_elChat) {
+			m_Log.Info(`[Чат] Удаляю iframe ${_elChat.src}`);
+			m_Twitch.closeChat();
+			_elChat.remove();
+			_elChat = null;
 		}
 	}
-	function ПрименитьАдрес() {
-		if (_узЧат) {
-			м_Журнал.Окак('[Чат] Меняю адрес iframe');
-			УдалитьПанель();
-			ВставитьПанель();
+	function ApplyUrl() {
+		if (_elChat) {
+			m_Log.Notice('[Чат] Меняю адрес iframe');
+			RemovePanel();
+			InsertPanel();
 		}
 	}
-	function ПрименитьСостояниеПанели() {
-		const чСостояние = м_Настройки.Получить('чСостояниеЧата');
-		м_Журнал.Окак(`[Чат] Новое состояние панели: ${чСостояние}`);
-		ОтменитьПеретаскиваниеПанели();
-		switch (чСостояние) {
-		  case ЧАТ_ВЫГРУЖЕН:
-			document.body.classList.add('скрытьчат');
-			УдалитьПанель();
+	function ApplyStatePanel() {
+		const nState = m_Settings.Get('nStateChat');
+		m_Log.Notice(`[Чат] Новое состояние панели: ${nState}`);
+		CancelDragPanel();
+		switch (nState) {
+		  case CHAT_UNLOADED:
+			document.body.classList.add('hidechat');
+			RemovePanel();
 			break;
 
-		  case ЧАТ_СКРЫТ:
-			ВставитьПанель();
-			document.body.classList.add('скрытьчат');
+		  case CHAT_HIDDEN:
+			InsertPanel();
+			document.body.classList.add('hidechat');
 			break;
 
-		  case ЧАТ_ПАНЕЛЬ:
-			ВставитьПанель();
-			document.body.classList.remove('скрытьчат');
+		  case CHAT_PANEL:
+			InsertPanel();
+			document.body.classList.remove('hidechat');
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		м_Медиазапрос.обновитьМедленно();
+		m_MediaQuery.updateSlow();
 	}
-	function ПрименитьПоложениеПанели() {
-		ОтменитьПеретаскиваниеПанели();
-		const оКлассы = document.body.classList;
-		if (м_Настройки.Получить('лАвтоПоложениеЧата')) {
-			оКлассы.add('автоположениечата');
-			оКлассы.toggle('чатвверху', м_Настройки.Получить('чВертикальноеПоложениеЧата') === ВЕРХНЯЯ_СТОРОНА);
-			оКлассы.toggle('чатслева', м_Настройки.Получить('чГоризонтальноеПоложениеЧата') === ЛЕВАЯ_СТОРОНА);
+	function ApplyPlacementPanel() {
+		CancelDragPanel();
+		const oClasses = document.body.classList;
+		if (m_Settings.Get('bAutoPlacementChat')) {
+			oClasses.add('autoplacementchat');
+			oClasses.toggle('chatabove', m_Settings.Get('nVerticalPlacementChat') === TOP_SIDE);
+			oClasses.toggle('chatonleft', m_Settings.Get('nHorizontalPlacementChat') === LEFT_SIDE);
 		} else {
-			const чПоложение = м_Настройки.Получить('чПоложениеПанелиЧата');
-			оКлассы.remove('автоположениечата');
-			оКлассы.toggle('чатвверху', чПоложение === ВЕРХНЯЯ_СТОРОНА);
-			оКлассы.toggle('чатсправа', чПоложение === ПРАВАЯ_СТОРОНА);
-			оКлассы.toggle('чатвнизу', чПоложение === НИЖНЯЯ_СТОРОНА);
-			оКлассы.toggle('чатслева', чПоложение === ЛЕВАЯ_СТОРОНА);
+			const nPlacement = m_Settings.Get('nPlacementPanelChat');
+			oClasses.remove('autoplacementchat');
+			oClasses.toggle('chatabove', nPlacement === TOP_SIDE);
+			oClasses.toggle('chatonright', nPlacement === RIGHT_SIDE);
+			oClasses.toggle('chatbelow', nPlacement === BOTTOM_SIDE);
+			oClasses.toggle('chatonleft', nPlacement === LEFT_SIDE);
 		}
-		м_Медиазапрос.обновитьМедленно();
+		m_MediaQuery.updateSlow();
 	}
-	function СохранитьИПрименитьСостояниеЗакрытойПанели(чНовоеСостояние) {
-		м_Настройки.Изменить('чСостояниеЗакрытогоЧата', чНовоеСостояние);
-		const чСостояние = м_Настройки.Получить('чСостояниеЧата');
-		if ((чСостояние === ЧАТ_ВЫГРУЖЕН || чСостояние === ЧАТ_СКРЫТ) && чСостояние !== чНовоеСостояние) {
-			м_Настройки.Изменить('чСостояниеЧата', чНовоеСостояние);
-			ПрименитьСостояниеПанели();
+	function SaveAndApplyStateClosedPanel(nNewState) {
+		m_Settings.Change('nStateClosedChat', nNewState);
+		const nState = m_Settings.Get('nStateChat');
+		if ((nState === CHAT_UNLOADED || nState === CHAT_HIDDEN) && nState !== nNewState) {
+			m_Settings.Change('nStateChat', nNewState);
+			ApplyStatePanel();
 		}
 	}
-	function ПереключитьСостояниеПанели() {
-		const лПолноэкранныйРежим = м_ПолноэкранныйРежим.Включен();
-		switch (м_Настройки.Получить('чСостояниеЧата')) {
-		  case ЧАТ_ВЫГРУЖЕН:
-		  case ЧАТ_СКРЫТ:
-			м_Настройки.Изменить('чСостояниеЧата', ЧАТ_ПАНЕЛЬ, лПолноэкранныйРежим);
+	function ToggleStatePanel() {
+		const bFullscreenMode = m_FullscreenMode.Enabled();
+		switch (m_Settings.Get('nStateChat')) {
+		  case CHAT_UNLOADED:
+		  case CHAT_HIDDEN:
+			m_Settings.Change('nStateChat', CHAT_PANEL, bFullscreenMode);
 			break;
 
-		  case ЧАТ_ПАНЕЛЬ:
-			м_Настройки.Изменить('чСостояниеЧата', лПолноэкранныйРежим ? ЧАТ_СКРЫТ : м_Настройки.Получить('чСостояниеЗакрытогоЧата'), лПолноэкранныйРежим);
+		  case CHAT_PANEL:
+			m_Settings.Change('nStateChat', bFullscreenMode ? CHAT_HIDDEN : m_Settings.Get('nStateClosedChat'), bFullscreenMode);
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		ПрименитьСостояниеПанели();
+		ApplyStatePanel();
 	}
-	function ПереключитьПоложениеПанели() {
-		if (м_Настройки.Получить('чСостояниеЧата') !== ЧАТ_ПАНЕЛЬ) {
+	function TogglePlacementPanel() {
+		if (m_Settings.Get('nStateChat') !== CHAT_PANEL) {
 			return;
 		}
-		let чПоложение;
-		if (м_Настройки.Получить('лАвтоПоложениеЧата')) {
-			м_Настройки.Изменить('лАвтоПоложениеЧата', false);
-			чПоложение = ПолучитьПоложениеПанели();
+		let nPlacement;
+		if (m_Settings.Get('bAutoPlacementChat')) {
+			m_Settings.Change('bAutoPlacementChat', false);
+			nPlacement = GetPlacementPanel();
 		} else {
-			чПоложение = м_Настройки.Получить('чПоложениеПанелиЧата');
+			nPlacement = m_Settings.Get('nPlacementPanelChat');
 		}
-		switch (чПоложение) {
-		  case ВЕРХНЯЯ_СТОРОНА:
-			м_Настройки.Изменить('чПоложениеПанелиЧата', ПРАВАЯ_СТОРОНА);
+		switch (nPlacement) {
+		  case TOP_SIDE:
+			m_Settings.Change('nPlacementPanelChat', RIGHT_SIDE);
 			break;
 
-		  case ПРАВАЯ_СТОРОНА:
-			м_Настройки.Изменить('чПоложениеПанелиЧата', НИЖНЯЯ_СТОРОНА);
+		  case RIGHT_SIDE:
+			m_Settings.Change('nPlacementPanelChat', BOTTOM_SIDE);
 			break;
 
-		  case НИЖНЯЯ_СТОРОНА:
-			м_Настройки.Изменить('чПоложениеПанелиЧата', ЛЕВАЯ_СТОРОНА);
+		  case BOTTOM_SIDE:
+			m_Settings.Change('nPlacementPanelChat', LEFT_SIDE);
 			break;
 
-		  case ЛЕВАЯ_СТОРОНА:
-			м_Настройки.Изменить('чПоложениеПанелиЧата', ВЕРХНЯЯ_СТОРОНА);
+		  case LEFT_SIDE:
+			m_Settings.Change('nPlacementPanelChat', TOP_SIDE);
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		ПрименитьПоложениеПанели();
+		ApplyPlacementPanel();
 	}
-	const обработатьДвойнойЩелчок = создатьОбработчикСобытийЭлемента(событие => {
-		if (событие.currentTarget === событие.target && событие.currentTarget.getAttribute('data-тащилка-событиявводадля') === 'размерчата') {
-			ОтменитьПеретаскиваниеПанели();
-			const положение = ПолучитьПоложениеПанели();
-			м_Журнал.Вот(`[Чат] Восстанавливаю размер стороны ${положение}`);
-			if (положение === ПРАВАЯ_СТОРОНА || положение === ЛЕВАЯ_СТОРОНА) {
-				const {пНачальное} = м_Настройки.ПолучитьПараметрыНастройки('чШиринаПанелиЧата');
-				м_Настройки.Изменить('чШиринаПанелиЧата', пНачальное);
-				_узЧат.width = пНачальное;
+	const handleDoubleClick = createHandlerEventsElement(evt => {
+		if (evt.currentTarget === evt.target && evt.currentTarget.getAttribute('data-dragger-evententryfor') === 'sizechat') {
+			CancelDragPanel();
+			const placement = GetPlacementPanel();
+			m_Log.Info(`[Чат] Восстанавливаю размер стороны ${placement}`);
+			if (placement === RIGHT_SIDE || placement === LEFT_SIDE) {
+				const {vInitial} = m_Settings.GetParamsSettings('nWidthPanelChat');
+				m_Settings.Change('nWidthPanelChat', vInitial);
+				_elChat.width = vInitial;
 			} else {
-				const {пНачальное} = м_Настройки.ПолучитьПараметрыНастройки('чВысотаПанелиЧата');
-				м_Настройки.Изменить('чВысотаПанелиЧата', пНачальное);
-				_узЧат.height = пНачальное;
+				const {vInitial} = m_Settings.GetParamsSettings('nHeightPanelChat');
+				m_Settings.Change('nHeightPanelChat', vInitial);
+				_elChat.height = vInitial;
 			}
 		}
 	});
-	function ОбработатьПеретаскиваниеПанели(оПараметры) {
-		if (оПараметры.лОтмена) {
+	function HandleDragPanel(oParams) {
+		if (oParams.bCancel) {
 			return;
 		}
-		const чПоложение = ПолучитьПоложениеПанели();
-		if (оПараметры.чШаг !== 1 && оПараметры._чНачальноеПоложение !== чПоложение) {
-			м_Журнал.Ой(`[Чат] Положение перетаскиваемой панели изменилось с ${оПараметры._чНачальноеПоложение} на ${чПоложение}`);
-			ОтменитьПеретаскиваниеПанели();
+		const nPlacement = GetPlacementPanel();
+		if (oParams.nStep !== 1 && oParams._nInitialPlacement !== nPlacement) {
+			m_Log.Warn(`[Чат] Положение перетаскиваемой панели изменилось с ${oParams._nInitialPlacement} на ${nPlacement}`);
+			CancelDragPanel();
 			return;
 		}
-		switch (оПараметры.чШаг) {
+		switch (oParams.nStep) {
 		  case 1:
-			оПараметры._чНачальноеПоложение = чПоложение;
-			if (чПоложение === ПРАВАЯ_СТОРОНА || чПоложение === ЛЕВАЯ_СТОРОНА) {
-				оПараметры._чНачальныйРазмер = Number.parseInt(getComputedStyle(_узЧат).width, 10);
+			oParams._nInitialPlacement = nPlacement;
+			if (nPlacement === RIGHT_SIDE || nPlacement === LEFT_SIDE) {
+				oParams._nInitialSize = Number.parseInt(getComputedStyle(_elChat).width, 10);
 			} else {
-				оПараметры._чНачальныйРазмер = Number.parseInt(getComputedStyle(_узЧат).height, 10);
+				oParams._nInitialSize = Number.parseInt(getComputedStyle(_elChat).height, 10);
 			}
 			break;
 
 		  case 2:
-			if (чПоложение === ПРАВАЯ_СТОРОНА || чПоложение === ЛЕВАЯ_СТОРОНА) {
-				if (оПараметры.лИзмениласьX) {
-					const чМаксРазмер = Number.parseInt(getComputedStyle(Узел('проигрывательичат')).width, 10) - Number.parseInt(getComputedStyle(Узел('проигрыватель')).minWidth, 10);
-					_узЧат.width = Math.max(Math.min(чПоложение === ЛЕВАЯ_СТОРОНА ? оПараметры._чНачальныйРазмер + оПараметры.чИзменениеX : оПараметры._чНачальныйРазмер - оПараметры.чИзменениеX, чМаксРазмер), 0);
-					м_Медиазапрос.обновитьМедленно();
+			if (nPlacement === RIGHT_SIDE || nPlacement === LEFT_SIDE) {
+				if (oParams.bChangedX) {
+					const nMaxSize = Number.parseInt(getComputedStyle(NodeById('playerandchat')).width, 10) - Number.parseInt(getComputedStyle(NodeById('playerbox')).minWidth, 10);
+					_elChat.width = Math.max(Math.min(nPlacement === LEFT_SIDE ? oParams._nInitialSize + oParams.nChangeX : oParams._nInitialSize - oParams.nChangeX, nMaxSize), 0);
+					m_MediaQuery.updateSlow();
 				}
-			} else if (оПараметры.лИзмениласьY) {
-				const чМаксРазмер = Number.parseInt(getComputedStyle(Узел('проигрывательичат')).height, 10) - Number.parseInt(getComputedStyle(Узел('проигрыватель')).minHeight, 10);
-				_узЧат.height = Math.max(Math.min(чПоложение === ВЕРХНЯЯ_СТОРОНА ? оПараметры._чНачальныйРазмер + оПараметры.чИзменениеY : оПараметры._чНачальныйРазмер - оПараметры.чИзменениеY, чМаксРазмер), 0);
-				м_Медиазапрос.обновитьМедленно();
+			} else if (oParams.bChangedY) {
+				const nMaxSize = Number.parseInt(getComputedStyle(NodeById('playerandchat')).height, 10) - Number.parseInt(getComputedStyle(NodeById('playerbox')).minHeight, 10);
+				_elChat.height = Math.max(Math.min(nPlacement === TOP_SIDE ? oParams._nInitialSize + oParams.nChangeY : oParams._nInitialSize - oParams.nChangeY, nMaxSize), 0);
+				m_MediaQuery.updateSlow();
 			}
 			break;
 
 		  case 3:
-			if (чПоложение === ПРАВАЯ_СТОРОНА || чПоложение === ЛЕВАЯ_СТОРОНА) {
-				м_Настройки.Изменить('чШиринаПанелиЧата', Number.parseInt(getComputedStyle(_узЧат).width, 10));
+			if (nPlacement === RIGHT_SIDE || nPlacement === LEFT_SIDE) {
+				m_Settings.Change('nWidthPanelChat', Number.parseInt(getComputedStyle(_elChat).width, 10));
 			} else {
-				м_Настройки.Изменить('чВысотаПанелиЧата', Number.parseInt(getComputedStyle(_узЧат).height, 10));
+				m_Settings.Change('nHeightPanelChat', Number.parseInt(getComputedStyle(_elChat).height, 10));
 			}
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	}
-	function ОтменитьПеретаскиваниеПанели() {
-		м_Тащилка.ОтменитьПеретаскивание('размерчата');
+	function CancelDragPanel() {
+		m_Dragger.CancelDrag('sizechat');
 	}
-	ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме = -1;
-	function ОбработатьИзменениеПолноэкранногоРежима(лВключен) {
-		if (лВключен) {
-			if (ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме === -1) {
-				ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме = м_Настройки.Получить('чСостояниеЧата');
-				if (ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме === ЧАТ_ПАНЕЛЬ) {
-					м_Настройки.Изменить('чСостояниеЧата', ЧАТ_СКРЫТ, true);
-					ПрименитьСостояниеПанели();
+	HandleChangeFullscreenMode.nStateInRegularMode = -1;
+	function HandleChangeFullscreenMode(bEnabled) {
+		if (bEnabled) {
+			if (HandleChangeFullscreenMode.nStateInRegularMode === -1) {
+				HandleChangeFullscreenMode.nStateInRegularMode = m_Settings.Get('nStateChat');
+				if (HandleChangeFullscreenMode.nStateInRegularMode === CHAT_PANEL) {
+					m_Settings.Change('nStateChat', CHAT_HIDDEN, true);
+					ApplyStatePanel();
 				}
 			}
-		} else if (ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме !== -1) {
-			if (ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме === ЧАТ_ПАНЕЛЬ) {
-				м_Настройки.Изменить('чСостояниеЧата', ЧАТ_ПАНЕЛЬ);
-				ПрименитьСостояниеПанели();
-			} else if (м_Настройки.Получить('чСостояниеЧата') === ЧАТ_СКРЫТ && м_Настройки.Получить('чСостояниеЗакрытогоЧата') === ЧАТ_ВЫГРУЖЕН) {
-				м_Настройки.Изменить('чСостояниеЧата', ЧАТ_ВЫГРУЖЕН);
-				ПрименитьСостояниеПанели();
+		} else if (HandleChangeFullscreenMode.nStateInRegularMode !== -1) {
+			if (HandleChangeFullscreenMode.nStateInRegularMode === CHAT_PANEL) {
+				m_Settings.Change('nStateChat', CHAT_PANEL);
+				ApplyStatePanel();
+			} else if (m_Settings.Get('nStateChat') === CHAT_HIDDEN && m_Settings.Get('nStateClosedChat') === CHAT_UNLOADED) {
+				m_Settings.Change('nStateChat', CHAT_UNLOADED);
+				ApplyStatePanel();
 			}
-			ОбработатьИзменениеПолноэкранногоРежима.чСостояниеВОбычномРежиме = -1;
+			HandleChangeFullscreenMode.nStateInRegularMode = -1;
 		}
 	}
-	function Восстановить() {
-		ПрименитьСостояниеПанели();
-		ПрименитьПоложениеПанели();
-		м_Тащилка.ПолучитьЭлементПерехватчик().addEventListener('dblclick', обработатьДвойнойЩелчок);
-		м_События.ДобавитьОбработчик('тащилка-перетаскивание-размерчата', ОбработатьПеретаскиваниеПанели);
-		м_События.ДобавитьОбработчик('полноэкранныйрежим-изменен', ОбработатьИзменениеПолноэкранногоРежима);
+	function Restore() {
+		ApplyStatePanel();
+		ApplyPlacementPanel();
+		m_Dragger.GetElementInterceptor().addEventListener('dblclick', handleDoubleClick);
+		m_Event.AddHandler('dragger-drag-sizechat', HandleDragPanel);
+		m_Event.AddHandler('fullscreenmode-changed', HandleChangeFullscreenMode);
 	}
 	return {
-		Восстановить,
-		ПрименитьПоложениеПанели,
-		ПрименитьАдрес,
-		СохранитьИПрименитьСостояниеЗакрытойПанели,
-		ПереключитьСостояниеПанели,
-		ПереключитьПоложениеПанели
+		Restore,
+		ApplyPlacementPanel,
+		ApplyUrl,
+		SaveAndApplyStateClosedPanel,
+		ToggleStatePanel,
+		TogglePlacementPanel
 	};
 })();
 
-const м_Проигрыватель = (() => {
-	const ИНТЕРВАЛ_УДАЛЕНИЯ_ВИДЕО = 10;
-	const ИСЧЕРПАНИЕ_БУФЕРА = .1;
-	const ПОВТОР_ДОСТУПЕН_ЕСЛИ_ПРОСМОТРЕНО = 1;
-	const ПРОВЕРИТЬ_ДОБАВЛЕНИЕ_СЕГМЕНТА = -1;
-	const ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ = -2;
-	const ПРОВЕРИТЬ_ВОСПРОИЗВЕДЕНИЕ = -3;
-	const ПРОВЕРИТЬ_ОСТАНОВКА_ВОСПРОИЗВЕДЕНИЯ = -4;
-	const ВОСПРОИЗВЕДЕНИЕ_НЕВОЗМОЖНО = 0;
-	const ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО = 1;
-	const ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО_ПОСЛЕ_ПЕРЕМОТКИ = 2;
+const m_Player = (() => {
+	const INTERVAL_REMOVAL_VIDEO = 10;
+	const UNDERRUN_BUFFER = .1;
+	const REPLAY_AVAILABLE_IF_WATCHED = 1;
+	const CHECK_ADDING_SEGMENT = -1;
+	const CHECK_START_PLAYBACK = -2;
+	const CHECK_PLAYBACK = -3;
+	const CHECK_STOPPED_PLAYBACK = -4;
+	const PLAYBACK_IMPOSSIBLE = 0;
+	const PLAYBACK_POSSIBLE = 1;
+	const PLAYBACK_POSSIBLE_AFTER_SEEK = 2;
 	let _oMediaElement;
 	let _oMediaSource;
 	let _oMediaSourceBuffer = null;
-	let _сКодекиБуфера = '';
-	let _лЕстьВидеодорожка = false;
-	let _чВоспроизведениеНачиналось = 0;
-	let _лАсинхроннаяОперация = false;
-	let _сРазмерБуфера = 'чНачалоВоспроизведения';
-	let _лЖдатьЗаполненияБуфера = true;
-	let _чСмещениеТрансляции = NaN;
-	let _лПропуститьWaiting;
-	const _оПрямаяТрансляция = {
-		ОбработатьSourceOpen() {
-			Проверить(_oMediaElement.paused);
-			_чВоспроизведениеНачиналось = Math.max(_чВоспроизведениеНачиналось, 1);
-			ДобавитьСледующийСегмент();
+	let _sCodecsBuffer = '';
+	let _bHasVideoTrack = false;
+	let _nPlaybackBegan = 0;
+	let _bAsyncOperation = false;
+	let _sSizeBuffer = 'nStartPlayback';
+	let _bWaitFillingBuffer = true;
+	let _nOffsetBroadcast = NaN;
+	let _bSkipWaiting;
+	const _oLiveBroadcast = {
+		HandleSourceOpen() {
+			Check(_oMediaElement.paused);
+			_nPlaybackBegan = Math.max(_nPlaybackBegan, 1);
+			AddNextSegment();
 		},
-		ОбработатьProgress() {
-			if (!_лАсинхроннаяОперация) {
-				НачатьВоспроизведение(ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_ДОБАВЛЕНИЕ_СЕГМЕНТА));
+		HandleProgress() {
+			if (!_bAsyncOperation) {
+				BeginPlayback(CheckPositionPlayback(CHECK_ADDING_SEGMENT));
 			}
 		},
-		ОбработатьWaiting() {
-			Проверить(_лПропуститьWaiting !== void 0);
-			if (_лПропуститьWaiting) {
-				_лПропуститьWaiting = false;
+		HandleWaiting() {
+			Check(_bSkipWaiting !== void 0);
+			if (_bSkipWaiting) {
+				_bSkipWaiting = false;
 				return;
 			}
 			if (!_oMediaElement.seeking && !_oMediaElement.paused && !_oMediaElement.ended) {
-				switch (ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_ОСТАНОВКА_ВОСПРОИЗВЕДЕНИЯ)) {
-				  case ВОСПРОИЗВЕДЕНИЕ_НЕВОЗМОЖНО:
-					ДобавитьСледующийСегмент();
+				switch (CheckPositionPlayback(CHECK_STOPPED_PLAYBACK)) {
+				  case PLAYBACK_IMPOSSIBLE:
+					AddNextSegment();
 					break;
 
-				  case ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО:
-					Проверить(_oMediaSource.readyState === 'ended');
-					м_Журнал.Ой('Лишний waiting после endOfStream()');
+				  case PLAYBACK_POSSIBLE:
+					Check(_oMediaSource.readyState === 'ended');
+					m_Log.Warn('Лишний waiting после endOfStream()');
 				}
 			}
 		},
-		ОбработатьPlaying() {
-			if (м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ && !_oMediaElement.paused) {
-				м_Управление.ИзменитьСостояние(СОСТОЯНИЕ_ВОСПРОИЗВЕДЕНИЕ);
+		HandlePlaying() {
+			if (m_Control.GetState() === STATE_START_PLAYBACK && !_oMediaElement.paused) {
+				m_Control.ChangeState(STATE_PLAYBACK);
 			}
 		},
-		ОбработатьSeeking: ЗАГЛУШКА,
-		ОбработатьSeeked: НачатьВоспроизведение,
-		ОбработатьEnded() {
-			ПерезагрузитьПроигрыватель(СОСТОЯНИЕ_ЗАГРУЗКА);
+		HandleSeeking: STUB,
+		HandleSeeked: BeginPlayback,
+		HandleEnded() {
+			ReloadPlayer(STATE_DOWNLOAD);
 		},
-		ОбработатьTimeUpdate() {}
+		HandleTimeUpdate() {}
 	};
-	const _оПовтор = {
-		лПауза: true,
-		ОбработатьSourceOpen() {
-			Проверить(_oMediaElement.paused);
-			_чВоспроизведениеНачиналось = Math.max(_чВоспроизведениеНачиналось, 1);
+	const _oReplay = {
+		bPause: true,
+		HandleSourceOpen() {
+			Check(_oMediaElement.paused);
+			_nPlaybackBegan = Math.max(_nPlaybackBegan, 1);
 		},
-		ОбработатьProgress: ЗАГЛУШКА,
-		ОбработатьWaiting: ЗАГЛУШКА,
-		ОбработатьPlaying: ЗАГЛУШКА,
-		ОбработатьSeeked: ЗАГЛУШКА,
-		ОбработатьSeeking() {
-			м_Шкала.ЗадатьПросмотрено(_oMediaElement.currentTime);
+		HandleProgress: STUB,
+		HandleWaiting: STUB,
+		HandlePlaying: STUB,
+		HandleSeeked: STUB,
+		HandleSeeking() {
+			m_Seekbar.SetWatched(_oMediaElement.currentTime);
 		},
-		ОбработатьEnded() {
-			if (!this.лПауза) {
+		HandleEnded() {
+			if (!this.bPause) {
 				_oMediaElement.play();
 			}
 		},
-		ОбработатьTimeUpdate() {
-			if (!this.лПауза && !_oMediaElement.seeking) {
-				this.ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_ВОСПРОИЗВЕДЕНИЕ);
+		HandleTimeUpdate() {
+			if (!this.bPause && !_oMediaElement.seeking) {
+				this.CheckPositionPlayback(CHECK_PLAYBACK);
 			}
-			м_Шкала.ЗадатьПросмотрено(_oMediaElement.currentTime);
+			m_Seekbar.SetWatched(_oMediaElement.currentTime);
 		},
-		ПроверитьПозициюВоспроизведения(чВремя) {
-			Проверить(Number.isFinite(чВремя));
-			Проверить(чВремя === ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ || чВремя === ПРОВЕРИТЬ_ВОСПРОИЗВЕДЕНИЕ || чВремя >= 0);
-			const оБуфер = _oMediaElement.buffered;
-			оБуфер.length;
-			const чТекущееВремя = _oMediaElement.currentTime + 1e-4;
-			let чПеремотатьДо = чВремя >= 0 ? чВремя : чТекущееВремя;
-			let сПричинаПеремотки = '';
-			for (let лНачатьСначала = false; ;) {
-				if (this.лПауза || чПеремотатьДо < м_Шкала.ПолучитьКонец()) {
+		CheckPositionPlayback(nTime) {
+			Check(Number.isFinite(nTime));
+			Check(nTime === CHECK_START_PLAYBACK || nTime === CHECK_PLAYBACK || nTime >= 0);
+			const oBuffer = _oMediaElement.buffered;
+			oBuffer.length;
+			const nCurrentTime = _oMediaElement.currentTime + 1e-4;
+			let nSeekTo = nTime >= 0 ? nTime : nCurrentTime;
+			let sReasonSeek = '';
+			for (let bBeginInitially = false; ;) {
+				if (this.bPause || nSeekTo < m_Seekbar.GetEnd()) {
 					break;
 				}
-				if (лНачатьСначала) {
-					ПоказатьСостояние('Ой', `Бесконечная перемотка Время=${чВремя}`);
+				if (bBeginInitially) {
+					ShowState('Warn', `Бесконечная перемотка Время=${nTime}`);
 					return;
 				}
-				чПеремотатьДо = м_Шкала.ПолучитьНачало();
-				сПричинаПеремотки += 'Начинаю сначала. ';
-				лНачатьСначала = true;
+				nSeekTo = m_Seekbar.GetStart();
+				sReasonSeek += 'Начинаю сначала. ';
+				bBeginInitially = true;
 			}
-			if (чПеремотатьДо !== чТекущееВремя) {
-				ПоказатьСостояние('Окак', `${сПричинаПеремотки}Перематываю до ${чПеремотатьДо}`);
-				_oMediaElement.currentTime = чПеремотатьДо;
+			if (nSeekTo !== nCurrentTime) {
+				ShowState('Notice', `${sReasonSeek}Перематываю до ${nSeekTo}`);
+				_oMediaElement.currentTime = nSeekTo;
 			}
 		}
 	};
-	let _оПоведение = _оПрямаяТрансляция;
-	function ПоказатьСостояние(сВажность, сЗапись) {
-		const оБуфер = _oMediaSource.sourceBuffers.length !== 0 ? _oMediaSource.sourceBuffers[0] : null;
-		const сОбластиБуфера = ПеревестиОбластиВСтроку(оБуфер ? оБуфер.buffered : null);
-		const сОбласти = ПеревестиОбластиВСтроку(_oMediaElement.buffered);
-		const лОбластиРавны = сОбластиБуфера === сОбласти;
-		if (сВажность === 'Вот' && (оБуфер && оБуфер.buffered.length > 1 || _oMediaElement.buffered.length > 1)) {
-			сВажность = 'Окак';
+	let _oBehavior = _oLiveBroadcast;
+	function ShowState(sSeverity, sRecord) {
+		const oBuffer = _oMediaSource.sourceBuffers.length !== 0 ? _oMediaSource.sourceBuffers[0] : null;
+		const sAreaBuffer = TranslateAreaInString(oBuffer ? oBuffer.buffered : null);
+		const sArea = TranslateAreaInString(_oMediaElement.buffered);
+		const bAreaEqual = sAreaBuffer === sArea;
+		if (sSeverity === 'Info' && (oBuffer && oBuffer.buffered.length > 1 || _oMediaElement.buffered.length > 1)) {
+			sSeverity = 'Notice';
 		}
-		if (_oMediaElement.error || !лОбластиРавны) {
-			сВажность = 'Ой';
+		if (_oMediaElement.error || !bAreaEqual) {
+			sSeverity = 'Warn';
 		}
-		м_Журнал[сВажность](`${сЗапись.charAt(0) === '[' ? '' : '[Проигрыватель] '}${сЗапись} •••` + (оБуфер && оБуфер.updating ? ' [U]' : '') + (_oMediaElement.paused ? ' [P]' : '') + (_oMediaElement.seeking ? ' [S]' : '') + (_oMediaElement.ended ? ' [E]' : '') + (_oMediaElement.error ? ` error=${_oMediaElement.error.code}` : '') + (_oMediaElement.src.startsWith('blob:') || _oMediaElement.src.startsWith('mediasource:') ? '' : ` src=${_oMediaElement.src}`) + (_oMediaSource.readyState === 'open' ? '' : ` MSE.readyState=${_oMediaSource.readyState}`) + (_oMediaSource.sourceBuffers.length === 1 ? '' : ` MSE.buffers=${_oMediaSource.sourceBuffers.length}`) + (_oMediaElement.networkState === HTMLMediaElement.NETWORK_LOADING ? '' : ` networkState=${_oMediaElement.networkState}`) + ` readyState=${_oMediaElement.readyState}` + ` currentTime=${_oMediaElement.currentTime}` + (лОбластиРавны ? ` buffered=${сОбласти}` : ` MSE.buffered=${сОбластиБуфера} buffered=${сОбласти}`) + (_oMediaElement.duration === Infinity ? '' : ` duration=${_oMediaElement.duration}`) + ` seekable=${ПеревестиОбластиВСтроку(_oMediaElement.seekable)}` + ` played=${ПеревестиОбластиВСтроку(_oMediaElement.played)}`);
+		m_Log[sSeverity](`${sRecord.charAt(0) === '[' ? '' : '[Проигрыватель] '}${sRecord} •••` + (oBuffer && oBuffer.updating ? ' [U]' : '') + (_oMediaElement.paused ? ' [P]' : '') + (_oMediaElement.seeking ? ' [S]' : '') + (_oMediaElement.ended ? ' [E]' : '') + (_oMediaElement.error ? ` error=${_oMediaElement.error.code}` : '') + (_oMediaElement.src.startsWith('blob:') || _oMediaElement.src.startsWith('mediasource:') ? '' : ` src=${_oMediaElement.src}`) + (_oMediaSource.readyState === 'open' ? '' : ` MSE.readyState=${_oMediaSource.readyState}`) + (_oMediaSource.sourceBuffers.length === 1 ? '' : ` MSE.buffers=${_oMediaSource.sourceBuffers.length}`) + (_oMediaElement.networkState === HTMLMediaElement.NETWORK_LOADING ? '' : ` networkState=${_oMediaElement.networkState}`) + ` readyState=${_oMediaElement.readyState}` + ` currentTime=${_oMediaElement.currentTime}` + (bAreaEqual ? ` buffered=${sArea}` : ` MSE.buffered=${sAreaBuffer} buffered=${sArea}`) + (_oMediaElement.duration === Infinity ? '' : ` duration=${_oMediaElement.duration}`) + ` seekable=${TranslateAreaInString(_oMediaElement.seekable)}` + ` played=${TranslateAreaInString(_oMediaElement.played)}`);
 	}
-	function ПеревестиОбластиВСтроку(оОбласти) {
-		let сРезультат = '';
-		if (оОбласти && оОбласти.length !== 0) {
-			let чОбласть = Math.max(оОбласти.length - 5, 0);
-			if (чОбласть !== 0) {
-				сРезультат = `[${чОбласть}]`;
+	function TranslateAreaInString(oArea) {
+		let sResult = '';
+		if (oArea && oArea.length !== 0) {
+			let nArea = Math.max(oArea.length - 5, 0);
+			if (nArea !== 0) {
+				sResult = `[${nArea}]`;
 			}
-			for (;чОбласть < оОбласти.length; ++чОбласть) {
-				if (чОбласть !== 0) {
-					сРезультат += `(${(оОбласти.start(чОбласть) - оОбласти.end(чОбласть - 1)).toFixed(3)})`;
+			for (;nArea < oArea.length; ++nArea) {
+				if (nArea !== 0) {
+					sResult += `(${(oArea.start(nArea) - oArea.end(nArea - 1)).toFixed(3)})`;
 				}
-				сРезультат += `${оОбласти.start(чОбласть)}-${оОбласти.end(чОбласть)}`;
+				sResult += `${oArea.start(nArea)}-${oArea.end(nArea)}`;
 			}
 		}
-		return сРезультат;
+		return sResult;
 	}
-	function ПолучитьЗаполненностьБуфера(оБуфер = _oMediaElement.buffered) {
-		let чПросмотрено = 0;
-		let чНеПросмотрено = 0;
-		if (оБуфер.length !== 0) {
-			const чНачало = оБуфер.start(0);
-			const чКонец = оБуфер.end(оБуфер.length - 1);
-			const чТекущееВремя = Ограничить(_oMediaElement.currentTime, чНачало, чКонец);
-			чПросмотрено = чТекущееВремя - чНачало;
-			чНеПросмотрено = чКонец - чТекущееВремя;
+	function GetFullnessBuffer(oBuffer = _oMediaElement.buffered) {
+		let nWatched = 0;
+		let nNotWatched = 0;
+		if (oBuffer.length !== 0) {
+			const nStart = oBuffer.start(0);
+			const nEnd = oBuffer.end(oBuffer.length - 1);
+			const nCurrentTime = Limit(_oMediaElement.currentTime, nStart, nEnd);
+			nWatched = nCurrentTime - nStart;
+			nNotWatched = nEnd - nCurrentTime;
 		}
 		return {
-			чПросмотрено,
-			чНеПросмотрено
+			nWatched,
+			nNotWatched
 		};
 	}
-	function ПолучитьКоличествоПропущенныхКадров() {
+	function GetCountSkippedFrames() {
 		return _oMediaElement.getVideoPlaybackQuality ? _oMediaElement.getVideoPlaybackQuality() : {
 			totalVideoFrames: _oMediaElement.webkitDecodedFrameCount,
 			droppedVideoFrames: _oMediaElement.webkitDroppedFrameCount
 		};
 	}
-	function ПолучитьПозициюВоспроизведенияТрансляции(лДляКлипа) {
-		if (Number.isNaN(_чСмещениеТрансляции)) {
+	function GetPositionPlaybackBroadcast(bForClip) {
+		if (Number.isNaN(_nOffsetBroadcast)) {
 			return -1;
 		}
-		СледитьЗаОшибками();
-		let чПозиция = _oMediaElement.currentTime;
-		if (лДляКлипа && м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР) {
-			чПозиция = м_Шкала.ПолучитьКонец();
+		WatchInErrors();
+		let nPosition = _oMediaElement.currentTime;
+		if (bForClip && m_Control.GetState() === STATE_REPLAY) {
+			nPosition = m_Seekbar.GetEnd();
 		}
-		if (!лДляКлипа && чПозиция === 0 && _oMediaSourceBuffer !== null) {
+		if (!bForClip && nPosition === 0 && _oMediaSourceBuffer !== null) {
 			if (_oMediaSourceBuffer.buffered.length !== 0) {
-				чПозиция = _oMediaSourceBuffer.buffered.start(0);
+				nPosition = _oMediaSourceBuffer.buffered.start(0);
 			}
 		}
-		return чПозиция === 0 ? -1 : Math.max(чПозиция + _чСмещениеТрансляции, 0);
+		return nPosition === 0 ? -1 : Math.max(nPosition + _nOffsetBroadcast, 0);
 	}
-	function РасчитатьСмещениеТрансляции(оСегмент) {
-		if (Number.isFinite(оСегмент.пДанные.чПозицияКодирования) && Number.isFinite(оСегмент.пДанные.чПозицияТрансляции)) {
-			const чСмещениеТрансляции = оСегмент.пДанные.чПозицияТрансляции - оСегмент.пДанные.чПозицияКодирования;
-			м_Журнал[Math.abs(чСмещениеТрансляции - _чСмещениеТрансляции) > 2 ? 'Ой' : 'Вот'](`[Проигрыватель] Смещение трансляции: ${м_Журнал.F1(чСмещениеТрансляции)}с`);
-			_чСмещениеТрансляции = чСмещениеТрансляции;
+	function CalcOffsetBroadcast(oSegment) {
+		if (Number.isFinite(oSegment.vData.nPositionEncoding) && Number.isFinite(oSegment.vData.nPositionBroadcast)) {
+			const nOffsetBroadcast = oSegment.vData.nPositionBroadcast - oSegment.vData.nPositionEncoding;
+			m_Log[Math.abs(nOffsetBroadcast - _nOffsetBroadcast) > 2 ? 'Warn' : 'Info'](`[Проигрыватель] Смещение трансляции: ${m_Log.F1(nOffsetBroadcast)}str`);
+			_nOffsetBroadcast = nOffsetBroadcast;
 		}
 	}
-	function ПоказатьЗадержкуТрансляции(оСегмент) {
-		if (м_Статистика.ОкноОткрыто() && Number.isFinite(оСегмент.пДанные.чПозицияКодирования) && Number.isFinite(оСегмент.пДанные.чВремяКодирования) && _oMediaElement.currentTime !== 0) {
-			const чПолучение = (performance.now() + г_чТочноеВремя - оСегмент.пДанные.чВремяКодирования) / 1e3;
-			const чВоспроизведение = оСегмент.пДанные.чПозицияКодирования - _oMediaElement.currentTime;
-			const сЗадержка = `${чПолучение.toFixed(1)} + ${чВоспроизведение.toFixed(1)} = ${(чПолучение + чВоспроизведение).toFixed(1)}`;
-			м_Журнал[чПолучение > 0 && чВоспроизведение > -.1 ? 'Вот' : 'Ой'](`[Проигрыватель] Задержка трансляции: ${сЗадержка}с`);
-			Узел('статистика-задержкатрансляции').textContent = сЗадержка;
+	function ShowDelayBroadcast(oSegment) {
+		if (m_Stats.WindowOpen() && Number.isFinite(oSegment.vData.nPositionEncoding) && Number.isFinite(oSegment.vData.nTimeEncoding) && _oMediaElement.currentTime !== 0) {
+			const nReceiving = (performance.now() + g_nExactTime - oSegment.vData.nTimeEncoding) / 1e3;
+			const nPlayback = oSegment.vData.nPositionEncoding - _oMediaElement.currentTime;
+			const sDelay = `${nReceiving.toFixed(1)} + ${nPlayback.toFixed(1)} = ${(nReceiving + nPlayback).toFixed(1)}`;
+			m_Log[nReceiving > 0 && nPlayback > -.1 ? 'Info' : 'Warn'](`[Проигрыватель] Задержка трансляции: ${sDelay}str`);
+			NodeById('stats-delaybroadcast').textContent = sDelay;
 		}
 	}
-	function ПрименитьГромкость() {
-		_oMediaElement.volume = м_Настройки.Получить('чГромкость2') / МАКСИМАЛЬНАЯ_ГРОМКОСТЬ;
-		_oMediaElement.muted = м_Настройки.Получить('лПриглушить');
+	function ApplyVolume() {
+		_oMediaElement.volume = m_Settings.Get('nVolume2') / MAX_VOLUME;
+		_oMediaElement.muted = m_Settings.Get('bMute');
 	}
-	function ПерезагрузитьИЖдатьЗаполненияБуфера(чНовоеСостояние) {
-		_лЖдатьЗаполненияБуфера = true;
-		ПерезагрузитьПроигрыватель(чНовоеСостояние);
+	function ReloadAndWaitFillingBuffer(nNewState) {
+		_bWaitFillingBuffer = true;
+		ReloadPlayer(nNewState);
 	}
-	function ПерезагрузитьПроигрыватель(чНовоеСостояние) {
-		ПоказатьСостояние('Окак', 'Перезагрузка проигрывателя');
-		м_Управление.ИзменитьСостояние(чНовоеСостояние);
-		_оПоведение = _оПрямаяТрансляция;
+	function ReloadPlayer(nNewState) {
+		ShowState('Notice', 'Перезагрузка проигрывателя');
+		m_Control.ChangeState(nNewState);
+		_oBehavior = _oLiveBroadcast;
 		_oMediaSourceBuffer = null;
-		_сКодекиБуфера = '';
-		подключитьMediaSourceКMediaElement();
+		_sCodecsBuffer = '';
+		connectMediaSourceToMediaElement();
 	}
-	function СледитьЗаОшибками() {
+	function WatchInErrors() {
 		if (_oMediaElement.error) {
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0206');
+			m_Debug.FinishWorkAndShowMessage('J0206');
 		}
 	}
-	const СледитьЗаСобытиямиMediaSource = ДобавитьОбработчикИсключений(оСобытие => {
-		СледитьЗаОшибками();
-		const сЗапись = `[MediaSource] ${оСобытие.type}`;
-		switch (оСобытие.type) {
+	const WatchInEventsMediaSource = AddHandlerExceptions(oEvent => {
+		WatchInErrors();
+		const sRecord = `[MediaSource] ${oEvent.type}`;
+		switch (oEvent.type) {
 		  case 'sourceopen':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьSourceOpen();
+			ShowState('Info', sRecord);
+			_oBehavior.HandleSourceOpen();
 			break;
 
 		  case 'sourceended':
 		  case 'sourceclose':
-			ПоказатьСостояние('Вот', сЗапись);
+			ShowState('Info', sRecord);
 			break;
 
 		  default:
-			м_Журнал.Вот(сЗапись);
+			m_Log.Info(sRecord);
 		}
 	});
-	const СледитьЗаСобытиямиMediaElement = ДобавитьОбработчикИсключений(оСобытие => {
-		СледитьЗаОшибками();
-		const сЗапись = `[MediaElement] ${оСобытие.type}`;
-		switch (оСобытие.type) {
+	const WatchInEventsMediaElement = AddHandlerExceptions(oEvent => {
+		WatchInErrors();
+		const sRecord = `[MediaElement] ${oEvent.type}`;
+		switch (oEvent.type) {
 		  case 'loadstart':
-			ПоказатьСостояние('Вот', `${сЗапись} src=${_oMediaElement.src} currentSrc=${_oMediaElement.currentSrc}`);
+			ShowState('Info', `${sRecord} src=${_oMediaElement.src} currentSrc=${_oMediaElement.currentSrc}`);
 			break;
 
 		  case 'progress':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьProgress();
+			ShowState('Info', sRecord);
+			_oBehavior.HandleProgress();
 			break;
 
 		  case 'abort':
-			ПоказатьСостояние('Вот', сЗапись);
+			ShowState('Info', sRecord);
 			break;
 
 		  case 'waiting':
-			ПоказатьСостояние('Окак', сЗапись);
-			_оПоведение.ОбработатьWaiting();
+			ShowState('Notice', sRecord);
+			_oBehavior.HandleWaiting();
 			break;
 
 		  case 'playing':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьPlaying();
+			ShowState('Info', sRecord);
+			_oBehavior.HandlePlaying();
 			break;
 
 		  case 'seeking':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьSeeking();
+			ShowState('Info', sRecord);
+			_oBehavior.HandleSeeking();
 			break;
 
 		  case 'seeked':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьSeeked();
+			ShowState('Info', sRecord);
+			_oBehavior.HandleSeeked();
 			break;
 
 		  case 'ended':
-			ПоказатьСостояние('Вот', сЗапись);
-			_оПоведение.ОбработатьEnded();
+			ShowState('Info', sRecord);
+			_oBehavior.HandleEnded();
 			break;
 
 		  case 'timeupdate':
-			м_Журнал.Вот(`${сЗапись} readyState=${_oMediaElement.readyState} currentTime=${_oMediaElement.currentTime} НеПросмотрено=${м_Журнал.F2(ПолучитьЗаполненностьБуфера().чНеПросмотрено)}`);
-			_оПоведение.ОбработатьTimeUpdate();
+			m_Log.Info(`${sRecord} readyState=${_oMediaElement.readyState} currentTime=${_oMediaElement.currentTime} НеПросмотрено=${m_Log.F2(GetFullnessBuffer().nNotWatched)}`);
+			_oBehavior.HandleTimeUpdate();
 			break;
 
 		  default:
-			м_Журнал.Вот(сЗапись);
+			m_Log.Info(sRecord);
 		}
 	});
-	function ПроверитьПозициюВоспроизведения(чИсточникПроверки, чБудетДобавлено = 0) {
-		const оБуфер = _oMediaElement.buffered;
-		const чПоследняяОбласть = оБуфер.length - 1;
-		if (чПоследняяОбласть === -1) {
+	function CheckPositionPlayback(nSourceCheck, nWillAdded = 0) {
+		const oBuffer = _oMediaElement.buffered;
+		const nLastArea = oBuffer.length - 1;
+		if (nLastArea === -1) {
 			return false;
 		}
-		const чТекущееВремя = _oMediaElement.currentTime + 1e-4;
-		let чПеремотатьДо = Math.max(чТекущееВремя, оБуфер.start(0));
-		let сПричинаПеремотки = '';
-		const чНеПросмотрено = оБуфер.end(чПоследняяОбласть) - чПеремотатьДо;
-		if (чИсточникПроверки === ПРОВЕРИТЬ_ДОБАВЛЕНИЕ_СЕГМЕНТА) {
-			const чРазмерБуфера = м_Настройки.Получить('чМаксРазмерБуфера');
-			const чПереполнение = чРазмерБуфера + м_Настройки.Получить('чРастягиваниеБуфера');
-			if (чНеПросмотрено <= чПереполнение) {
+		const nCurrentTime = _oMediaElement.currentTime + 1e-4;
+		let nSeekTo = Math.max(nCurrentTime, oBuffer.start(0));
+		let sReasonSeek = '';
+		const nNotWatched = oBuffer.end(nLastArea) - nSeekTo;
+		if (nSourceCheck === CHECK_ADDING_SEGMENT) {
+			const nSizeBuffer = m_Settings.Get('nMaxSizeBuffer');
+			const nOverflow = nSizeBuffer + m_Settings.Get('nStretchBuffer');
+			if (nNotWatched <= nOverflow) {
 				return;
 			}
-			if (_чВоспроизведениеНачиналось === 2) {
-				м_События.ПослатьСобытие('проигрыватель-переполненбуфер', чНеПросмотрено - чРазмерБуфера);
+			if (_nPlaybackBegan === 2) {
+				m_Event.PostEvent('playerbox-overflowedbuffer', nNotWatched - nSizeBuffer);
 			}
-			сПричинаПеремотки += `Переполнен буфер проигрывателя ${чНеПросмотрено.toFixed(2)}с > ${чПереполнение}с. `;
-			чПеремотатьДо = оБуфер.end(чПоследняяОбласть) - чРазмерБуфера - .1;
+			sReasonSeek += `Переполнен буфер проигрывателя ${nNotWatched.toFixed(2)}с > ${nOverflow}с. `;
+			nSeekTo = oBuffer.end(nLastArea) - nSizeBuffer - .1;
 		}
-		if (чИсточникПроверки === ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ && _чВоспроизведениеНачиналось !== 2) {
-			_чВоспроизведениеНачиналось = 2;
-			const чПереполнение = м_Настройки.Получить('чМаксРазмерБуфера') + м_Статистика.ПолучитьTargetDuration() / 2;
-			if (чНеПросмотрено > чПереполнение) {
-				сПричинаПеремотки += `Превышена задержка трансляции ${чНеПросмотрено.toFixed(2)}с > ${чПереполнение}с. `;
-				чПеремотатьДо = оБуфер.end(чПоследняяОбласть) - чПереполнение;
+		if (nSourceCheck === CHECK_START_PLAYBACK && _nPlaybackBegan !== 2) {
+			_nPlaybackBegan = 2;
+			const nOverflow = m_Settings.Get('nMaxSizeBuffer') + m_Stats.GetTargetDuration() / 2;
+			if (nNotWatched > nOverflow) {
+				sReasonSeek += `Превышена задержка трансляции ${nNotWatched.toFixed(2)}с > ${nOverflow}с. `;
+				nSeekTo = oBuffer.end(nLastArea) - nOverflow;
 			}
 		}
-		Проверить(ИСЧЕРПАНИЕ_БУФЕРА < МИН_РАЗМЕР_БУФЕРА);
-		let чНужноДляВоспроизведения = чИсточникПроверки === ПРОВЕРИТЬ_ВОСПРОИЗВЕДЕНИЕ ? ИСЧЕРПАНИЕ_БУФЕРА : чИсточникПроверки === ПРОВЕРИТЬ_ОСТАНОВКА_ВОСПРОИЗВЕДЕНИЯ ? Infinity : МИН_РАЗМЕР_БУФЕРА;
-		let лВоспроизведениеВозможно = _oMediaSource.readyState === 'ended';
-		let чДоКонцаОбласти;
-		for (let чОбласть = 0; чОбласть <= чПоследняяОбласть; ++чОбласть) {
-			if (чПеремотатьДо < оБуфер.start(чОбласть)) {
-				чНужноДляВоспроизведения = МИН_РАЗМЕР_БУФЕРА;
-				сПричинаПеремотки += 'Перепрыгиваю яму. ';
-				чПеремотатьДо = оБуфер.start(чОбласть);
+		Check(UNDERRUN_BUFFER < MIN_SIZE_BUFFER);
+		let nShouldForPlayback = nSourceCheck === CHECK_PLAYBACK ? UNDERRUN_BUFFER : nSourceCheck === CHECK_STOPPED_PLAYBACK ? Infinity : MIN_SIZE_BUFFER;
+		let bPlaybackPossible = _oMediaSource.readyState === 'ended';
+		let nToEndArea;
+		for (let nArea = 0; nArea <= nLastArea; ++nArea) {
+			if (nSeekTo < oBuffer.start(nArea)) {
+				nShouldForPlayback = MIN_SIZE_BUFFER;
+				sReasonSeek += 'Перепрыгиваю яму. ';
+				nSeekTo = oBuffer.start(nArea);
 			}
-			чДоКонцаОбласти = оБуфер.end(чОбласть) - чПеремотатьДо;
-			if (чДоКонцаОбласти >= чНужноДляВоспроизведения) {
-				лВоспроизведениеВозможно = true;
+			nToEndArea = oBuffer.end(nArea) - nSeekTo;
+			if (nToEndArea >= nShouldForPlayback) {
+				bPlaybackPossible = true;
 				break;
 			}
 		}
-		if (!лВоспроизведениеВозможно && !_oMediaElement.paused) {
-			БуферИсчерпан(чДоКонцаОбласти, чНеПросмотрено, чБудетДобавлено);
+		if (!bPlaybackPossible && !_oMediaElement.paused) {
+			BufferExhausted(nToEndArea, nNotWatched, nWillAdded);
 		}
-		if ((лВоспроизведениеВозможно || чИсточникПроверки === ПРОВЕРИТЬ_ДОБАВЛЕНИЕ_СЕГМЕНТА) && чПеремотатьДо !== чТекущееВремя) {
-			ПоказатьСостояние(сПричинаПеремотки ? 'Ой' : 'Окак', `${сПричинаПеремотки}Перематываю до ${чПеремотатьДо}`);
-			_лПропуститьWaiting = !_oMediaElement.paused && _oMediaElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
-			_oMediaElement.currentTime = чПеремотатьДо;
-			return ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО_ПОСЛЕ_ПЕРЕМОТКИ;
+		if ((bPlaybackPossible || nSourceCheck === CHECK_ADDING_SEGMENT) && nSeekTo !== nCurrentTime) {
+			ShowState(sReasonSeek ? 'Warn' : 'Notice', `${sReasonSeek}Перематываю до ${nSeekTo}`);
+			_bSkipWaiting = !_oMediaElement.paused && _oMediaElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+			_oMediaElement.currentTime = nSeekTo;
+			return PLAYBACK_POSSIBLE_AFTER_SEEK;
 		}
-		return лВоспроизведениеВозможно ? ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО : ВОСПРОИЗВЕДЕНИЕ_НЕВОЗМОЖНО;
+		return bPlaybackPossible ? PLAYBACK_POSSIBLE : PLAYBACK_IMPOSSIBLE;
 	}
-	function НачатьВоспроизведение(чПроверка) {
-		if (_oMediaElement.seeking || чПроверка === ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО_ПОСЛЕ_ПЕРЕМОТКИ || !_oMediaElement.paused || _oMediaElement.ended) {
+	function BeginPlayback(nCheck) {
+		if (_oMediaElement.seeking || nCheck === PLAYBACK_POSSIBLE_AFTER_SEEK || !_oMediaElement.paused || _oMediaElement.ended) {
 			return;
 		}
-		if (_лЖдатьЗаполненияБуфера && _oMediaSource.readyState !== 'ended') {
-			const {чНеПросмотрено} = ПолучитьЗаполненностьБуфера();
-			const чРазмерБуфера = м_Настройки.Получить(_сРазмерБуфера);
-			if (чНеПросмотрено < чРазмерБуфера) {
-				м_Журнал.Вот(`[Проигрыватель] В буфере не просмотрено ${м_Журнал.F3(чНеПросмотрено)}с < ${чРазмерБуфера}с`);
+		if (_bWaitFillingBuffer && _oMediaSource.readyState !== 'ended') {
+			const {nNotWatched} = GetFullnessBuffer();
+			const nSizeBuffer = m_Settings.Get(_sSizeBuffer);
+			if (nNotWatched < nSizeBuffer) {
+				m_Log.Info(`[Проигрыватель] В буфере не просмотрено ${m_Log.F3(nNotWatched)}с < ${nSizeBuffer}str`);
 				return;
 			}
-			м_Журнал.Окак(`[Проигрыватель] В буфере не просмотрено ${м_Журнал.F3(чНеПросмотрено)}с >= ${чРазмерБуфера}с`);
+			m_Log.Notice(`[Проигрыватель] В буфере не просмотрено ${m_Log.F3(nNotWatched)}с >= ${nSizeBuffer}str`);
 		} else {
-			м_Журнал.Окак('[Проигрыватель] Не нужно ждать заполнения буфера');
+			m_Log.Notice('[Проигрыватель] Не нужно ждать заполнения буфера');
 		}
-		switch (ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ)) {
-		  case ВОСПРОИЗВЕДЕНИЕ_НЕВОЗМОЖНО:
-			ПоказатьСостояние('Ой', `Не найдена область >= ${МИН_РАЗМЕР_БУФЕРА}с для начала воспроизведения`);
-			_лЖдатьЗаполненияБуфера = true;
+		switch (CheckPositionPlayback(CHECK_START_PLAYBACK)) {
+		  case PLAYBACK_IMPOSSIBLE:
+			ShowState('Warn', `Не найдена область >= ${MIN_SIZE_BUFFER}с для начала воспроизведения`);
+			_bWaitFillingBuffer = true;
 			break;
 
-		  case ВОСПРОИЗВЕДЕНИЕ_ВОЗМОЖНО:
-			ПоказатьСостояние('Окак', 'Начало воспроизведения');
-			_лЖдатьЗаполненияБуфера = true;
-			_лПропуститьWaiting = _oMediaElement.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+		  case PLAYBACK_POSSIBLE:
+			ShowState('Notice', 'Начало воспроизведения');
+			_bWaitFillingBuffer = true;
+			_bSkipWaiting = _oMediaElement.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
 			_oMediaElement.play();
-			м_Управление.ИзменитьСостояние(СОСТОЯНИЕ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ);
+			m_Control.ChangeState(STATE_START_PLAYBACK);
 		}
 	}
-	function ОстановитьВоспроизведение(чНовоеСостояние) {
-		if (чНовоеСостояние !== void 0) {
-			м_Управление.ИзменитьСостояние(чНовоеСостояние);
+	function StopPlayback(nNewState) {
+		if (nNewState !== void 0) {
+			m_Control.ChangeState(nNewState);
 		}
 		_oMediaElement.pause();
 	}
-	function БуферИсчерпан(чДоКонцаПоследнейОбласти, чНеПросмотрено, чБудетДобавлено) {
-		Проверить(_oMediaSource.readyState !== 'ended');
-		const лДосрочно = чНеПросмотрено > 1;
-		м_Статистика.ИсчерпанБуферПроигрывателя(лДосрочно);
-		_сРазмерБуфера = 'чМаксРазмерБуфера';
-		const чРазмерБуфера = м_Настройки.Получить(_сРазмерБуфера);
-		if (чДоКонцаПоследнейОбласти + чБудетДобавлено >= МИН_РАЗМЕР_БУФЕРА && чНеПросмотрено + чБудетДобавлено >= чРазмерБуфера) {
-			ПоказатьСостояние(лДосрочно ? 'Ой' : 'Окак', `Буфер исчерпан, остановка не нужна БудетДобавлено=${м_Журнал.F3(чБудетДобавлено)}с ДоКонцаПоследнейОбласти=${м_Журнал.F3(чДоКонцаПоследнейОбласти)}с НеПросмотрено=${м_Журнал.F3(чНеПросмотрено)}с РазмерБуфера=${чРазмерБуфера}с`);
+	function BufferExhausted(nToEndLastArea, nNotWatched, nWillAdded) {
+		Check(_oMediaSource.readyState !== 'ended');
+		const bEarly = nNotWatched > 1;
+		m_Stats.ExhaustedBufferPlayer(bEarly);
+		_sSizeBuffer = 'nMaxSizeBuffer';
+		const nSizeBuffer = m_Settings.Get(_sSizeBuffer);
+		if (nToEndLastArea + nWillAdded >= MIN_SIZE_BUFFER && nNotWatched + nWillAdded >= nSizeBuffer) {
+			ShowState(bEarly ? 'Warn' : 'Notice', `Буфер исчерпан, остановка не нужна БудетДобавлено=${m_Log.F3(nWillAdded)}с ДоКонцаПоследнейОбласти=${m_Log.F3(nToEndLastArea)}с НеПросмотрено=${m_Log.F3(nNotWatched)}с РазмерБуфера=${nSizeBuffer}str`);
 		} else {
-			ПоказатьСостояние(лДосрочно ? 'Ой' : 'Окак', `Приостанавливаю воспроизведение для заполнения буфера ДоКонцаПоследнейОбласти=${м_Журнал.F3(чДоКонцаПоследнейОбласти)}с НеПросмотрено=${м_Журнал.F3(чНеПросмотрено)}с РазмерБуфера=${чРазмерБуфера}с`);
-			ОстановитьВоспроизведение(СОСТОЯНИЕ_ЗАГРУЗКА);
+			ShowState(bEarly ? 'Warn' : 'Notice', `Приостанавливаю воспроизведение для заполнения буфера ДоКонцаПоследнейОбласти=${m_Log.F3(nToEndLastArea)}с НеПросмотрено=${m_Log.F3(nNotWatched)}с РазмерБуфера=${nSizeBuffer}str`);
+			StopPlayback(STATE_DOWNLOAD);
 		}
 	}
-	function ЗавершитьПоток(оСегмент) {
-		ПоказатьСостояние('Окак', `Сегмент ${оСегмент.чНомер} вызвал окончание потока`);
-		if (_oMediaElement.buffered.length === 0 || _oMediaElement.paused && ПолучитьЗаполненностьБуфера().чНеПросмотрено < ИСЧЕРПАНИЕ_БУФЕРА + .1) {
-			ПерезагрузитьИЖдатьЗаполненияБуфера(СОСТОЯНИЕ_ЗАГРУЗКА);
+	function FinishStream(oSegment) {
+		ShowState('Notice', `Сегмент ${oSegment.nNumber} вызвал окончание потока`);
+		if (_oMediaElement.buffered.length === 0 || _oMediaElement.paused && GetFullnessBuffer().nNotWatched < UNDERRUN_BUFFER + .1) {
+			ReloadAndWaitFillingBuffer(STATE_DOWNLOAD);
 		} else {
-			_лЖдатьЗаполненияБуфера = typeof оСегмент.пДанные == 'number' || !_oMediaElement.seeking && _oMediaElement.paused;
+			_bWaitFillingBuffer = typeof oSegment.vData == 'number' || !_oMediaElement.seeking && _oMediaElement.paused;
 			_oMediaSource.endOfStream();
-			НачатьВоспроизведение();
+			BeginPlayback();
 		}
 	}
-	function УдалитьПросмотренноеВидео(оСегмент) {
-		const МАКС_ДЛИТЕЛЬНОСТЬ_ПОВТОРА_ЗВУКА = 640;
-		СледитьЗаОшибками();
-		let чДлительностьПовтора = м_Настройки.Получить('чДлительностьПовтора2');
-		if (чДлительностьПовтора === АВТОНАСТРОЙКА) {
-			if (_лЕстьВидеодорожка) {
-				return Promise.resolve(оСегмент);
+	function RemoveWatchedVideo(oSegment) {
+		const MAX_DURATION_REPLAY_SOUND = 640;
+		WatchInErrors();
+		let nDurationReplay = m_Settings.Get('nDurationReplay2');
+		if (nDurationReplay === AUTO_SETTING) {
+			if (_bHasVideoTrack) {
+				return Promise.resolve(oSegment);
 			}
-			чДлительностьПовтора = МАКС_ДЛИТЕЛЬНОСТЬ_ПОВТОРА_ЗВУКА;
+			nDurationReplay = MAX_DURATION_REPLAY_SOUND;
 		}
-		const {чПросмотрено} = ПолучитьЗаполненностьБуфера(_oMediaSourceBuffer.buffered);
-		if (чПросмотрено < чДлительностьПовтора + ИНТЕРВАЛ_УДАЛЕНИЯ_ВИДЕО) {
-			return Promise.resolve(оСегмент);
+		const {nWatched} = GetFullnessBuffer(_oMediaSourceBuffer.buffered);
+		if (nWatched < nDurationReplay + INTERVAL_REMOVAL_VIDEO) {
+			return Promise.resolve(oSegment);
 		}
-		const чУдалитьДо = _oMediaElement.currentTime - чДлительностьПовтора;
-		return new Promise((фВыполнить, фОтказаться) => {
-			ПоказатьСостояние('Вот', `Удаляю просмотренное видео Просмотрено=${м_Журнал.F3(чПросмотрено)}с УдалитьДо=${м_Журнал.F3(чУдалитьДо)}с`);
-			_oMediaSourceBuffer.addEventListener('updateend', Удалено);
-			let чПрошлоВремени = -performance.now();
-			_oMediaSourceBuffer.remove(0, чУдалитьДо);
-			function Удалено() {
+		const nRemoveTo = _oMediaElement.currentTime - nDurationReplay;
+		return new Promise((fnResolve, fnReject) => {
+			ShowState('Info', `Удаляю просмотренное видео Просмотрено=${m_Log.F3(nWatched)}с УдалитьДо=${m_Log.F3(nRemoveTo)}str`);
+			_oMediaSourceBuffer.addEventListener('updateend', Removed);
+			let nElapsedTime = -performance.now();
+			_oMediaSourceBuffer.remove(0, nRemoveTo);
+			function Removed() {
 				try {
 					if (_oMediaSourceBuffer === null) {
-						фОтказаться(ОтменаОбещания.ПРИЧИНА);
+						fnReject(CancelPromise.REASON);
 					} else {
-						чПрошлоВремени += performance.now();
-						_oMediaSourceBuffer.removeEventListener('updateend', Удалено);
-						const {чПросмотрено} = ПолучитьЗаполненностьБуфера(_oMediaSourceBuffer.buffered);
-						ПоказатьСостояние(чПрошлоВремени > 100 || чПросмотрено < МИН_РАЗМЕР_БУФЕРА ? 'Ой' : 'Вот', `Просмотренное видео удалено за ${м_Журнал.F0(чПрошлоВремени)}мс Просмотрено=${м_Журнал.F0(чПросмотрено)}с`);
-						фВыполнить(оСегмент);
+						nElapsedTime += performance.now();
+						_oMediaSourceBuffer.removeEventListener('updateend', Removed);
+						const {nWatched} = GetFullnessBuffer(_oMediaSourceBuffer.buffered);
+						ShowState(nElapsedTime > 100 || nWatched < MIN_SIZE_BUFFER ? 'Warn' : 'Info', `Просмотренное видео удалено за ${m_Log.F0(nElapsedTime)}мс Просмотрено=${m_Log.F0(nWatched)}str`);
+						fnResolve(oSegment);
 					}
-				} catch (пИсключение) {
-					фОтказаться(пИсключение);
+				} catch (vException) {
+					fnReject(vException);
 				}
 			}
 		});
 	}
-	function ДобавитьСегментИнициализации(оСегмент) {
+	function AddSegmentInit(oSegment) {
 		// Switching quality can switch codecs (e.g. 1440p HEVC/AV1 <-> 720p H.264).
-		const сКодеки = оСегмент.пДанные.сКодеки;
-		if (сКодеки && сКодеки !== _сКодекиБуфера) {
-			м_Журнал.Окак(`[Проигрыватель] Меняю кодеки ${_сКодекиБуфера} ==> ${сКодеки}`);
+		const sCodecs = oSegment.vData.sCodecs;
+		if (sCodecs && sCodecs !== _sCodecsBuffer) {
+			m_Log.Notice(`[Проигрыватель] Меняю кодеки ${_sCodecsBuffer} ==> ${sCodecs}`);
 			try {
-				_oMediaSourceBuffer.changeType(сКодеки);
-			} catch (пИсключение) {
-				if (ЭтоОбъект(пИсключение) && пИсключение.name === 'NotSupportedError') {
-					м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0201');
+				_oMediaSourceBuffer.changeType(sCodecs);
+			} catch (vException) {
+				if (IsObject(vException) && vException.name === 'NotSupportedError') {
+					m_Debug.FinishWorkAndShowMessage('J0201');
 				}
-				throw пИсключение;
+				throw vException;
 			}
-			_сКодекиБуфера = сКодеки;
+			_sCodecsBuffer = sCodecs;
 		}
-		return ДобавитьСегмент(оСегмент, оСегмент.пДанные.мбСегментИнициализации, 'сегмент инициализации');
+		return AddSegment(oSegment, oSegment.vData.abSegmentInit, 'сегмент инициализации');
 	}
-	function ДобавитьМедиасегмент(оСегмент) {
-		return ДобавитьСегмент(оСегмент, оСегмент.пДанные.мбМедиасегмент, 'медиасегмент');
+	function AddMediaSegment(oSegment) {
+		return AddSegment(oSegment, oSegment.vData.abMediaSegment, 'mediasegment');
 	}
-	function ДобавитьСегмент(оСегмент, мбДобавить, сДобавить) {
-		СледитьЗаОшибками();
-		return new Promise((фВыполнить, фОтказаться) => {
-			ПоказатьСостояние('Вот', `Добавляю ${сДобавить} ${оСегмент.чНомер}`);
-			_oMediaSourceBuffer.addEventListener('updateend', Добавлено);
-			let чПрошлоВремени = -performance.now();
+	function AddSegment(oSegment, abAdd, sAdd) {
+		WatchInErrors();
+		return new Promise((fnResolve, fnReject) => {
+			ShowState('Info', `Добавляю ${sAdd} ${oSegment.nNumber}`);
+			_oMediaSourceBuffer.addEventListener('updateend', Added);
+			let nElapsedTime = -performance.now();
 			try {
-				_oMediaSourceBuffer.appendBuffer(мбДобавить);
-			} catch (пИсключение) {
-				if (!ЭтоОбъект(пИсключение) || пИсключение.name !== 'QuotaExceededError') {
-					throw пИсключение;
+				_oMediaSourceBuffer.appendBuffer(abAdd);
+			} catch (vException) {
+				if (!IsObject(vException) || vException.name !== 'QuotaExceededError') {
+					throw vException;
 				}
-				ПоказатьСостояние('Ой', 'Ошибка QuotaExceededError');
+				ShowState('Warn', 'Ошибка QuotaExceededError');
 				setTimeout(oMediaSourceBuffer => {
 					try {
 						if (oMediaSourceBuffer === _oMediaSourceBuffer) {
-							ПоказатьСостояние('Ой', 'Повторяю добавление');
-							СледитьЗаОшибками();
-							_oMediaSourceBuffer.appendBuffer(мбДобавить);
+							ShowState('Warn', 'Повторяю добавление');
+							WatchInErrors();
+							_oMediaSourceBuffer.appendBuffer(abAdd);
 						} else {
-							ПоказатьСостояние('Ой', 'После QuotaExceededError проигрыватель был перезагружен');
-							_oMediaSourceBuffer.removeEventListener('updateend', Добавлено);
-							фОтказаться(ОтменаОбещания.ПРИЧИНА);
+							ShowState('Warn', 'После QuotaExceededError проигрыватель был перезагружен');
+							_oMediaSourceBuffer.removeEventListener('updateend', Added);
+							fnReject(CancelPromise.REASON);
 						}
-					} catch (пИсключение) {
-						if (!ЭтоОбъект(пИсключение) || пИсключение.name !== 'QuotaExceededError') {
-							фОтказаться(пИсключение);
+					} catch (vException) {
+						if (!IsObject(vException) || vException.name !== 'QuotaExceededError') {
+							fnReject(vException);
 						}
-						м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0208');
+						m_Debug.FinishWorkAndShowMessage('J0208');
 					}
 				}, 200, _oMediaSourceBuffer);
 			}
-			function Добавлено() {
+			function Added() {
 				try {
 					if (_oMediaSourceBuffer === null) {
-						фОтказаться(ОтменаОбещания.ПРИЧИНА);
+						fnReject(CancelPromise.REASON);
 					} else {
-						чПрошлоВремени += performance.now();
-						_oMediaSourceBuffer.removeEventListener('updateend', Добавлено);
-						ПоказатьСостояние(чПрошлоВремени > 100 ? 'Ой' : 'Вот', `Добавлен ${сДобавить} ${оСегмент.чНомер} за ${м_Журнал.F0(чПрошлоВремени)}мс`);
-						фВыполнить(оСегмент);
+						nElapsedTime += performance.now();
+						_oMediaSourceBuffer.removeEventListener('updateend', Added);
+						ShowState(nElapsedTime > 100 ? 'Warn' : 'Info', `Добавлен ${sAdd} ${oSegment.nNumber} за ${m_Log.F0(nElapsedTime)}мс`);
+						fnResolve(oSegment);
 					}
-				} catch (пИсключение) {
-					фОтказаться(пИсключение);
+				} catch (vException) {
+					fnReject(vException);
 				}
 			}
 		});
 	}
-	function ПроверитьИсчерпаниеБуфера(оСегмент) {
-		const {чНеПросмотрено} = ПолучитьЗаполненностьБуфера();
+	function CheckUnderrunBuffer(oSegment) {
+		const {nNotWatched} = GetFullnessBuffer();
 		if (!_oMediaElement.seeking && !_oMediaElement.paused && !_oMediaElement.ended && _oMediaElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
-			const чПорог = м_Статистика.ПолучитьДлительностьКадраВСекундах().чМаксимальная * 25 + .05;
-			if (чНеПросмотрено < чПорог) {
-				м_Журнал.Ой(`[Проигрыватель] Перед добавлением сегмента не просмотрено ${м_Журнал.F3(чНеПросмотрено)}с < ${м_Журнал.F3(чПорог)}с. Добавление отложено.`);
+			const nThreshold = m_Stats.GetDurationFrameInSeconds().nMax * 25 + .05;
+			if (nNotWatched < nThreshold) {
+				m_Log.Warn(`[Проигрыватель] Перед добавлением сегмента не просмотрено ${m_Log.F3(nNotWatched)}с < ${m_Log.F3(nThreshold)}с. Добавление отложено.`);
 				throw 'ДОБАВЛЕНИЕ СЕГМЕНТА ОТЛОЖЕНО';
 			}
 		}
 		if (_oMediaElement.played.length !== 0) {
-			м_Статистика.обновитьЗаполненностьБуфера(чНеПросмотрено);
+			m_Stats.updateFullnessBuffer(nNotWatched);
 		}
-		return оСегмент;
+		return oSegment;
 	}
-	function СегментБылДобавлен(оСегмент) {
-		_лАсинхроннаяОперация = false;
-		г_моОчередь.Удалить(оСегмент);
-		РасчитатьСмещениеТрансляции(оСегмент);
-		if (!(г_моОчередь[0] && г_моОчередь[0].пДанные === СОСТОЯНИЕ_ПОВТОР)) {
-			const чПроверка = ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_ДОБАВЛЕНИЕ_СЕГМЕНТА);
-			if (!(г_моОчередь[0] && г_моОчередь[0].чОбработка === ОБРАБОТКА_ПРЕОБРАЗОВАН)) {
-				НачатьВоспроизведение(чПроверка);
-				ПоказатьЗадержкуТрансляции(оСегмент);
+	function SegmentWasAdded(oSegment) {
+		_bAsyncOperation = false;
+		g_aoQueue.Remove(oSegment);
+		CalcOffsetBroadcast(oSegment);
+		if (!(g_aoQueue[0] && g_aoQueue[0].vData === STATE_REPLAY)) {
+			const nCheck = CheckPositionPlayback(CHECK_ADDING_SEGMENT);
+			if (!(g_aoQueue[0] && g_aoQueue[0].nProcessing === PROCESSING_CONVERTED)) {
+				BeginPlayback(nCheck);
+				ShowDelayBroadcast(oSegment);
 			}
 		}
-		ДобавитьСледующийСегмент();
+		AddNextSegment();
 	}
-	const СегментНеБылДобавлен = ДобавитьОбработчикИсключений(пПричина => {
-		_лАсинхроннаяОперация = false;
-		if (пПричина === 'ДОБАВЛЕНИЕ СЕГМЕНТА ОТЛОЖЕНО') {
+	const SegmentNotWasAdded = AddHandlerExceptions(vReason => {
+		_bAsyncOperation = false;
+		if (vReason === 'ДОБАВЛЕНИЕ СЕГМЕНТА ОТЛОЖЕНО') {
 			return;
 		}
-		if (пПричина === ОтменаОбещания.ПРИЧИНА) {
-			м_Журнал.Вот('[Проигрыватель] Отменено добавление сегмента');
+		if (vReason === CancelPromise.REASON) {
+			m_Log.Info('[Проигрыватель] Отменено добавление сегмента');
 		} else {
-			throw пПричина;
+			throw vReason;
 		}
 	});
-	function ПредотвратитьПереполнениеОчереди() {
-		const {чДлительность} = г_моОчередь.ПодсчитатьПреобразованныеСегменты();
-		if (чДлительность >= ПЕРЕПОЛНЕНИЕ_БУФЕРА) {
-			м_Журнал.Ой(`[Проигрыватель] MediaSource закрыт слишком долго ${чДлительность}с >= ${ПЕРЕПОЛНЕНИЕ_БУФЕРА}с`);
-			Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ЗАПУСК || м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ);
-			м_Управление.ОстановитьПросмотрТрансляции();
+	function PreventOverflowQueue() {
+		const {nDuration} = g_aoQueue.TallyConvertedSegments();
+		if (nDuration >= OVERFLOW_BUFFER) {
+			m_Log.Warn(`[Проигрыватель] MediaSource закрыт слишком долго ${nDuration}с >= ${OVERFLOW_BUFFER}str`);
+			Check(m_Control.GetState() === STATE_START || m_Control.GetState() === STATE_START_BROADCAST);
+			m_Control.StopViewBroadcast();
 		}
 	}
-	function НайтиИОбработатьСменуВариантаТрансляции() {
-		for (let ы = г_моОчередь.length; --ы >= 0; ) {
-			if (г_моОчередь[ы].пДанные === СОСТОЯНИЕ_СМЕНА_ВАРИАНТА && г_моОчередь[ы].чОбработка === ОБРАБОТКА_ПРЕОБРАЗОВАН) {
-				г_моОчередь.ПоказатьСостояние();
+	function FindAndHandleSwapVariantBroadcast() {
+		for (let ix = g_aoQueue.length; --ix >= 0; ) {
+			if (g_aoQueue[ix].vData === STATE_SWAP_VARIANT && g_aoQueue[ix].nProcessing === PROCESSING_CONVERTED) {
+				g_aoQueue.ShowState();
 				do {
-					if (г_моОчередь[ы].пДанные === СОСТОЯНИЕ_СМЕНА_ВАРИАНТА || typeof г_моОчередь[ы].пДанные != 'number') {
-						г_моОчередь.Удалить(ы);
+					if (g_aoQueue[ix].vData === STATE_SWAP_VARIANT || typeof g_aoQueue[ix].vData != 'number') {
+						g_aoQueue.Remove(ix);
 					}
-				} while (--ы >= 0);
-				г_моОчередь.ПоказатьСостояние();
-				ПерезагрузитьИЖдатьЗаполненияБуфера(СОСТОЯНИЕ_ЗАГРУЗКА);
+				} while (--ix >= 0);
+				g_aoQueue.ShowState();
+				ReloadAndWaitFillingBuffer(STATE_DOWNLOAD);
 				break;
 			}
 		}
 	}
-	function ДобавитьСледующийСегмент() {
-		СледитьЗаОшибками();
-		НайтиИОбработатьСменуВариантаТрансляции();
-		const оСегмент = г_моОчередь[0];
-		if (!оСегмент || оСегмент.чОбработка !== ОБРАБОТКА_ПРЕОБРАЗОВАН) {
+	function AddNextSegment() {
+		WatchInErrors();
+		FindAndHandleSwapVariantBroadcast();
+		const oSegment = g_aoQueue[0];
+		if (!oSegment || oSegment.nProcessing !== PROCESSING_CONVERTED) {
 			return;
 		}
-		Проверить(_оПоведение === _оПрямаяТрансляция);
-		if (оСегмент.пДанные === СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ) {
-			Проверить(_oMediaSource.sourceBuffers.length === 0);
-			_чСмещениеТрансляции = NaN;
-			м_Управление.ИзменитьСостояние(оСегмент.пДанные);
-			г_моОчередь.Удалить(0);
-			ДобавитьСледующийСегмент();
+		Check(_oBehavior === _oLiveBroadcast);
+		if (oSegment.vData === STATE_START_BROADCAST) {
+			Check(_oMediaSource.sourceBuffers.length === 0);
+			_nOffsetBroadcast = NaN;
+			m_Control.ChangeState(oSegment.vData);
+			g_aoQueue.Remove(0);
+			AddNextSegment();
 			return;
 		}
-		if (_лАсинхроннаяОперация) {
+		if (_bAsyncOperation) {
 			return;
 		}
-		if (оСегмент.пДанные === СОСТОЯНИЕ_ПОВТОР) {
-			Проверить(м_Управление.ПолучитьСостояние() !== СОСТОЯНИЕ_ОСТАНОВКА && м_Управление.ПолучитьСостояние() !== СОСТОЯНИЕ_ПОВТОР);
-			ЗапуститьПовтор();
-			г_моОчередь.Удалить(0);
-			ДобавитьСледующийСегмент();
+		if (oSegment.vData === STATE_REPLAY) {
+			Check(m_Control.GetState() !== STATE_STOPPED && m_Control.GetState() !== STATE_REPLAY);
+			StartReplay();
+			g_aoQueue.Remove(0);
+			AddNextSegment();
 			return;
 		}
-		const сГотовность = _oMediaSource.readyState;
-		if (сГотовность !== 'open') {
-			м_Журнал.Вот(`[Проигрыватель] Добавление сегмента ${оСегмент.чНомер} отложено MediaSource.readyState=${сГотовность} MediaElement.src=${_oMediaElement.src}`);
-			if (сГотовность === 'closed' && _чВоспроизведениеНачиналось === 0) {
-				ПредотвратитьПереполнениеОчереди();
+		const sReadiness = _oMediaSource.readyState;
+		if (sReadiness !== 'open') {
+			m_Log.Info(`[Проигрыватель] Добавление сегмента ${oSegment.nNumber} отложено MediaSource.readyState=${sReadiness} MediaElement.src=${_oMediaElement.src}`);
+			if (sReadiness === 'closed' && _nPlaybackBegan === 0) {
+				PreventOverflowQueue();
 			}
 			return;
 		}
-		if (оСегмент.лРазрыв && _oMediaSource.sourceBuffers.length !== 0) {
-			ЗавершитьПоток(оСегмент);
+		if (oSegment.bDiscontinuity && _oMediaSource.sourceBuffers.length !== 0) {
+			FinishStream(oSegment);
 			return;
 		}
-		if (оСегмент.пДанные === СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ) {
-			Проверить(оСегмент.лРазрыв && _oMediaSource.sourceBuffers.length === 0);
-			м_Управление.ИзменитьСостояние(оСегмент.пДанные);
-			г_моОчередь.Удалить(0);
-			ДобавитьСледующийСегмент();
+		if (oSegment.vData === STATE_FINISHING_BROADCAST) {
+			Check(oSegment.bDiscontinuity && _oMediaSource.sourceBuffers.length === 0);
+			m_Control.ChangeState(oSegment.vData);
+			g_aoQueue.Remove(0);
+			AddNextSegment();
 			return;
 		}
 		if (_oMediaSource.sourceBuffers.length === 0) {
-			ДобавитьБуферы(оСегмент);
-			м_Управление.ОбновитьКоличествоДорожек(оСегмент.пДанные.лЕстьВидео, оСегмент.пДанные.лЕстьЗвук);
+			AddBuffers(oSegment);
+			m_Control.UpdateCountTracks(oSegment.vData.bHasVideo, oSegment.vData.bHasSound);
 		}
-		_лАсинхроннаяОперация = true;
-		let оОбещание = УдалитьПросмотренноеВидео(оСегмент).then(ПроверитьИсчерпаниеБуфера);
-		if (оСегмент.пДанные.мбСегментИнициализации) {
-			оОбещание = оОбещание.then(ДобавитьСегментИнициализации);
+		_bAsyncOperation = true;
+		let oPromise = RemoveWatchedVideo(oSegment).then(CheckUnderrunBuffer);
+		if (oSegment.vData.abSegmentInit) {
+			oPromise = oPromise.then(AddSegmentInit);
 		}
-		оОбещание.then(ДобавитьМедиасегмент).then(СегментБылДобавлен).catch(СегментНеБылДобавлен);
+		oPromise.then(AddMediaSegment).then(SegmentWasAdded).catch(SegmentNotWasAdded);
 	}
-	function ПеремотатьПовторДо(чПеремотатьДо) {
-		Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР);
-		_оПовтор.ПроверитьПозициюВоспроизведения(чПеремотатьДо);
+	function SeekReplayTo(nSeekTo) {
+		Check(m_Control.GetState() === STATE_REPLAY);
+		_oReplay.CheckPositionPlayback(nSeekTo);
 	}
-	function ПеремотатьПовторНа(лКадры, чПеремотатьНа) {
-		Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР);
-		Проверить(Number.isFinite(чПеремотатьНа));
-		if (лКадры) {
-			чПеремотатьНа *= м_Статистика.ПолучитьДлительностьКадраВСекундах().чМинимальная;
+	function SeekReplayBy(bFrames, nSeekBy) {
+		Check(m_Control.GetState() === STATE_REPLAY);
+		Check(Number.isFinite(nSeekBy));
+		if (bFrames) {
+			nSeekBy *= m_Stats.GetDurationFrameInSeconds().nMin;
 		}
-		if (чПеремотатьНа !== 0) {
-			ПеремотатьПовторДо(Ограничить(_oMediaElement.currentTime + чПеремотатьНа, м_Шкала.ПолучитьНачало(), м_Шкала.ПолучитьКонец()));
+		if (nSeekBy !== 0) {
+			SeekReplayTo(Limit(_oMediaElement.currentTime + nSeekBy, m_Seekbar.GetStart(), m_Seekbar.GetEnd()));
 		}
 	}
-	function ПереключитьПаузу() {
-		Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР);
-		if (_оПовтор.лПауза = !_оПовтор.лПауза) {
-			м_Журнал.Окак('[Проигрыватель] Ставлю повтор на паузу');
+	function TogglePause() {
+		Check(m_Control.GetState() === STATE_REPLAY);
+		if (_oReplay.bPause = !_oReplay.bPause) {
+			m_Log.Notice('[Проигрыватель] Ставлю повтор на паузу');
 			_oMediaElement.pause();
 		} else {
-			м_Журнал.Окак('[Проигрыватель] Снимаю повтор с паузы');
-			_оПовтор.ПроверитьПозициюВоспроизведения(ПРОВЕРИТЬ_НАЧАЛО_ВОСПРОИЗВЕДЕНИЯ);
+			m_Log.Notice('[Проигрыватель] Снимаю повтор с паузы');
+			_oReplay.CheckPositionPlayback(CHECK_START_PLAYBACK);
 			_oMediaElement.play();
 		}
-		м_События.ПослатьСобытие('проигрыватель-пауза', _оПовтор.лПауза);
+		m_Event.PostEvent('playerbox-pause', _oReplay.bPause);
 	}
-	function ЗадатьСкоростьПовтора(чСкорость) {
-		Проверить(чСкорость > 0);
-		Проверить(м_Управление.ПолучитьСостояние() === СОСТОЯНИЕ_ПОВТОР);
-		м_Журнал.Окак(`[Проигрыватель] Задана скорость ${чСкорость}`);
-		_oMediaElement.playbackRate = чСкорость;
+	function SetSpeedReplay(nSpeed) {
+		Check(nSpeed > 0);
+		Check(m_Control.GetState() === STATE_REPLAY);
+		m_Log.Notice(`[Проигрыватель] Задана скорость ${nSpeed}`);
+		_oMediaElement.playbackRate = nSpeed;
 	}
-	function ЗапуститьПовтор() {
-		_оПовтор.лПауза = true;
-		_оПоведение = _оПовтор;
-		ОстановитьВоспроизведение();
+	function StartReplay() {
+		_oReplay.bPause = true;
+		_oBehavior = _oReplay;
+		StopPlayback();
 		if (_oMediaSource.sourceBuffers.length !== 0 && _oMediaSource.readyState === 'open') {
 			_oMediaSource.endOfStream();
 		}
-		if (_oMediaElement.played.length === 0 || ПолучитьЗаполненностьБуфера().чПросмотрено < ПОВТОР_ДОСТУПЕН_ЕСЛИ_ПРОСМОТРЕНО) {
-			ПоказатьСостояние('Окак', 'Повторять нечего');
-			м_Управление.ИзменитьСостояние(СОСТОЯНИЕ_ОСТАНОВКА);
+		if (_oMediaElement.played.length === 0 || GetFullnessBuffer().nWatched < REPLAY_AVAILABLE_IF_WATCHED) {
+			ShowState('Notice', 'Повторять нечего');
+			m_Control.ChangeState(STATE_STOPPED);
 			return;
 		}
-		ПоказатьСостояние('Окак', 'Запуск повтора');
-		м_События.ПослатьСобытие('проигрыватель-пауза', _оПовтор.лПауза);
-		м_Шкала.ЗадатьНачалоИКонец(_oMediaElement.buffered.start(0), _oMediaElement.buffered.end(_oMediaElement.buffered.length - 1));
-		м_Шкала.ЗадатьПросмотрено(_oMediaElement.currentTime);
-		м_Управление.ИзменитьСостояние(СОСТОЯНИЕ_ПОВТОР);
-		ЗадатьСкоростьПовтора(м_Управление.получитьСкоростьПовтора());
+		ShowState('Notice', 'Запуск повтора');
+		m_Event.PostEvent('playerbox-pause', _oReplay.bPause);
+		m_Seekbar.SetStartAndEnd(_oMediaElement.buffered.start(0), _oMediaElement.buffered.end(_oMediaElement.buffered.length - 1));
+		m_Seekbar.SetWatched(_oMediaElement.currentTime);
+		m_Control.ChangeState(STATE_REPLAY);
+		SetSpeedReplay(m_Control.getSpeedReplay());
 	}
-	function ДобавитьБуферы(оСегмент) {
-		м_Журнал.Окак(`[Проигрыватель] Добавляю буфер ${оСегмент.пДанные.сКодеки}`);
-		Проверить(оСегмент.лРазрыв && оСегмент.пДанные.сКодеки);
+	function AddBuffers(oSegment) {
+		m_Log.Notice(`[Проигрыватель] Добавляю буфер ${oSegment.vData.sCodecs}`);
+		Check(oSegment.bDiscontinuity && oSegment.vData.sCodecs);
 		try {
-			_oMediaSourceBuffer = _oMediaSource.addSourceBuffer(оСегмент.пДанные.сКодеки);
-			_сКодекиБуфера = оСегмент.пДанные.сКодеки;
-		} catch (пИсключение) {
-			if (ЭтоОбъект(пИсключение) && пИсключение.name === 'NotSupportedError') {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0201');
+			_oMediaSourceBuffer = _oMediaSource.addSourceBuffer(oSegment.vData.sCodecs);
+			_sCodecsBuffer = oSegment.vData.sCodecs;
+		} catch (vException) {
+			if (IsObject(vException) && vException.name === 'NotSupportedError') {
+				m_Debug.FinishWorkAndShowMessage('J0201');
 			} else {
-				м_Отладка.ПойманоИсключение(пИсключение);
+				m_Debug.CaughtException(vException);
 			}
 		}
-		_лЕстьВидеодорожка = оСегмент.пДанные.лЕстьВидео;
-		_oMediaSourceBuffer.addEventListener('updatestart', СледитьЗаСобытиямиMediaSource);
-		_oMediaSourceBuffer.addEventListener('update', СледитьЗаСобытиямиMediaSource);
-		_oMediaSourceBuffer.addEventListener('updateend', СледитьЗаСобытиямиMediaSource);
-		_oMediaSourceBuffer.addEventListener('abort', СледитьЗаСобытиямиMediaSource);
-		_oMediaSourceBuffer.addEventListener('error', СледитьЗаСобытиямиMediaSource);
+		_bHasVideoTrack = oSegment.vData.bHasVideo;
+		_oMediaSourceBuffer.addEventListener('updatestart', WatchInEventsMediaSource);
+		_oMediaSourceBuffer.addEventListener('update', WatchInEventsMediaSource);
+		_oMediaSourceBuffer.addEventListener('updateend', WatchInEventsMediaSource);
+		_oMediaSourceBuffer.addEventListener('abort', WatchInEventsMediaSource);
+		_oMediaSourceBuffer.addEventListener('error', WatchInEventsMediaSource);
 	}
-	function подключитьMediaSourceКMediaElement() {
+	function connectMediaSourceToMediaElement() {
 		if (_oMediaElement.src) {
 			URL.revokeObjectURL(_oMediaElement.src);
 		}
 		_oMediaElement.src = URL.createObjectURL(_oMediaSource);
 	}
-	function Запустить() {
-		Проверить(!_oMediaElement);
+	function Start() {
+		Check(!_oMediaElement);
 		try {
 			_oMediaSource = new MediaSource();
-		} catch (пИсключение) {
-			console.error(`MediaSource ${пИсключение}`);
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+		} catch (vException) {
+			console.error(`MediaSource ${vException}`);
+			m_Debug.FinishWorkAndShowMessage('J0221');
 		}
-		_oMediaSource.addEventListener('sourceopen', СледитьЗаСобытиямиMediaSource);
-		_oMediaSource.addEventListener('sourceended', СледитьЗаСобытиямиMediaSource);
-		_oMediaSource.addEventListener('sourceclose', СледитьЗаСобытиямиMediaSource);
-		_oMediaSource.sourceBuffers.addEventListener('addsourcebuffer', СледитьЗаСобытиямиMediaSource);
-		_oMediaSource.sourceBuffers.addEventListener('removesourcebuffer', СледитьЗаСобытиямиMediaSource);
-		_oMediaElement = document.getElementById('глаз');
-		ПрименитьГромкость();
-		м_КартинкаВКартинке.запустить(_oMediaElement);
-		for (let сСобытие of [ 'progress', 'error', 'playing', 'seeking', 'seeked', 'ended', 'timeupdate', 'waiting', 'loadstart', 'suspend', 'abort', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'pause', 'ratechange', 'resize' ]) {
-			_oMediaElement.addEventListener(сСобытие, СледитьЗаСобытиямиMediaElement);
+		_oMediaSource.addEventListener('sourceopen', WatchInEventsMediaSource);
+		_oMediaSource.addEventListener('sourceended', WatchInEventsMediaSource);
+		_oMediaSource.addEventListener('sourceclose', WatchInEventsMediaSource);
+		_oMediaSource.sourceBuffers.addEventListener('addsourcebuffer', WatchInEventsMediaSource);
+		_oMediaSource.sourceBuffers.addEventListener('removesourcebuffer', WatchInEventsMediaSource);
+		_oMediaElement = document.getElementById('eye');
+		ApplyVolume();
+		m_PictureInPicture.launch(_oMediaElement);
+		for (let sEvent of [ 'progress', 'error', 'playing', 'seeking', 'seeked', 'ended', 'timeupdate', 'waiting', 'loadstart', 'suspend', 'abort', 'emptied', 'stalled', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'play', 'pause', 'ratechange', 'resize' ]) {
+			_oMediaElement.addEventListener(sEvent, WatchInEventsMediaElement);
 		}
-		Проверить(_oMediaElement.paused);
+		Check(_oMediaElement.paused);
 		_oMediaElement.play();
 		if (!_oMediaElement.paused) {
 			_oMediaElement.pause();
-			подключитьMediaSourceКMediaElement();
+			connectMediaSourceToMediaElement();
 			return true;
 		}
-		if (м_Фокусник.ПолучитьСостояние().лПоказан) {
-			ПоказатьСостояние('Ой', 'media.autoplay.enabled = false');
+		if (m_Magician.GetState().bShown) {
+			ShowState('Warn', 'media.autoplay.enabled = false');
 			_oMediaElement.pause();
-			подключитьMediaSourceКMediaElement();
+			connectMediaSourceToMediaElement();
 			return false;
 		}
-		ПоказатьСостояние('Окак', 'Воспроизведение заблокировано до перехода на вкладку');
+		ShowState('Notice', 'Воспроизведение заблокировано до перехода на вкладку');
 		_oMediaElement.pause();
-		м_События.ДобавитьОбработчик('фокусник-изменилосьсостояние', function ОбработатьПереходНаВкладку({лПоказан}, сСобытие) {
-			if (лПоказан) {
-				м_События.УдалитьОбработчик(сСобытие, ОбработатьПереходНаВкладку);
-				Проверить(_oMediaElement.paused);
+		m_Event.AddHandler('magician-changedstate', function HandleTransitionByTab({bShown}, sEvent) {
+			if (bShown) {
+				m_Event.RemoveHandler(sEvent, HandleTransitionByTab);
+				Check(_oMediaElement.paused);
 				_oMediaElement.play();
 				if (!_oMediaElement.paused) {
-					ПоказатьСостояние('Окак', 'Воспроизведение разблокировано');
+					ShowState('Notice', 'Воспроизведение разблокировано');
 					_oMediaElement.pause();
-					подключитьMediaSourceКMediaElement();
+					connectMediaSourceToMediaElement();
 				} else {
-					ПоказатьСостояние('Ой', 'media.autoplay.enabled = false');
+					ShowState('Warn', 'media.autoplay.enabled = false');
 					_oMediaElement.pause();
-					подключитьMediaSourceКMediaElement();
-					м_Управление.ОстановитьПросмотрТрансляции();
+					connectMediaSourceToMediaElement();
+					m_Control.StopViewBroadcast();
 				}
 			}
 		});
 		return true;
 	}
-	function Остановить() {
+	function Stop() {
 		if (_oMediaElement) {
 			URL.revokeObjectURL(_oMediaElement.src);
 			_oMediaElement.removeAttribute('src');
@@ -4231,328 +4231,328 @@ const м_Проигрыватель = (() => {
 		}
 	}
 	return {
-		Запустить,
-		Остановить,
-		ПолучитьЗаполненностьБуфера,
-		ПолучитьКоличествоПропущенныхКадров,
-		ПолучитьПозициюВоспроизведенияТрансляции,
-		ПоказатьСостояние,
-		Перезагрузить: ПерезагрузитьИЖдатьЗаполненияБуфера,
-		ПрименитьГромкость,
-		ДобавитьСледующийСегмент,
-		ПеремотатьПовторДо,
-		ПеремотатьПовторНа,
-		ПереключитьПаузу,
-		ЗадатьСкоростьПовтора
+		Start,
+		Stop,
+		GetFullnessBuffer,
+		GetCountSkippedFrames,
+		GetPositionPlaybackBroadcast,
+		ShowState,
+		Reload: ReloadAndWaitFillingBuffer,
+		ApplyVolume,
+		AddNextSegment,
+		SeekReplayTo,
+		SeekReplayBy,
+		TogglePause,
+		SetSpeedReplay
 	};
 })();
 
-const м_Список = (() => {
-	const ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКА_С_РЕКЛАМОЙ = 2e3;
-	const МИН_ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКОВ = 500;
-	class ОбновлениеСписков {
-		constructor(лБезРекламы) {
-			this._лБезРекламы = лБезРекламы;
-			this._оОтменаОбещания = null;
-			this.очистить();
+const m_List = (() => {
+	const INTERVAL_UPDATE_LIST_WITH_ADS = 2e3;
+	const MIN_INTERVAL_UPDATE_LISTS = 500;
+	class UpdateLists {
+		constructor(bNoAds) {
+			this._bNoAds = bNoAds;
+			this._oCancelPromise = null;
+			this.wipe();
 		}
-		очистить() {
-			this.оСписокВариантов = null;
-			this.оСписокСегментов = null;
-			this.оВыбранныйВариант = null;
+		wipe() {
+			this.oListVariants = null;
+			this.oListSegments = null;
+			this.oSelectedVariant = null;
 		}
-		запустить() {
-			Проверить(!this._оОтменаОбещания);
-			this._оОтменаОбещания = new ОтменаОбещания();
-			this._обновить(this._оОтменаОбещания, -Infinity);
+		launch() {
+			Check(!this._oCancelPromise);
+			this._oCancelPromise = new CancelPromise();
+			this._update(this._oCancelPromise, -Infinity);
 		}
-		остановить() {
-			if (this._оОтменаОбещания) {
-				м_Журнал.Вот(`[Список] Останавливаю обновление списков ${+this._лБезРекламы}`);
-				this._оОтменаОбещания.Отменить();
-				this._оОтменаОбещания = null;
+		halt() {
+			if (this._oCancelPromise) {
+				m_Log.Info(`[Список] Останавливаю обновление списков ${+this._bNoAds}`);
+				this._oCancelPromise.Cancel();
+				this._oCancelPromise = null;
 			}
 		}
-		сохранитьВариантТрансляции(оВариант) {
-			м_Настройки.Изменить('сНазваниеВарианта', оВариант.сИдентификатор);
-			м_Настройки.Изменить('чБитрейтВарианта', оВариант.чБитрейт);
+		saveVariantBroadcast(oVariant) {
+			m_Settings.Change('sTitleVariant', oVariant.sIdentifier);
+			m_Settings.Change('nBitrateVariant', oVariant.nBitrate);
 		}
-		выбратьВариантТрансляции(моВарианты) {
-			const сСохраненныйИд = м_Настройки.Получить('сНазваниеВарианта');
-			const чСохраненныйБитрейт = м_Настройки.Получить('чБитрейтВарианта');
-			let оВыбранныйВариант = моВарианты.find(({сИдентификатор}) => сИдентификатор === сСохраненныйИд);
-			if (!оВыбранныйВариант) {
-				if (сСохраненныйИд === 'chunked' || сСохраненныйИд === 'audio_only') {
-					оВыбранныйВариант = моВарианты[0];
+		selectVariantBroadcast(aoVariants) {
+			const sSavedId = m_Settings.Get('sTitleVariant');
+			const nSavedBitrate = m_Settings.Get('nBitrateVariant');
+			let oSelectedVariant = aoVariants.find(({sIdentifier}) => sIdentifier === sSavedId);
+			if (!oSelectedVariant) {
+				if (sSavedId === 'chunked' || sSavedId === 'audio_only') {
+					oSelectedVariant = aoVariants[0];
 				} else {
-					оВыбранныйВариант = моВарианты.find(({сИдентификатор, чБитрейт}) => сИдентификатор !== 'audio_only' && чБитрейт <= чСохраненныйБитрейт);
-					if (!оВыбранныйВариант) {
-						оВыбранныйВариант = моВарианты.reduceRight((оРезультат, оВариант) => оРезультат.сИдентификатор === 'audio_only' ? оВариант : оРезультат);
+					oSelectedVariant = aoVariants.find(({sIdentifier, nBitrate}) => sIdentifier !== 'audio_only' && nBitrate <= nSavedBitrate);
+					if (!oSelectedVariant) {
+						oSelectedVariant = aoVariants.reduceRight((oResult, oVariant) => oResult.sIdentifier === 'audio_only' ? oVariant : oResult);
 					}
 				}
 			}
-			м_Журнал.Вот(`[Список] Для списка ${+this._лБезРекламы} выбран вариант трансляции ${оВыбранныйВариант.сИдентификатор}/${оВыбранныйВариант.чБитрейт}. Сохраненный ${сСохраненныйИд}/${чСохраненныйБитрейт}`);
-			return оВыбранныйВариант;
+			m_Log.Info(`[Список] Для списка ${+this._bNoAds} выбран вариант трансляции ${oSelectedVariant.sIdentifier}/${oSelectedVariant.nBitrate}. Сохраненный ${sSavedId}/${nSavedBitrate}`);
+			return oSelectedVariant;
 		}
-		_обновить(оОтменаОбещания, чЧерез) {
-			Проверить(ЭтоЧисло(чЧерез));
-			if (чЧерез >= МИН_ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКОВ || чЧерез === -Infinity) {
-				м_Журнал.Вот(`[Список] Обновление списков ${+this._лБезРекламы} начнется через ${м_Журнал.F0(чЧерез)}мс`);
+		_update(oCancelPromise, nVia) {
+			Check(IsNum(nVia));
+			if (nVia >= MIN_INTERVAL_UPDATE_LISTS || nVia === -Infinity) {
+				m_Log.Info(`[Список] Обновление списков ${+this._bNoAds} начнется через ${m_Log.F0(nVia)}мс`);
 			} else {
-				м_Журнал.Ой(`[Список] Обновление списков ${+this._лБезРекламы} начнется через ${МИН_ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКОВ}мс вместо ${м_Журнал.F0(чЧерез)}мс`);
-				чЧерез = МИН_ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКОВ;
+				m_Log.Warn(`[Список] Обновление списков ${+this._bNoAds} начнется через ${MIN_INTERVAL_UPDATE_LISTS}мс вместо ${m_Log.F0(nVia)}мс`);
+				nVia = MIN_INTERVAL_UPDATE_LISTS;
 			}
-			let оОбещание = Ждать(оОтменаОбещания, чЧерез);
-			let {оСписокВариантов, оВыбранныйВариант} = this;
-			if (оСписокВариантов === null) {
-				let сАбсолютныйАдресСпискаВариантов;
-				оОбещание = оОбещание.then(() => м_Twitch.ПолучитьАбсолютныйАдресСпискаВариантов(оОтменаОбещания, false, this._лБезРекламы)).then(сРезультат => {
-					сАбсолютныйАдресСпискаВариантов = сРезультат;
-					return м_Загрузчик.Загрузить(оОтменаОбещания, 'GET', сАбсолютныйАдресСпискаВариантов, ЗАГРУЖАТЬ_СПИСОК_ВАРИАНТОВ_НЕ_ДОЛЬШЕ, null, null, `список вариантов ${+this._лБезРекламы}`, false, 'text');
-				}).then(сРезультат => {
-					м_Отладка.СохранитьСписокВариантов(сРезультат);
-					оСписокВариантов = РазобратьСписок(true, сАбсолютныйАдресСпискаВариантов, сРезультат);
-					if (оСписокВариантов.моВарианты.length === 0) {
+			let oPromise = Wait(oCancelPromise, nVia);
+			let {oListVariants, oSelectedVariant} = this;
+			if (oListVariants === null) {
+				let sAbsoluteUrlListVariants;
+				oPromise = oPromise.then(() => m_Twitch.GetAbsoluteUrlListVariants(oCancelPromise, false, this._bNoAds)).then(sResult => {
+					sAbsoluteUrlListVariants = sResult;
+					return m_Loader.Load(oCancelPromise, 'GET', sAbsoluteUrlListVariants, LOAD_LIST_VARIANTS_NOT_LONGER, null, null, `список вариантов ${+this._bNoAds}`, false, 'text');
+				}).then(sResult => {
+					m_Debug.SaveListVariants(sResult);
+					oListVariants = ParseList(true, sAbsoluteUrlListVariants, sResult);
+					if (oListVariants.aoVariants.length === 0) {
 						throw `Список вариантов пуст`;
 					}
 				});
 			}
-			let чНачалоОбновления;
-			оОбещание.then(() => {
-				if (оВыбранныйВариант === null) {
-					оВыбранныйВариант = this.выбратьВариантТрансляции(оСписокВариантов.моВарианты);
+			let nStartUpdate;
+			oPromise.then(() => {
+				if (oSelectedVariant === null) {
+					oSelectedVariant = this.selectVariantBroadcast(oListVariants.aoVariants);
 				}
-				чНачалоОбновления = performance.now();
-				return м_Загрузчик.Загрузить(оОтменаОбещания, 'GET', оВыбранныйВариант.сАбсолютныйАдресСпискаСегментов, ЗАГРУЖАТЬ_СПИСОК_СЕГМЕНТОВ_НЕ_ДОЛЬШЕ, null, null, `список сегментов ${+this._лБезРекламы}`, false, 'text');
-			}).then(сРезультат => {
-				м_Отладка.СохранитьСписокСегментов(сРезультат);
-				const оСписокСегментов = РазобратьСписок(false, оВыбранныйВариант.сАбсолютныйАдресСпискаСегментов, сРезультат);
-				let чИнтервалОбновления;
-				if (this._этоТухлыйСписокСегментов(оСписокВариантов, оСписокСегментов, оВыбранныйВариант)) {
-					м_Статистика.ДобавленыСегментыВОчередь(0, 0);
-					if (оСписокСегментов.лКонецСписка) {
-						throw 'КОНЕЦ_СПИСКА';
+				nStartUpdate = performance.now();
+				return m_Loader.Load(oCancelPromise, 'GET', oSelectedVariant.sAbsoluteUrlListSegments, LOAD_LIST_SEGMENTS_NOT_LONGER, null, null, `список сегментов ${+this._bNoAds}`, false, 'text');
+			}).then(sResult => {
+				m_Debug.SaveListSegments(sResult);
+				const oListSegments = ParseList(false, oSelectedVariant.sAbsoluteUrlListSegments, sResult);
+				let nIntervalUpdate;
+				if (this._isStaleListSegments(oListVariants, oListSegments, oSelectedVariant)) {
+					m_Stats.AddedSegmentsInQueue(0, 0);
+					if (oListSegments.bEndList) {
+						throw 'END_LIST';
 					}
-					чИнтервалОбновления = ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКА_С_РЕКЛАМОЙ;
+					nIntervalUpdate = INTERVAL_UPDATE_LIST_WITH_ADS;
 				} else {
-					const лУкороченныйИнтервал = чЧерез === -Infinity || this.оСписокВариантов === null;
-					this.оСписокВариантов = оСписокВариантов;
-					this.оСписокСегментов = оСписокСегментов;
-					this.оВыбранныйВариант = оВыбранныйВариант;
-					чИнтервалОбновления = this._обновленСписокСегментов(лУкороченныйИнтервал);
+					const bShortenedInterval = nVia === -Infinity || this.oListVariants === null;
+					this.oListVariants = oListVariants;
+					this.oListSegments = oListSegments;
+					this.oSelectedVariant = oSelectedVariant;
+					nIntervalUpdate = this._updatedListSegments(bShortenedInterval);
 				}
-				this._обновить(оОтменаОбещания, чНачалоОбновления + чИнтервалОбновления - performance.now());
-				м_Загрузчик.ЗагрузитьСледующийСегмент();
-			}).catch(ДобавитьОбработчикИсключений(пПричина => {
-				if (typeof пПричина == 'string') {
-					this._списокНеОбновлен(оОтменаОбещания, пПричина);
-					м_Загрузчик.ЗагрузитьСледующийСегмент();
-				} else if (пПричина === ОтменаОбещания.ПРИЧИНА) {
-					м_Журнал.Вот(`[Список] Отменено обновление списков ${+this._лБезРекламы}`);
+				this._update(oCancelPromise, nStartUpdate + nIntervalUpdate - performance.now());
+				m_Loader.LoadNextSegment();
+			}).catch(AddHandlerExceptions(vReason => {
+				if (typeof vReason == 'string') {
+					this._listNotUpdated(oCancelPromise, vReason);
+					m_Loader.LoadNextSegment();
+				} else if (vReason === CancelPromise.REASON) {
+					m_Log.Info(`[Список] Отменено обновление списков ${+this._bNoAds}`);
 				} else {
-					throw пПричина;
+					throw vReason;
 				}
 			}));
 		}
-		_этоТухлыйСписокСегментов(оСписокВариантов, оСписокСегментов, оВыбранныйВариант) {
-			const ПОРОГ_СМЕНЫ_СЕССИИ = 5;
-			Проверить(this.оСписокВариантов === null == (this.оСписокСегментов === null));
-			if (оСписокСегментов.моСегменты.length === 0) {
-				м_Журнал.Ой(`[Список] Список сегментов ${+this._лБезРекламы} пуст`);
+		_isStaleListSegments(oListVariants, oListSegments, oSelectedVariant) {
+			const THRESHOLD_SWAP_SESSION = 5;
+			Check(this.oListVariants === null == (this.oListSegments === null));
+			if (oListSegments.aoSegments.length === 0) {
+				m_Log.Warn(`[Список] Список сегментов ${+this._bNoAds} пуст`);
 				return true;
 			}
-			if (this.оСписокСегментов === null) {
+			if (this.oListSegments === null) {
 				return false;
 			}
-			Проверить(!(this.оСписокВариантов.сИдТрансляции !== оСписокВариантов.сИдТрансляции && this.оСписокВариантов.чИдСессии === оСписокВариантов.чИдСессии));
-			if (this.оСписокСегментов.nTargetDuration !== оСписокСегментов.nTargetDuration) {
-				м_Журнал.Ой(`[Список] В списке ${+this._лБезРекламы} изменился target duration ${this.оСписокСегментов.nTargetDuration} ==> ${оСписокСегментов.nTargetDuration}`);
+			Check(!(this.oListVariants.sIdBroadcast !== oListVariants.sIdBroadcast && this.oListVariants.nIdSession === oListVariants.nIdSession));
+			if (this.oListSegments.nTargetDuration !== oListSegments.nTargetDuration) {
+				m_Log.Warn(`[Список] В списке ${+this._bNoAds} изменился target duration ${this.oListSegments.nTargetDuration} ==> ${oListSegments.nTargetDuration}`);
 			}
-			if (this.оВыбранныйВариант !== null) {
-				const чРазница = оСписокСегментов.чПорядковыйНомер - this.оСписокСегментов.чПорядковыйНомер;
-				const чНачало = Math.max(-чРазница, 0);
-				const чКонец = Math.min(this.оСписокСегментов.моСегменты.length - чРазница, оСписокСегментов.моСегменты.length);
-				for (let чНовый = чНачало, чСтарый = чНачало + чРазница; чНовый < чКонец; чНовый++, чСтарый++) {
-					if (оСписокСегментов.моСегменты[чНовый].сАдрес !== this.оСписокСегментов.моСегменты[чСтарый].сАдрес) {
-						м_Журнал.Ой(`[Список] В списке ${+this._лБезРекламы} у сегмента ${оСписокСегментов.чПорядковыйНомер + чНовый} изменился адрес ${ОграничитьДлинуСтроки(this.оСписокСегментов.моСегменты[чСтарый].сАдрес, 100)} ==> ${ОграничитьДлинуСтроки(оСписокСегментов.моСегменты[чНовый].сАдрес, 100)}`);
-						оСписокСегментов.лХаос = true;
+			if (this.oSelectedVariant !== null) {
+				const nDifference = oListSegments.nSequenceNumber - this.oListSegments.nSequenceNumber;
+				const nStart = Math.max(-nDifference, 0);
+				const nEnd = Math.min(this.oListSegments.aoSegments.length - nDifference, oListSegments.aoSegments.length);
+				for (let nNew = nStart, nOld = nStart + nDifference; nNew < nEnd; nNew++, nOld++) {
+					if (oListSegments.aoSegments[nNew].sUrl !== this.oListSegments.aoSegments[nOld].sUrl) {
+						m_Log.Warn(`[Список] В списке ${+this._bNoAds} у сегмента ${oListSegments.nSequenceNumber + nNew} изменился адрес ${LimitLengthString(this.oListSegments.aoSegments[nOld].sUrl, 100)} ==> ${LimitLengthString(oListSegments.aoSegments[nNew].sUrl, 100)}`);
+						oListSegments.bChaos = true;
 						break;
 					}
 				}
 			}
-			const чРазница = this.оСписокСегментов.чПорядковыйНомер + this.оСписокСегментов.моСегменты.length - оСписокСегментов.чПорядковыйНомер - оСписокСегментов.моСегменты.length;
-			if (чРазница > 0) {
-				if (this.оВыбранныйВариант === null && чРазница <= ПОРОГ_СМЕНЫ_СЕССИИ) {
-					м_Журнал.Ой(`[Список] При переключении варианта в списке ${+this._лБезРекламы} уменьшился порядковый номер ${this.оСписокСегментов.чПорядковыйНомер} + ${this.оСписокСегментов.моСегменты.length} ==> ${оСписокСегментов.чПорядковыйНомер} + ${оСписокСегментов.моСегменты.length}`);
+			const nDifference = this.oListSegments.nSequenceNumber + this.oListSegments.aoSegments.length - oListSegments.nSequenceNumber - oListSegments.aoSegments.length;
+			if (nDifference > 0) {
+				if (this.oSelectedVariant === null && nDifference <= THRESHOLD_SWAP_SESSION) {
+					m_Log.Warn(`[Список] При переключении варианта в списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
 					return false;
 				}
-				if (оСписокСегментов.чПорядковыйНомер === 0 || чРазница > ПОРОГ_СМЕНЫ_СЕССИИ) {
-					м_Журнал.Ой(`[Список] Меняю ИдСессии: в списке ${+this._лБезРекламы} уменьшился порядковый номер ${this.оСписокСегментов.чПорядковыйНомер} + ${this.оСписокСегментов.моСегменты.length} ==> ${оСписокСегментов.чПорядковыйНомер} + ${оСписокСегментов.моСегменты.length}`);
-					оСписокВариантов.чИдСессии = _чИдСессии++;
+				if (oListSegments.nSequenceNumber === 0 || nDifference > THRESHOLD_SWAP_SESSION) {
+					m_Log.Warn(`[Список] Меняю ИдСессии: в списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
+					oListVariants.nIdSession = _nIdSession++;
 					return false;
 				}
-				м_Журнал.Ой(`[Список] Получен протухший список ${+this._лБезРекламы}: порядковый номер ${this.оСписокСегментов.чПорядковыйНомер} + ${this.оСписокСегментов.моСегменты.length} ==> ${оСписокСегментов.чПорядковыйНомер} + ${оСписокСегментов.моСегменты.length}`);
+				m_Log.Warn(`[Список] Получен протухший список ${+this._bNoAds}: порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
 				return true;
 			}
-			if (this.оСписокСегментов.чПорядковыйНомер > оСписокСегментов.чПорядковыйНомер) {
-				м_Журнал.Ой(`[Список] В списке ${+this._лБезРекламы} уменьшился порядковый номер ${this.оСписокСегментов.чПорядковыйНомер} ==> ${оСписокСегментов.чПорядковыйНомер}`);
+			if (this.oListSegments.nSequenceNumber > oListSegments.nSequenceNumber) {
+				m_Log.Warn(`[Список] В списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} ==> ${oListSegments.nSequenceNumber}`);
 			}
 			return false;
 		}
 	}
-	class ОбновлениеСписковСРекламой extends ОбновлениеСписков {
+	class UpdateListsWithAds extends UpdateLists {
 		constructor() {
 			super(false);
 		}
-		_обновленСписокСегментов(лУкороченныйИнтервал) {
-			const лСписокЗаканчиваетсяРекламой = этотСписокЗаканчиваетсяРекламой(this.оСписокСегментов);
-			м_Twitch.отправитьДанныеСлеженияЗаРекламой(лСписокЗаканчиваетсяРекламой ? this.оСписокСегментов : null);
-			if (!_лИдетРеклама || !лСписокЗаканчиваетсяРекламой) {
-				лУкороченныйИнтервал = ДобавитьСегментыВОчередь(this.оСписокВариантов, this.оСписокСегментов, this.оВыбранныйВариант) || лУкороченныйИнтервал;
+		_updatedListSegments(bShortenedInterval) {
+			const bListEndingAds = thisListEndingAds(this.oListSegments);
+			m_Twitch.sendDataWatchingInAds(bListEndingAds ? this.oListSegments : null);
+			if (!_bInProgressAds || !bListEndingAds) {
+				bShortenedInterval = AddSegmentsInQueue(this.oListVariants, this.oListSegments, this.oSelectedVariant) || bShortenedInterval;
 			}
-			if (this.оСписокСегментов.лКонецСписка) {
-				throw 'КОНЕЦ_СПИСКА';
+			if (this.oListSegments.bEndList) {
+				throw 'END_LIST';
 			}
-			задатьСостояниеРекламы(лСписокЗаканчиваетсяРекламой);
-			return лСписокЗаканчиваетсяРекламой ? ИНТЕРВАЛ_ОБНОВЛЕНИЯ_СПИСКА_С_РЕКЛАМОЙ : получитьИнтервалОбновленияСпискаСегментов(this.оСписокСегментов, лУкороченныйИнтервал);
+			setStateAds(bListEndingAds);
+			return bListEndingAds ? INTERVAL_UPDATE_LIST_WITH_ADS : getIntervalUpdateListSegments(this.oListSegments, bShortenedInterval);
 		}
-		_списокНеОбновлен(оОтменаОбещания, сПричина) {
-			if (сПричина === 'ОТКАЗАНО_В_ДОСТУПЕ') {
-				м_Управление.ОстановитьПросмотрТрансляции();
-				м_Уведомление.ПоказатьЖопу();
+		_listNotUpdated(oCancelPromise, sReason) {
+			if (sReason === 'DENIED_IN_ACCESS') {
+				m_Control.StopViewBroadcast();
+				m_Notification.ShowRear();
 			} else {
-				м_Журнал[сПричина === 'КОНЕЦ_СПИСКА' ? 'Окак' : 'Ой'](`[Список] Трансляция завершена. ${сПричина}`);
-				ЗавершитьТрансляцию();
-				this._обновить(оОтменаОбещания, получитьИнтервалОбновленияСпискаВариантов());
+				m_Log[sReason === 'END_LIST' ? 'Notice' : 'Warn'](`[Список] Трансляция завершена. ${sReason}`);
+				FinishBroadcast();
+				this._update(oCancelPromise, getIntervalUpdateListVariants());
 			}
 		}
 	}
-	class ОбновлениеСписковБезРекламы extends ОбновлениеСписков {
+	class UpdateListsNoAds extends UpdateLists {
 		constructor() {
 			super(true);
 		}
-		остановить() {
-			super.остановить();
-			this.очистить();
+		halt() {
+			super.halt();
+			this.wipe();
 		}
-		_обновленСписокСегментов(лУкороченныйИнтервал) {
-			if (этотСписокЗаканчиваетсяРекламой(this.оСписокСегментов)) {
+		_updatedListSegments(bShortenedInterval) {
+			if (thisListEndingAds(this.oListSegments)) {
 				throw 'Найдена реклама';
 			}
-			лУкороченныйИнтервал = ДобавитьСегментыВОчередь(this.оСписокВариантов, this.оСписокСегментов, this.оВыбранныйВариант) || лУкороченныйИнтервал;
-			if (this.оСписокСегментов.лКонецСписка) {
-				throw 'КОНЕЦ_СПИСКА';
+			bShortenedInterval = AddSegmentsInQueue(this.oListVariants, this.oListSegments, this.oSelectedVariant) || bShortenedInterval;
+			if (this.oListSegments.bEndList) {
+				throw 'END_LIST';
 			}
-			return получитьИнтервалОбновленияСпискаСегментов(this.оСписокСегментов, лУкороченныйИнтервал);
+			return getIntervalUpdateListSegments(this.oListSegments, bShortenedInterval);
 		}
-		_списокНеОбновлен(оОтменаОбещания, сПричина) {
-			м_Журнал.Ой(`[Список] Список 1 не обновлен. ${сПричина}`);
-			this.остановить();
+		_listNotUpdated(oCancelPromise, sReason) {
+			m_Log.Warn(`[Список] Список 1 не обновлен. ${sReason}`);
+			this.halt();
 		}
 	}
-	const _оСпискиСРекламой = new ОбновлениеСписковСРекламой();
-	const _оСпискиБезРекламы = new ОбновлениеСписковБезРекламы();
-	let _чСостояние = СОСТОЯНИЕ_ОСТАНОВКА;
-	let _лИдетРеклама = false;
-	let _чИнтервалОбновленияСпискаВариантов = -1;
-	let _чИдСессии = 1;
-	function РазобратьСписок(лЭтоСписокВариантов, сАбсолютныйАдресСписка, сРазбираемыйСписок) {
-		const МАКС_ПОДДЕРЖИВАЕМАЯ_ВЕРСИЯ_HLS = 7;
-		if (сРазбираемыйСписок.includes('shelblock.proxy')) {
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0220');
+	const _oListsWithAds = new UpdateListsWithAds();
+	const _oListsNoAds = new UpdateListsNoAds();
+	let _nState = STATE_STOPPED;
+	let _bInProgressAds = false;
+	let _nIntervalUpdateListVariants = -1;
+	let _nIdSession = 1;
+	function ParseList(bIsListVariants, sAbsoluteUrlList, sParsingList) {
+		const MAX_SUPPORTED_VERSION_HLS = 7;
+		if (sParsingList.includes('shelblock.proxy')) {
+			m_Debug.FinishWorkAndShowMessage('J0220');
 		}
-		if (!сРазбираемыйСписок.startsWith('#EXTM3U')) {
-			throw `Вместо списка загружена какая-то фигня длиною ${сРазбираемыйСписок.length}\n${сРазбираемыйСписок}`;
+		if (!sParsingList.startsWith('#EXTM3U')) {
+			throw `Вместо списка загружена какая-то фигня длиною ${sParsingList.length}\n${sParsingList}`;
 		}
-		let чВерсия = 1;
-		let mapRenditionGroups, моВарианты, оНовыйВариант, сИдТрансляции;
-		let nTargetDuration, чПорядковыйНомер, лКонецСписка, кРекламныхСегментов, сТипРекламы, кРоликов, чНомерРолика, чПродолжительностьРолика, сТокенРекламы, сИдРолика1, сИдРолика2, сИдРолика3, сИдРолика4, сИдРолика5, сИдРолика6, чНомерКвартеля, моСегменты, оНовыйСегмент;
-		let лРазрыв, чВремя;
-		let сАдресИнициализации = '';
-		if (лЭтоСписокВариантов) {
+		let nVersion = 1;
+		let mapRenditionGroups, aoVariants, oNewVariant, sIdBroadcast;
+		let nTargetDuration, nSequenceNumber, bEndList, cAdsSegments, sTypeAds, cRolls, nNumberRoll, nSpanRoll, sTokenAds, sIdRoll1, sIdRoll2, sIdRoll3, sIdRoll4, sIdRoll5, sIdRoll6, nNumberQuartile, aoSegments, oNewSegment;
+		let bDiscontinuity, nTime;
+		let sUrlInit = '';
+		if (bIsListVariants) {
 			mapRenditionGroups = new Map();
-			моВарианты = [];
-			оНовыйВариант = null;
-			сИдТрансляции = '';
+			aoVariants = [];
+			oNewVariant = null;
+			sIdBroadcast = '';
 		} else {
 			nTargetDuration = -1;
-			чПорядковыйНомер = 0;
-			лКонецСписка = false;
-			кРекламныхСегментов = 0;
-			сТипРекламы = '';
-			моСегменты = [];
-			оНовыйСегмент = null;
-			лРазрыв = false;
-			чВремя = NaN;
+			nSequenceNumber = 0;
+			bEndList = false;
+			cAdsSegments = 0;
+			sTypeAds = '';
+			aoSegments = [];
+			oNewSegment = null;
+			bDiscontinuity = false;
+			nTime = NaN;
 		}
-		const рвТегИлиАдрес = /^#EXT([^:\r\n]+)(?::(.*))?$|^[^#\r\n].*$/gm;
-		рвТегИлиАдрес.lastIndex = 7;
-		for (let мсТегИлиАдрес; мсТегИлиАдрес = рвТегИлиАдрес.exec(сРазбираемыйСписок); ) {
-			const [сАдрес, сНазваниеТега = '', сЗначениеТега = ''] = мсТегИлиАдрес;
+		const reTagOrUrl = /^#EXT([^:\r\n]+)(?::(.*))?$|^[^#\r\n].*$/gm;
+		reTagOrUrl.lastIndex = 7;
+		for (let asTagOrUrl; asTagOrUrl = reTagOrUrl.exec(sParsingList); ) {
+			const [sUrl, sTitleTag = '', sValueTag = ''] = asTagOrUrl;
 			try {
-				switch (сНазваниеТега) {
+				switch (sTitleTag) {
 				  case '':
-					if (лЭтоСписокВариантов) {
-						Проверить(оНовыйВариант !== null);
-						оНовыйВариант.сАбсолютныйАдресСпискаСегментов = ResolveRelativeUrl(сАдрес, сАбсолютныйАдресСписка);
-						моВарианты.push(оНовыйВариант);
-						оНовыйВариант = null;
+					if (bIsListVariants) {
+						Check(oNewVariant !== null);
+						oNewVariant.sAbsoluteUrlListSegments = ResolveRelativeUrl(sUrl, sAbsoluteUrlList);
+						aoVariants.push(oNewVariant);
+						oNewVariant = null;
 					} else {
-						браковать(оНовыйСегмент !== null);
-						оНовыйСегмент.сАдрес = ResolveRelativeUrl(сАдрес, сАбсолютныйАдресСписка);
-						оНовыйСегмент.сАдресИнициализации = сАдресИнициализации;
-						оНовыйСегмент.лРазрыв = лРазрыв;
-						моСегменты.push(оНовыйСегмент);
-						лРазрыв = false;
-						кРекламныхСегментов += Boolean(оНовыйСегмент.лРеклама);
-						оНовыйСегмент = null;
+						discard(oNewSegment !== null);
+						oNewSegment.sUrl = ResolveRelativeUrl(sUrl, sAbsoluteUrlList);
+						oNewSegment.sUrlInit = sUrlInit;
+						oNewSegment.bDiscontinuity = bDiscontinuity;
+						aoSegments.push(oNewSegment);
+						bDiscontinuity = false;
+						cAdsSegments += Boolean(oNewSegment.bAds);
+						oNewSegment = null;
 					}
 					break;
 
 				  case 'INF':
 					{
-						Проверить(!лЭтоСписокВариантов);
-						Проверить(nTargetDuration !== -1);
-						Проверить(оНовыйСегмент === null);
-						оНовыйСегмент = Object.create(null);
-						const {чДлительность, сИмяСегмента} = разобратьEXTINF(сЗначениеТега);
-						оНовыйСегмент.чДлительность = чДлительность;
-						оНовыйСегмент.лРеклама = м_Twitch.этоРекламныйСегмент(сИмяСегмента);
-						if (оНовыйСегмент.лРеклама) {
-							чВремя = NaN;
+						Check(!bIsListVariants);
+						Check(nTargetDuration !== -1);
+						Check(oNewSegment === null);
+						oNewSegment = Object.create(null);
+						const {nDuration, sNameSegment} = parseEXTINF(sValueTag);
+						oNewSegment.nDuration = nDuration;
+						oNewSegment.bAds = m_Twitch.isAdSegment(sNameSegment);
+						if (oNewSegment.bAds) {
+							nTime = NaN;
 						}
-						оНовыйСегмент.чВремя = чВремя;
-						чВремя++;
-						if (оНовыйСегмент.чДлительность < 0) {
-							м_Журнал.Ой(`[Список] У сегмента ${чПорядковыйНомер + моСегменты.length} отрицательная длительность ${сЗначениеТега}`);
-							оНовыйСегмент.чДлительность = 0;
+						oNewSegment.nTime = nTime;
+						nTime++;
+						if (oNewSegment.nDuration < 0) {
+							m_Log.Warn(`[Список] У сегмента ${nSequenceNumber + aoSegments.length} отрицательная длительность ${sValueTag}`);
+							oNewSegment.nDuration = 0;
 						}
-						if (Math.round(оНовыйСегмент.чДлительность) > nTargetDuration) {
-							м_Журнал.Ой(`[Список] Длительность сегмента ${чПорядковыйНомер + моСегменты.length} больше target duration на ${оНовыйСегмент.чДлительность - nTargetDuration}с`);
-							if (оНовыйСегмент.чДлительность > nTargetDuration * 3) {
-								оНовыйСегмент.чДлительность = 0;
+						if (Math.round(oNewSegment.nDuration) > nTargetDuration) {
+							m_Log.Warn(`[Список] Длительность сегмента ${nSequenceNumber + aoSegments.length} больше target duration на ${oNewSegment.nDuration - nTargetDuration}str`);
+							if (oNewSegment.nDuration > nTargetDuration * 3) {
+								oNewSegment.nDuration = 0;
 							}
 						}
 						break;
 					}
 
 				  case '-X-DISCONTINUITY':
-					Проверить(!лЭтоСписокВариантов);
-					Проверить(!сЗначениеТега);
-					лРазрыв = true;
+					Check(!bIsListVariants);
+					Check(!sValueTag);
+					bDiscontinuity = true;
 					break;
 
 				  case '-X-PROGRAM-DATE-TIME':
-					Проверить(!лЭтоСписокВариантов);
+					Check(!bIsListVariants);
 					break;
 
 				  case '-X-KEY':
 					{
 						// Only real encryption (METHOD other than NONE) is unsupported.
-						Проверить(!лЭтоСписокВариантов);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
-						if (амАтрибуты.get('METHOD') !== 'NONE') {
-							м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0219', 'J0731', м_Twitch.ПолучитьАдресКанала(true));
+						Check(!bIsListVariants);
+						const mapAttributes = ParseListAttributes(sValueTag);
+						if (mapAttributes.get('METHOD') !== 'NONE') {
+							m_Debug.FinishWorkAndShowMessage('J0219', 'J0731', m_Twitch.GetUrlChannel(true));
 						}
 						break;
 					}
@@ -4560,1036 +4560,1036 @@ const м_Список = (() => {
 				  case '-X-MAP':
 					{
 						// fMP4 (CMAF) segments: remember the initialization segment for the following media segments.
-						Проверить(!лЭтоСписокВариантов);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
-						Проверить(амАтрибуты.get('URI') && !амАтрибуты.has('BYTERANGE'));
-						сАдресИнициализации = ResolveRelativeUrl(амАтрибуты.get('URI'), сАбсолютныйАдресСписка);
+						Check(!bIsListVariants);
+						const mapAttributes = ParseListAttributes(sValueTag);
+						Check(mapAttributes.get('URI') && !mapAttributes.has('BYTERANGE'));
+						sUrlInit = ResolveRelativeUrl(mapAttributes.get('URI'), sAbsoluteUrlList);
 						break;
 					}
 
 				  case '-X-BYTERANGE':
 				  case '-X-GAP':
-					Проверить(false);
+					Check(false);
 					break;
 
 				  case '-X-TARGETDURATION':
-					Проверить(!лЭтоСписокВариантов);
-					Проверить(nTargetDuration === -1);
-					nTargetDuration = РазобратьЦелоеПоложительноеЧисло(сЗначениеТега);
-					Проверить(nTargetDuration > 0 && nTargetDuration < 60);
+					Check(!bIsListVariants);
+					Check(nTargetDuration === -1);
+					nTargetDuration = ParseIntegerPositiveNum(sValueTag);
+					Check(nTargetDuration > 0 && nTargetDuration < 60);
 					break;
 
 				  case '-X-MEDIA-SEQUENCE':
-					Проверить(!лЭтоСписокВариантов);
-					Проверить(чПорядковыйНомер === 0);
-					чПорядковыйНомер = РазобратьЦелоеПоложительноеЧисло(сЗначениеТега);
+					Check(!bIsListVariants);
+					Check(nSequenceNumber === 0);
+					nSequenceNumber = ParseIntegerPositiveNum(sValueTag);
 					break;
 
 				  case '-X-ENDLIST':
-					Проверить(!лЭтоСписокВариантов);
-					Проверить(!сЗначениеТега);
-					лКонецСписка = true;
+					Check(!bIsListVariants);
+					Check(!sValueTag);
+					bEndList = true;
 					break;
 
 				  case '-X-DISCONTINUITY-SEQUENCE':
-					Проверить(!лЭтоСписокВариантов);
+					Check(!bIsListVariants);
 					break;
 
 				  case '-X-PLAYLIST-TYPE':
 				  case '-X-I-FRAMES-ONLY':
-					Проверить(false);
+					Check(false);
 					break;
 
 				  case '-X-TWITCH-LIVE-SEQUENCE':
-					Проверить(!лЭтоСписокВариантов);
-					чВремя = РазобратьЦелоеПоложительноеЧисло(сЗначениеТега);
+					Check(!bIsListVariants);
+					nTime = ParseIntegerPositiveNum(sValueTag);
 					break;
 
 				  case '-X-DATERANGE':
 					{
-						Проверить(!лЭтоСписокВариантов);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
+						Check(!bIsListVariants);
+						const mapAttributes = ParseListAttributes(sValueTag);
 						try {
-							switch (амАтрибуты.get('CLASS')) {
+							switch (mapAttributes.get('CLASS')) {
 							  case 'twitch-stitched-ad':
-								сТипРекламы = амАтрибуты.get('X-TV-TWITCH-AD-ROLL-TYPE');
-								кРоликов = РазобратьЦелоеПоложительноеЧисло(амАтрибуты.get('X-TV-TWITCH-AD-POD-LENGTH'));
-								чНомерРолика = РазобратьЦелоеПоложительноеЧисло(амАтрибуты.get('X-TV-TWITCH-AD-POD-POSITION'));
-								чПродолжительностьРолика = РазобратьПоложительноеЧисло(амАтрибуты.get('DURATION') || '0');
-								сТокенРекламы = амАтрибуты.get('X-TV-TWITCH-AD-RADS-TOKEN') || '';
-								сИдРолика1 = амАтрибуты.get('X-TV-TWITCH-AD-ADVERTISER-ID') || '';
-								сИдРолика2 = амАтрибуты.get('X-TV-TWITCH-AD-CREATIVE-ID') || '';
-								сИдРолика3 = амАтрибуты.get('X-TV-TWITCH-AD-LINE-ITEM-ID') || '';
-								сИдРолика4 = амАтрибуты.get('X-TV-TWITCH-AD-ORDER-ID') || '';
-								сИдРолика5 = амАтрибуты.get('X-TV-TWITCH-AD-AD-SESSION-ID') || '';
-								сИдРолика6 = амАтрибуты.get('X-TV-TWITCH-AD-AD-FORMAT') || '';
-								Проверить(сТипРекламы);
+								sTypeAds = mapAttributes.get('X-TV-TWITCH-AD-ROLL-TYPE');
+								cRolls = ParseIntegerPositiveNum(mapAttributes.get('X-TV-TWITCH-AD-POD-LENGTH'));
+								nNumberRoll = ParseIntegerPositiveNum(mapAttributes.get('X-TV-TWITCH-AD-POD-POSITION'));
+								nSpanRoll = ParsePositiveNum(mapAttributes.get('DURATION') || '0');
+								sTokenAds = mapAttributes.get('X-TV-TWITCH-AD-RADS-TOKEN') || '';
+								sIdRoll1 = mapAttributes.get('X-TV-TWITCH-AD-ADVERTISER-ID') || '';
+								sIdRoll2 = mapAttributes.get('X-TV-TWITCH-AD-CREATIVE-ID') || '';
+								sIdRoll3 = mapAttributes.get('X-TV-TWITCH-AD-LINE-ITEM-ID') || '';
+								sIdRoll4 = mapAttributes.get('X-TV-TWITCH-AD-ORDER-ID') || '';
+								sIdRoll5 = mapAttributes.get('X-TV-TWITCH-AD-AD-SESSION-ID') || '';
+								sIdRoll6 = mapAttributes.get('X-TV-TWITCH-AD-AD-FORMAT') || '';
+								Check(sTypeAds);
 							}
-						} catch (пИсключение) {
-							сТипРекламы = '';
-							м_Журнал.Ой(`[Список] Ошибка разбора рекламы: ${сЗначениеТега}`);
+						} catch (vException) {
+							sTypeAds = '';
+							m_Log.Warn(`[Список] Ошибка разбора рекламы: ${sValueTag}`);
 						}
 						break;
 					}
 
 				  case '-X-MEDIA':
 					{
-						Проверить(лЭтоСписокВариантов);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
-						const сТип = амАтрибуты.get('TYPE');
-						Проверить(сТип);
-						Проверить(сТип !== 'VIDEO' && сТип !== 'AUDIO' || !амАтрибуты.has('URI'));
-						if (сТип === 'VIDEO') {
-							const сГруппа = амАтрибуты.get('GROUP-ID');
-							const сИмя = амАтрибуты.get('NAME');
-							Проверить(сГруппа && сИмя);
-							Проверить(!mapRenditionGroups.has(сГруппа));
-							mapRenditionGroups.set(сГруппа, сИмя);
+						Check(bIsListVariants);
+						const mapAttributes = ParseListAttributes(sValueTag);
+						const sType = mapAttributes.get('TYPE');
+						Check(sType);
+						Check(sType !== 'VIDEO' && sType !== 'AUDIO' || !mapAttributes.has('URI'));
+						if (sType === 'VIDEO') {
+							const sGroup = mapAttributes.get('GROUP-ID');
+							const sName = mapAttributes.get('NAME');
+							Check(sGroup && sName);
+							Check(!mapRenditionGroups.has(sGroup));
+							mapRenditionGroups.set(sGroup, sName);
 						} else {
-							м_Журнал.Ой(`[Список] Найден #EXT-X-MEDIA TYPE=${сТип}`);
+							m_Log.Warn(`[Список] Найден #EXT-X-MEDIA TYPE=${sType}`);
 						}
 						break;
 					}
 
 				  case '-X-STREAM-INF':
 					{
-						Проверить(лЭтоСписокВариантов);
-						Проверить(оНовыйВариант === null);
-						оНовыйВариант = Object.create(null);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
-						оНовыйВариант.чБитрейт = РазобратьЦелоеПоложительноеЧисло(амАтрибуты.get('BANDWIDTH'));
-						Проверить(!амАтрибуты.has('AUDIO') && !амАтрибуты.has('SUBTITLES') && !амАтрибуты.has('CLOSED-CAPTIONS'));
-						оНовыйВариант.сИдентификатор = амАтрибуты.get('VIDEO') || '';
+						Check(bIsListVariants);
+						Check(oNewVariant === null);
+						oNewVariant = Object.create(null);
+						const mapAttributes = ParseListAttributes(sValueTag);
+						oNewVariant.nBitrate = ParseIntegerPositiveNum(mapAttributes.get('BANDWIDTH'));
+						Check(!mapAttributes.has('AUDIO') && !mapAttributes.has('SUBTITLES') && !mapAttributes.has('CLOSED-CAPTIONS'));
+						oNewVariant.sIdentifier = mapAttributes.get('VIDEO') || '';
 						break;
 					}
 
 				  case '-X-I-FRAME-STREAM-INF':
 				  case '-X-SESSION-DATA':
 				  case '-X-SESSION-KEY':
-					Проверить(лЭтоСписокВариантов);
+					Check(bIsListVariants);
 					break;
 
 				  case '-X-TWITCH-INFO':
 					{
-						Проверить(лЭтоСписокВариантов);
-						const амАтрибуты = РазобратьСписокАтрибутов(сЗначениеТега);
-						const чСекунды = РазобратьПоложительноеЧисло(амАтрибуты.get('SERVER-TIME'));
-						Проверить(чСекунды > 1531267200 && чСекунды < 1846886400);
-						const чМиллисекунды = чСекунды * 1e3 + 50;
-						г_чТочноеВремя = чМиллисекунды - performance.now();
-						сИдТрансляции = амАтрибуты.get('BROADCAST-ID');
-						Проверить(сИдТрансляции);
-						const чРассинхронизацияВремени = чМиллисекунды - Date.now();
-						м_Журнал[Math.abs(чРассинхронизацияВремени) > 5e3 ? 'Ой' : 'Окак'](`[Список] РассинхронизацияВремени=${чРассинхронизацияВремени}мс ИдТрансляции=${сИдТрансляции}`);
+						Check(bIsListVariants);
+						const mapAttributes = ParseListAttributes(sValueTag);
+						const nSeconds = ParsePositiveNum(mapAttributes.get('SERVER-TIME'));
+						Check(nSeconds > 1531267200 && nSeconds < 1846886400);
+						const nMilliseconds = nSeconds * 1e3 + 50;
+						g_nExactTime = nMilliseconds - performance.now();
+						sIdBroadcast = mapAttributes.get('BROADCAST-ID');
+						Check(sIdBroadcast);
+						const nDesyncTime = nMilliseconds - Date.now();
+						m_Log[Math.abs(nDesyncTime) > 5e3 ? 'Warn' : 'Notice'](`[Список] РассинхронизацияВремени=${nDesyncTime}мс ИдТрансляции=${sIdBroadcast}`);
 						break;
 					}
 
 				  case '-X-VERSION':
-					Проверить(чВерсия === 1);
-					чВерсия = РазобратьЦелоеПоложительноеЧисло(сЗначениеТега);
-					Проверить(чВерсия >= 2 && чВерсия <= МАКС_ПОДДЕРЖИВАЕМАЯ_ВЕРСИЯ_HLS);
+					Check(nVersion === 1);
+					nVersion = ParseIntegerPositiveNum(sValueTag);
+					Check(nVersion >= 2 && nVersion <= MAX_SUPPORTED_VERSION_HLS);
 					break;
 
 				  case '-X-START':
-					м_Журнал.Ой(`[Список] Найден #EXT-X-START=${сЗначениеТега}`);
+					m_Log.Warn(`[Список] Найден #EXT-X-START=${sValueTag}`);
 					break;
 
 				  case 'M3U':
 				  case '-X-DEFINE':
-					Проверить(false);
+					Check(false);
 				}
-			} catch (пИсключение) {
-				if (пИсключение instanceof Error && пИсключение.message === 'БРАКОВАТЬ') {
-					throw `Ошибка разбора строки списка:\n${ПеревестиИсключениеВСтроку(пИсключение)}\n${сАдрес}`;
+			} catch (vException) {
+				if (vException instanceof Error && vException.message === 'DISCARD') {
+					throw `Ошибка разбора строки списка:\n${TranslateExceptionInString(vException)}\n${sUrl}`;
 				}
 			}
 		}
-		if (лЭтоСписокВариантов) {
-			Проверить(оНовыйВариант === null);
-			for (let оВариант of моВарианты) {
-				if (оВариант.сИдентификатор) {
-					Проверить(mapRenditionGroups.has(оВариант.сИдентификатор));
-					оВариант.сНазвание = mapRenditionGroups.get(оВариант.сИдентификатор);
+		if (bIsListVariants) {
+			Check(oNewVariant === null);
+			for (let oVariant of aoVariants) {
+				if (oVariant.sIdentifier) {
+					Check(mapRenditionGroups.has(oVariant.sIdentifier));
+					oVariant.sTitle = mapRenditionGroups.get(oVariant.sIdentifier);
 				} else {
-					оВариант.сИдентификатор = `CoolCmd${оВариант.чБитрейт}`;
-					оВариант.сНазвание = `${м_i18n.ФорматироватьЧисло(оВариант.чБитрейт / 1e6, 1)} ${Текст('J0114')}`;
+					oVariant.sIdentifier = `CoolCmd${oVariant.nBitrate}`;
+					oVariant.sTitle = `${m_i18n.FormatNum(oVariant.nBitrate / 1e6, 1)} ${Text('J0114')}`;
 				}
 			}
-			м_Журнал.Вот(`[Список] Количество вариантов в списке: ${моВарианты.length}`);
-			return м_Twitch.сортироватьСписокВариантов({
-				сИдТрансляции,
-				чИдСессии: _чИдСессии++,
-				моВарианты
+			m_Log.Info(`[Список] Количество вариантов в списке: ${aoVariants.length}`);
+			return m_Twitch.sortListVariants({
+				sIdBroadcast,
+				nIdSession: _nIdSession++,
+				aoVariants
 			});
 		} else {
-			Проверить(оНовыйСегмент === null);
-			Проверить(nTargetDuration !== -1);
-			const оСписокСегментов = {
+			Check(oNewSegment === null);
+			Check(nTargetDuration !== -1);
+			const oListSegments = {
 				nTargetDuration,
-				чПорядковыйНомер,
-				лКонецСписка,
-				лХаос: false,
-				кРекламныхСегментов,
-				сТипРекламы,
-				кРоликов,
-				чНомерРолика,
-				чПродолжительностьРолика,
-				сТокенРекламы,
-				сИдРолика1,
-				сИдРолика2,
-				сИдРолика3,
-				сИдРолика4,
-				сИдРолика5,
-				сИдРолика6,
-				моСегменты
+				nSequenceNumber,
+				bEndList,
+				bChaos: false,
+				cAdsSegments,
+				sTypeAds,
+				cRolls,
+				nNumberRoll,
+				nSpanRoll,
+				sTokenAds,
+				sIdRoll1,
+				sIdRoll2,
+				sIdRoll3,
+				sIdRoll4,
+				sIdRoll5,
+				sIdRoll6,
+				aoSegments
 			};
-			м_Журнал.Вот(`[Список] Разобран список сегментов TargetDuration=${nTargetDuration} ПорядковыйНомер=${чПорядковыйНомер} КонецСписка=${лКонецСписка} КоличествоСегментов=${моСегменты.length} РекламныхСегментов=${кРекламныхСегментов}`);
-			if (сТипРекламы) {
-				м_Журнал.Окак(`[Список] Найдена реклама ТипРекламы=${сТипРекламы} ТокенРекламы=${сТокенРекламы.slice(-10)} Роликов=${кРоликов} НомерРолика=${чНомерРолика} ПродолжительностьРолика=${чПродолжительностьРолика} НомерКвартеля=${чНомерКвартеля} ЗаканчиваетсяРекламой=${этотСписокЗаканчиваетсяРекламой(оСписокСегментов)}`);
+			m_Log.Info(`[Список] Разобран список сегментов TargetDuration=${nTargetDuration} ПорядковыйНомер=${nSequenceNumber} КонецСписка=${bEndList} КоличествоСегментов=${aoSegments.length} РекламныхСегментов=${cAdsSegments}`);
+			if (sTypeAds) {
+				m_Log.Notice(`[Список] Найдена реклама ТипРекламы=${sTypeAds} ТокенРекламы=${sTokenAds.slice(-10)} Роликов=${cRolls} НомерРолика=${nNumberRoll} ПродолжительностьРолика=${nSpanRoll} НомерКвартеля=${nNumberQuartile} ЗаканчиваетсяРекламой=${thisListEndingAds(oListSegments)}`);
 			}
-			м_Статистика.РазобранСписокСегментов(оСписокСегментов);
-			return оСписокСегментов;
+			m_Stats.ParsedListSegments(oListSegments);
+			return oListSegments;
 		}
 	}
-	function браковать(пУсловие) {
-		if (!пУсловие) {
-			throw new Error('БРАКОВАТЬ');
+	function discard(vCondition) {
+		if (!vCondition) {
+			throw new Error('DISCARD');
 		}
 	}
-	function РазобратьСписокАтрибутов(сИсходныйТекст) {
-		const амАтрибуты = new Map();
-		const рвАтрибут = /([A-Z0-9-]+)=(?:"([^"]*)"|([^",]+))(?:,|$)/g;
-		while (рвАтрибут.lastIndex !== сИсходныйТекст.length) {
-			const {lastIndex} = рвАтрибут;
-			const мсАтрибут = рвАтрибут.exec(сИсходныйТекст);
-			Проверить(мсАтрибут.index === lastIndex);
-			Проверить(!амАтрибуты.has(мсАтрибут[1]));
-			амАтрибуты.set(мсАтрибут[1], мсАтрибут[3] || мсАтрибут[2]);
+	function ParseListAttributes(sRawText) {
+		const mapAttributes = new Map();
+		const reAttribute = /([A-Z0-9-]+)=(?:"([^"]*)"|([^",]+))(?:,|$)/g;
+		while (reAttribute.lastIndex !== sRawText.length) {
+			const {lastIndex} = reAttribute;
+			const asAttribute = reAttribute.exec(sRawText);
+			Check(asAttribute.index === lastIndex);
+			Check(!mapAttributes.has(asAttribute[1]));
+			mapAttributes.set(asAttribute[1], asAttribute[3] || asAttribute[2]);
 		}
-		return амАтрибуты;
+		return mapAttributes;
 	}
-	function РазобратьЦелоеПоложительноеЧисло(сИсходныйТекст) {
-		const чРезультат = parseFloat(сИсходныйТекст);
-		Проверить(Number.isSafeInteger(чРезультат) && чРезультат >= 0);
-		return чРезультат;
+	function ParseIntegerPositiveNum(sRawText) {
+		const nResult = parseFloat(sRawText);
+		Check(Number.isSafeInteger(nResult) && nResult >= 0);
+		return nResult;
 	}
-	function РазобратьПоложительноеЧисло(сИсходныйТекст) {
-		const чРезультат = parseFloat(сИсходныйТекст);
-		Проверить(Number.isFinite(чРезультат) && чРезультат >= 0);
-		return чРезультат;
+	function ParsePositiveNum(sRawText) {
+		const nResult = parseFloat(sRawText);
+		Check(Number.isFinite(nResult) && nResult >= 0);
+		return nResult;
 	}
-	function РазобратьЛюбоеЧисло(сИсходныйТекст) {
-		const чРезультат = parseFloat(сИсходныйТекст);
-		Проверить(Number.isFinite(чРезультат));
-		return чРезультат;
+	function ParseAnyNum(sRawText) {
+		const nResult = parseFloat(sRawText);
+		Check(Number.isFinite(nResult));
+		return nResult;
 	}
-	function разобратьEXTINF(сИсходныйТекст) {
-		let чЗапятая = сИсходныйТекст.indexOf(',');
-		if (чЗапятая === -1) {
-			чЗапятая = сИсходныйТекст.length;
+	function parseEXTINF(sRawText) {
+		let nComma = sRawText.indexOf(',');
+		if (nComma === -1) {
+			nComma = sRawText.length;
 		}
 		return {
-			чДлительность: РазобратьЛюбоеЧисло(сИсходныйТекст.slice(0, чЗапятая)),
-			сИмяСегмента: сИсходныйТекст.slice(чЗапятая + 1)
+			nDuration: ParseAnyNum(sRawText.slice(0, nComma)),
+			sNameSegment: sRawText.slice(nComma + 1)
 		};
 	}
-	function этотСписокЗаканчиваетсяРекламой(оСписок) {
-		return оСписок !== null && оСписок.моСегменты.length !== 0 && оСписок.моСегменты[оСписок.моСегменты.length - 1].лРеклама;
+	function thisListEndingAds(oList) {
+		return oList !== null && oList.aoSegments.length !== 0 && oList.aoSegments[oList.aoSegments.length - 1].bAds;
 	}
-	function задатьСостояниеРекламы(лИдетРеклама) {
-		if (_лИдетРеклама !== лИдетРеклама) {
-			_лИдетРеклама = лИдетРеклама;
-			if (лИдетРеклама) {
-				_оСпискиБезРекламы.запустить();
-				м_События.ПослатьСобытие('список-началорекламы');
+	function setStateAds(bInProgressAds) {
+		if (_bInProgressAds !== bInProgressAds) {
+			_bInProgressAds = bInProgressAds;
+			if (bInProgressAds) {
+				_oListsNoAds.launch();
+				m_Event.PostEvent('list-startads');
 			} else {
-				_оСпискиБезРекламы.остановить();
-				м_События.ПослатьСобытие('список-конецрекламы');
+				_oListsNoAds.halt();
+				m_Event.PostEvent('list-endads');
 			}
 		}
-		if (!лИдетРеклама) {
-			м_Twitch.отправитьДанныеСлеженияЗаРекламой(null);
+		if (!bInProgressAds) {
+			m_Twitch.sendDataWatchingInAds(null);
 		}
 	}
-	let _сДобавленныйИдТрансляции;
-	let _чДобавленныйИдСессии;
-	let _сДобавленныйИдВарианта;
-	let _чДобавленныйПорядковыйНомер;
-	let _чДобавленноеВремя;
-	let _лДобавитьРазрыв;
-	function очиститьСтатистикуДобавления() {
-		_сДобавленныйИдТрансляции = '';
-		_чДобавленныйИдСессии = NaN;
-		_сДобавленныйИдВарианта = '';
-		_чДобавленныйПорядковыйНомер = -1;
-		_чДобавленноеВремя = -1;
-		_лДобавитьРазрыв = false;
+	let _sAddedIdBroadcast;
+	let _nAddedIdSession;
+	let _sAddedIdVariant;
+	let _nAddedSequenceNumber;
+	let _nAddedTime;
+	let _bAddDiscontinuity;
+	function clearStatsAdding() {
+		_sAddedIdBroadcast = '';
+		_nAddedIdSession = NaN;
+		_sAddedIdVariant = '';
+		_nAddedSequenceNumber = -1;
+		_nAddedTime = -1;
+		_bAddDiscontinuity = false;
 	}
-	очиститьСтатистикуДобавления();
-	function ДобавитьСегментыВОчередь(оНовыеВарианты, оНовыеСегменты, оВыбранныйВариант) {
-		Проверить(!(_сДобавленныйИдТрансляции !== оНовыеВарианты.сИдТрансляции && _чДобавленныйИдСессии === оНовыеВарианты.чИдСессии));
-		if (оНовыеСегменты.лХаос) {
-			_лДобавитьРазрыв = true;
-			м_Статистика.ДобавленыСегментыВОчередь(0, 0);
+	clearStatsAdding();
+	function AddSegmentsInQueue(oNewVariants, oNewSegments, oSelectedVariant) {
+		Check(!(_sAddedIdBroadcast !== oNewVariants.sIdBroadcast && _nAddedIdSession === oNewVariants.nIdSession));
+		if (oNewSegments.bChaos) {
+			_bAddDiscontinuity = true;
+			m_Stats.AddedSegmentsInQueue(0, 0);
 			return false;
 		}
-		let кСегментовДобавлено = 0;
-		let кСекундДобавлено = 0;
-		let чИндексДобавляемогоСегмента = оНовыеСегменты.моСегменты.length;
-		let кДобавитьСегментов = _сДобавленныйИдТрансляции !== оНовыеВарианты.сИдТрансляции ? 1 : 3;
-		let чДобавитьСекунд = м_Настройки.Получить('чРазмерБуфера');
-		while (--чИндексДобавляемогоСегмента > 0) {
-			if (!оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента].лРеклама && оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента].чДлительность !== 0) {
-				кДобавитьСегментов--;
-				чДобавитьСекунд -= оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента].чДлительность;
-				if (кДобавитьСегментов <= 0 && чДобавитьСекунд <= 0) {
+		let cSegmentsAdded = 0;
+		let cSecondsAdded = 0;
+		let nIndexToAddSegment = oNewSegments.aoSegments.length;
+		let cAddSegments = _sAddedIdBroadcast !== oNewVariants.sIdBroadcast ? 1 : 3;
+		let nAddSeconds = m_Settings.Get('nSizeBuffer');
+		while (--nIndexToAddSegment > 0) {
+			if (!oNewSegments.aoSegments[nIndexToAddSegment].bAds && oNewSegments.aoSegments[nIndexToAddSegment].nDuration !== 0) {
+				cAddSegments--;
+				nAddSeconds -= oNewSegments.aoSegments[nIndexToAddSegment].nDuration;
+				if (cAddSegments <= 0 && nAddSeconds <= 0) {
 					break;
 				}
 			}
 		}
-		if (_сДобавленныйИдТрансляции !== оНовыеВарианты.сИдТрансляции) {
-			м_Журнал.Окак(`[Список] Изменился ИдТрансляции ${_сДобавленныйИдТрансляции} ==> ${оНовыеВарианты.сИдТрансляции}`);
-			_чДобавленноеВремя = -1;
-			_лДобавитьРазрыв = true;
-			for (let оДобавляемыйСегмент; оДобавляемыйСегмент = оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента]; чИндексДобавляемогоСегмента++) {
-				добавитьСегментВОчередь(оДобавляемыйСегмент, оНовыеСегменты.чПорядковыйНомер + чИндексДобавляемогоСегмента);
+		if (_sAddedIdBroadcast !== oNewVariants.sIdBroadcast) {
+			m_Log.Notice(`[Список] Изменился ИдТрансляции ${_sAddedIdBroadcast} ==> ${oNewVariants.sIdBroadcast}`);
+			_nAddedTime = -1;
+			_bAddDiscontinuity = true;
+			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
+				addSegmentInQueue(oToAddSegment, oNewSegments.nSequenceNumber + nIndexToAddSegment);
 			}
-		} else if (_чДобавленныйИдСессии !== оНовыеВарианты.чИдСессии) {
-			м_Журнал.Окак(`[Список] Изменился ИдСессии ${_чДобавленныйИдСессии} ==> ${оНовыеВарианты.чИдСессии}`);
-			_лДобавитьРазрыв = true;
-			for (let оДобавляемыйСегмент; оДобавляемыйСегмент = оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента]; чИндексДобавляемогоСегмента++) {
-				if (оДобавляемыйСегмент.чВремя > _чДобавленноеВремя) {
-					добавитьСегментВОчередь(оДобавляемыйСегмент, оНовыеСегменты.чПорядковыйНомер + чИндексДобавляемогоСегмента);
+		} else if (_nAddedIdSession !== oNewVariants.nIdSession) {
+			m_Log.Notice(`[Список] Изменился ИдСессии ${_nAddedIdSession} ==> ${oNewVariants.nIdSession}`);
+			_bAddDiscontinuity = true;
+			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
+				if (oToAddSegment.nTime > _nAddedTime) {
+					addSegmentInQueue(oToAddSegment, oNewSegments.nSequenceNumber + nIndexToAddSegment);
 				}
 			}
 		} else {
-			if (_сДобавленныйИдВарианта !== оВыбранныйВариант.сИдентификатор) {
-				м_Журнал.Окак(`[Список] Изменился ИдВарианта ${_сДобавленныйИдВарианта} ==> ${оВыбранныйВариант.сИдентификатор}`);
-				_лДобавитьРазрыв = true;
+			if (_sAddedIdVariant !== oSelectedVariant.sIdentifier) {
+				m_Log.Notice(`[Список] Изменился ИдВарианта ${_sAddedIdVariant} ==> ${oSelectedVariant.sIdentifier}`);
+				_bAddDiscontinuity = true;
 			}
-			for (let оДобавляемыйСегмент; оДобавляемыйСегмент = оНовыеСегменты.моСегменты[чИндексДобавляемогоСегмента]; чИндексДобавляемогоСегмента++) {
-				if (оНовыеСегменты.чПорядковыйНомер + чИндексДобавляемогоСегмента > _чДобавленныйПорядковыйНомер) {
-					добавитьСегментВОчередь(оДобавляемыйСегмент, оНовыеСегменты.чПорядковыйНомер + чИндексДобавляемогоСегмента);
+			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
+				if (oNewSegments.nSequenceNumber + nIndexToAddSegment > _nAddedSequenceNumber) {
+					addSegmentInQueue(oToAddSegment, oNewSegments.nSequenceNumber + nIndexToAddSegment);
 				}
 			}
 		}
-		м_Статистика.ДобавленыСегментыВОчередь(кСегментовДобавлено, кСекундДобавлено);
-		return кСегментовДобавлено === 0;
-		function добавитьСегментВОчередь(оСегмент, чПорядковыйНомер) {
-			начатьТрансляцию();
-			if (оСегмент.лРеклама) {
-				м_Журнал.Вот(`[Список] Не добавляю рекламу ПорядковыйНомер=${чПорядковыйНомер}`);
+		m_Stats.AddedSegmentsInQueue(cSegmentsAdded, cSecondsAdded);
+		return cSegmentsAdded === 0;
+		function addSegmentInQueue(oSegment, nSequenceNumber) {
+			beginBroadcast();
+			if (oSegment.bAds) {
+				m_Log.Info(`[Список] Не добавляю рекламу ПорядковыйНомер=${nSequenceNumber}`);
 				return;
 			}
-			if (оСегмент.чДлительность === 0) {
-				м_Журнал.Ой(`[Список] Не добавляю сегмент ПорядковыйНомер=${чПорядковыйНомер} Время=${оСегмент.чВремя} Длительность=0`);
+			if (oSegment.nDuration === 0) {
+				m_Log.Warn(`[Список] Не добавляю сегмент ПорядковыйНомер=${nSequenceNumber} Время=${oSegment.nTime} Длительность=0`);
 				return;
 			}
-			if (_чДобавленныйИдСессии === оНовыеВарианты.чИдСессии && _чДобавленныйПорядковыйНомер + 1 < чПорядковыйНомер) {
-				м_Журнал.Ой(`[Список] Пропущены сегменты с ${_чДобавленныйПорядковыйНомер + 1} по ${чПорядковыйНомер - 1}`);
-				м_Статистика.пропущеныСегменты(чПорядковыйНомер - _чДобавленныйПорядковыйНомер - 1);
-				_лДобавитьРазрыв = true;
+			if (_nAddedIdSession === oNewVariants.nIdSession && _nAddedSequenceNumber + 1 < nSequenceNumber) {
+				m_Log.Warn(`[Список] Пропущены сегменты с ${_nAddedSequenceNumber + 1} по ${nSequenceNumber - 1}`);
+				m_Stats.skippedSegments(nSequenceNumber - _nAddedSequenceNumber - 1);
+				_bAddDiscontinuity = true;
 			}
-			const оДобавлено = г_моОчередь.Добавить(new Сегмент(ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ, оСегмент.сАдрес, оСегмент.чДлительность, оСегмент.лРазрыв || _лДобавитьРазрыв));
-			оДобавлено.сАдресИнициализации = оСегмент.сАдресИнициализации;
-			м_Журнал[оДобавлено.лРазрыв ? 'Окак' : 'Вот'](`[Список] Добавлен сегмент ${оДобавлено.чНомер} ПорядковыйНомер=${чПорядковыйНомер} Время=${оСегмент.чВремя} Длительность=${оДобавлено.чДлительность} Разрыв=${оДобавлено.лРазрыв}`);
-			кСегментовДобавлено++;
-			кСекундДобавлено += оДобавлено.чДлительность;
-			_сДобавленныйИдТрансляции = оНовыеВарианты.сИдТрансляции;
-			_чДобавленныйИдСессии = оНовыеВарианты.чИдСессии;
-			_сДобавленныйИдВарианта = оВыбранныйВариант.сИдентификатор;
-			_чДобавленныйПорядковыйНомер = чПорядковыйНомер;
-			if (!Number.isNaN(оСегмент.чВремя)) {
-				_чДобавленноеВремя = оСегмент.чВремя;
+			const oAdded = g_aoQueue.Add(new Segment(PROCESSING_WAITING_DOWNLOAD, oSegment.sUrl, oSegment.nDuration, oSegment.bDiscontinuity || _bAddDiscontinuity));
+			oAdded.sUrlInit = oSegment.sUrlInit;
+			m_Log[oAdded.bDiscontinuity ? 'Notice' : 'Info'](`[Список] Добавлен сегмент ${oAdded.nNumber} ПорядковыйНомер=${nSequenceNumber} Время=${oSegment.nTime} Длительность=${oAdded.nDuration} Разрыв=${oAdded.bDiscontinuity}`);
+			cSegmentsAdded++;
+			cSecondsAdded += oAdded.nDuration;
+			_sAddedIdBroadcast = oNewVariants.sIdBroadcast;
+			_nAddedIdSession = oNewVariants.nIdSession;
+			_sAddedIdVariant = oSelectedVariant.sIdentifier;
+			_nAddedSequenceNumber = nSequenceNumber;
+			if (!Number.isNaN(oSegment.nTime)) {
+				_nAddedTime = oSegment.nTime;
 			}
-			_лДобавитьРазрыв = false;
+			_bAddDiscontinuity = false;
 		}
 	}
-	function получитьИнтервалОбновленияСпискаСегментов(оСписокСегментов, лУкороченныйИнтервал) {
-		let кСегментов = 0, чДлительностьСписка = 0;
-		let чСредняяДлительностьСегмента, чМинДлительностьСегмента = Infinity, чМаксДлительностьСегмента = -Infinity;
-		for (const {лРеклама, чДлительность} of оСписокСегментов.моСегменты) {
-			if (!лРеклама && чДлительность > 0) {
-				кСегментов++;
-				чДлительностьСписка += чДлительность;
-				чМинДлительностьСегмента = Math.min(чМинДлительностьСегмента, чДлительность);
-				чМаксДлительностьСегмента = Math.max(чМаксДлительностьСегмента, чДлительность);
+	function getIntervalUpdateListSegments(oListSegments, bShortenedInterval) {
+		let cSegments = 0, nDurationList = 0;
+		let nAvgDurationSegment, nMinDurationSegment = Infinity, nMaxDurationSegment = -Infinity;
+		for (const {bAds, nDuration} of oListSegments.aoSegments) {
+			if (!bAds && nDuration > 0) {
+				cSegments++;
+				nDurationList += nDuration;
+				nMinDurationSegment = Math.min(nMinDurationSegment, nDuration);
+				nMaxDurationSegment = Math.max(nMaxDurationSegment, nDuration);
 			}
 		}
-		if (кСегментов !== 0) {
-			чСредняяДлительностьСегмента = чДлительностьСписка / кСегментов;
-			м_Журнал.Вот(`[Список] ДлительностьСегментов=${м_Журнал.F2(чМинДлительностьСегмента)}<${м_Журнал.F2(чСредняяДлительностьСегмента)}<${м_Журнал.F2(чМаксДлительностьСегмента)} ДлительностьСписка=${м_Журнал.F1(чДлительностьСписка)} НеЗагружать=${оСписокСегментов.моСегменты.length - кСегментов}`);
+		if (cSegments !== 0) {
+			nAvgDurationSegment = nDurationList / cSegments;
+			m_Log.Info(`[Список] ДлительностьСегментов=${m_Log.F2(nMinDurationSegment)}<${m_Log.F2(nAvgDurationSegment)}<${m_Log.F2(nMaxDurationSegment)} ДлительностьСписка=${m_Log.F1(nDurationList)} НеЗагружать=${oListSegments.aoSegments.length - cSegments}`);
 		} else {
-			чСредняяДлительностьСегмента = чМинДлительностьСегмента = чМаксДлительностьСегмента = Math.max(оСписокСегментов.nTargetDuration / 3, 1);
-			м_Журнал.Ой(`[Список] Предполагаемая длительность сегментов ${м_Журнал.F1(чСредняяДлительностьСегмента)}`);
+			nAvgDurationSegment = nMinDurationSegment = nMaxDurationSegment = Math.max(oListSegments.nTargetDuration / 3, 1);
+			m_Log.Warn(`[Список] Предполагаемая длительность сегментов ${m_Log.F1(nAvgDurationSegment)}`);
 		}
-		return лУкороченныйИнтервал ? чСредняяДлительностьСегмента / 2 * 1e3 : чСредняяДлительностьСегмента * 1e3 - 16;
+		return bShortenedInterval ? nAvgDurationSegment / 2 * 1e3 : nAvgDurationSegment * 1e3 - 16;
 	}
-	function получитьИнтервалОбновленияСпискаВариантов() {
-		Проверить(_чСостояние === СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ);
-		if (_чИнтервалОбновленияСпискаВариантов === -1) {
-			_чИнтервалОбновленияСпискаВариантов = 1e3;
+	function getIntervalUpdateListVariants() {
+		Check(_nState === STATE_FINISHING_BROADCAST);
+		if (_nIntervalUpdateListVariants === -1) {
+			_nIntervalUpdateListVariants = 1e3;
 		} else {
-			_чИнтервалОбновленияСпискаВариантов = Math.min(_чИнтервалОбновленияСпискаВариантов + 1e3, 3e4);
+			_nIntervalUpdateListVariants = Math.min(_nIntervalUpdateListVariants + 1e3, 3e4);
 		}
-		return _чИнтервалОбновленияСпискаВариантов;
+		return _nIntervalUpdateListVariants;
 	}
-	function начатьТрансляцию() {
-		if (_чСостояние !== СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ) {
-			_чСостояние = СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ;
-			г_моОчередь.Добавить(new Сегмент(ОБРАБОТКА_ЗАГРУЖЕН, СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ));
-			м_События.ПослатьСобытие('список-выбранварианттрансляции', [ _оСпискиСРекламой.оСписокВариантов.моВарианты, _оСпискиСРекламой.оВыбранныйВариант ]);
+	function beginBroadcast() {
+		if (_nState !== STATE_START_BROADCAST) {
+			_nState = STATE_START_BROADCAST;
+			g_aoQueue.Add(new Segment(PROCESSING_LOADED, STATE_START_BROADCAST));
+			m_Event.PostEvent('list-selectedvariantbroadcast', [ _oListsWithAds.oListVariants.aoVariants, _oListsWithAds.oSelectedVariant ]);
 		}
 	}
-	function ЗавершитьТрансляцию() {
-		if (_чСостояние !== СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ) {
-			_чСостояние = СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ;
-			_чИнтервалОбновленияСпискаВариантов = -1;
-			г_моОчередь.Добавить(new Сегмент(ОБРАБОТКА_ЗАГРУЖЕН, СОСТОЯНИЕ_ЗАВЕРШЕНИЕ_ТРАНСЛЯЦИИ));
-			м_События.ПослатьСобытие('список-выбранварианттрансляции', [ null, null ]);
+	function FinishBroadcast() {
+		if (_nState !== STATE_FINISHING_BROADCAST) {
+			_nState = STATE_FINISHING_BROADCAST;
+			_nIntervalUpdateListVariants = -1;
+			g_aoQueue.Add(new Segment(PROCESSING_LOADED, STATE_FINISHING_BROADCAST));
+			m_Event.PostEvent('list-selectedvariantbroadcast', [ null, null ]);
 		}
-		_оСпискиСРекламой.очистить();
-		задатьСостояниеРекламы(false);
+		_oListsWithAds.wipe();
+		setStateAds(false);
 	}
-	function ИзменитьВариантТрансляции(чВыбранныйВариант) {
-		if (_оСпискиСРекламой.оСписокВариантов !== null) {
-			_оСпискиСРекламой.сохранитьВариантТрансляции(_оСпискиСРекламой.оСписокВариантов.моВарианты[чВыбранныйВариант]);
-			_оСпискиСРекламой.оВыбранныйВариант = null;
-			if (_чСостояние === СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ) {
-				_оСпискиСРекламой.остановить();
-				_оСпискиСРекламой.запустить();
-				if (!_лИдетРеклама) {
-					очиститьСтатистикуДобавления();
-					г_моОчередь.Добавить(new Сегмент(ОБРАБОТКА_ЗАГРУЖЕН, СОСТОЯНИЕ_СМЕНА_ВАРИАНТА));
-					м_Загрузчик.ЗагрузитьСледующийСегмент();
+	function ChangeVariantBroadcast(nSelectedVariant) {
+		if (_oListsWithAds.oListVariants !== null) {
+			_oListsWithAds.saveVariantBroadcast(_oListsWithAds.oListVariants.aoVariants[nSelectedVariant]);
+			_oListsWithAds.oSelectedVariant = null;
+			if (_nState === STATE_START_BROADCAST) {
+				_oListsWithAds.halt();
+				_oListsWithAds.launch();
+				if (!_bInProgressAds) {
+					clearStatsAdding();
+					g_aoQueue.Add(new Segment(PROCESSING_LOADED, STATE_SWAP_VARIANT));
+					m_Loader.LoadNextSegment();
 				}
 			}
 		}
 	}
-	function Остановить() {
-		_чСостояние = СОСТОЯНИЕ_ОСТАНОВКА;
-		_оСпискиСРекламой.остановить();
-		очиститьСтатистикуДобавления();
-		задатьСостояниеРекламы(false);
+	function Stop() {
+		_nState = STATE_STOPPED;
+		_oListsWithAds.halt();
+		clearStatsAdding();
+		setStateAds(false);
 	}
-	function Запустить() {
-		Проверить(_чСостояние === СОСТОЯНИЕ_ОСТАНОВКА);
-		_оСпискиСРекламой.запустить();
+	function Start() {
+		Check(_nState === STATE_STOPPED);
+		_oListsWithAds.launch();
 	}
 	return {
-		Запустить,
-		Остановить,
-		ИзменитьВариантТрансляции
+		Start,
+		Stop,
+		ChangeVariantBroadcast
 	};
 })();
 
-const м_Преобразователь = (() => {
-	let _оРабочийПоток = null;
-	let _чПоследнийЗагруженный = -1;
-	function ПреобразоватьСледующийСегмент() {
-		let чУдалить, кУдалить = 0;
-		for (let оСегмент, чСегмент = 0; оСегмент = г_моОчередь[чСегмент]; ++чСегмент) {
-			if (оСегмент.чОбработка > ОБРАБОТКА_ЗАГРУЖЕН) {
+const m_Converter = (() => {
+	let _oWorkerStream = null;
+	let _nLastLoaded = -1;
+	function ConvertNextSegment() {
+		let nRemove, cRemove = 0;
+		for (let oSegment, nSegment = 0; oSegment = g_aoQueue[nSegment]; ++nSegment) {
+			if (oSegment.nProcessing > PROCESSING_LOADED) {
 				continue;
 			}
-			if (оСегмент.чОбработка < ОБРАБОТКА_ЗАГРУЖЕН) {
+			if (oSegment.nProcessing < PROCESSING_LOADED) {
 				break;
 			}
-			if (_чПоследнийЗагруженный !== -1 && _чПоследнийЗагруженный + 1 !== оСегмент.чНомер) {
-				м_Журнал.Ой(`[Преобразование] Не загружены сегменты между ${_чПоследнийЗагруженный} и ${оСегмент.чНомер}`);
-				оСегмент.лРазрыв = true;
+			if (_nLastLoaded !== -1 && _nLastLoaded + 1 !== oSegment.nNumber) {
+				m_Log.Warn(`[Преобразование] Не загружены сегменты между ${_nLastLoaded} и ${oSegment.nNumber}`);
+				oSegment.bDiscontinuity = true;
 			}
-			_чПоследнийЗагруженный = оСегмент.чНомер;
-			if (typeof оСегмент.пДанные == 'number' && _оРабочийПоток === null) {
-				м_Журнал.Вот(`[Преобразование] Пропускаю сегмент ${оСегмент.чНомер} Состояние=${оСегмент.пДанные}`);
-				оСегмент.чОбработка = ОБРАБОТКА_ПРЕОБРАЗОВАН;
-				if (оСегмент.пДанные === СОСТОЯНИЕ_НАЧАЛО_ТРАНСЛЯЦИИ) {
-					СоздатьРабочийПоток();
+			_nLastLoaded = oSegment.nNumber;
+			if (typeof oSegment.vData == 'number' && _oWorkerStream === null) {
+				m_Log.Info(`[Преобразование] Пропускаю сегмент ${oSegment.nNumber} Состояние=${oSegment.vData}`);
+				oSegment.nProcessing = PROCESSING_CONVERTED;
+				if (oSegment.vData === STATE_START_BROADCAST) {
+					CreateWorkerStream();
 				}
 			} else {
-				if (typeof оСегмент.пДанные == 'number') {
-					м_Журнал.Вот(`[Преобразование] Отсылаю сегмент ${оСегмент.чНомер} Состояние=${оСегмент.пДанные}`);
-					_оРабочийПоток.postMessage(оСегмент);
+				if (typeof oSegment.vData == 'number') {
+					m_Log.Info(`[Преобразование] Отсылаю сегмент ${oSegment.nNumber} Состояние=${oSegment.vData}`);
+					_oWorkerStream.postMessage(oSegment);
 				} else {
-					м_Отладка.СохранитьТранспортныйПоток(оСегмент);
-					м_Статистика.ПолученИсходныйСегмент();
-					м_Журнал.Вот(`[Преобразование] Отсылаю сегмент ${оСегмент.чНомер}`);
-					_оРабочийПоток.postMessage(оСегмент, [ оСегмент.пДанные ]);
+					m_Debug.SaveTransportStream(oSegment);
+					m_Stats.ReceivedRawSegment();
+					m_Log.Info(`[Преобразование] Отсылаю сегмент ${oSegment.nNumber}`);
+					_oWorkerStream.postMessage(oSegment, [ oSegment.vData ]);
 				}
-				if (++кУдалить == 1) {
-					чУдалить = чСегмент;
+				if (++cRemove == 1) {
+					nRemove = nSegment;
 				}
 			}
 		}
-		if (кУдалить !== 0) {
-			г_моОчередь.Удалить(чУдалить, кУдалить);
+		if (cRemove !== 0) {
+			g_aoQueue.Remove(nRemove, cRemove);
 		}
-		м_Проигрыватель.ДобавитьСледующийСегмент();
+		m_Player.AddNextSegment();
 	}
-	const ОбработатьОкончаниеПреобразования = ДобавитьОбработчикИсключений(оСобытие => {
-		const мДанные = оСобытие.data;
-		Проверить(Array.isArray(мДанные));
-		switch (мДанные[0]) {
+	const HandleCompletionConversion = AddHandlerExceptions(oEvent => {
+		const aData = oEvent.data;
+		Check(Array.isArray(aData));
+		switch (aData[0]) {
 		  case 1:
-			Проверить(мДанные.length === 2 && ЭтоОбъект(мДанные[1]));
-			const оСегмент = new Сегмент(ОБРАБОТКА_ПРЕОБРАЗОВАН, мДанные[1].пДанные, мДанные[1].чДлительность, мДанные[1].лРазрыв, мДанные[1].чНомер);
-			м_Журнал.Вот(`[Преобразование] Получен сегмент ${оСегмент.чНомер} ПреобразованЗа=${м_Журнал.F0(оСегмент.пДанные.чПреобразованЗа)}мс`);
-			if (typeof оСегмент.пДанные != 'number') {
-				м_Статистика.ПолученПреобразованныйСегмент(оСегмент);
-				if (!оСегмент.пДанные.hasOwnProperty('мбМедиасегмент')) {
+			Check(aData.length === 2 && IsObject(aData[1]));
+			const oSegment = new Segment(PROCESSING_CONVERTED, aData[1].vData, aData[1].nDuration, aData[1].bDiscontinuity, aData[1].nNumber);
+			m_Log.Info(`[Преобразование] Получен сегмент ${oSegment.nNumber} ПреобразованЗа=${m_Log.F0(oSegment.vData.nConvertedIn)}мс`);
+			if (typeof oSegment.vData != 'number') {
+				m_Stats.ReceivedConvertedSegment(oSegment);
+				if (!oSegment.vData.hasOwnProperty('abMediaSegment')) {
 					return;
 				}
-				м_Отладка.СохранитьПреобразованныйСегмент(оСегмент);
+				m_Debug.SaveConvertedSegment(oSegment);
 			}
-			г_моОчередь.Добавить(оСегмент);
-			м_Проигрыватель.ДобавитьСледующийСегмент();
+			g_aoQueue.Add(oSegment);
+			m_Player.AddNextSegment();
 			return;
 
 		  case 2:
-			const мсВажность = мДанные[1], мсЗаписи = мДанные[2];
-			Проверить(мДанные.length === 3 && Array.isArray(мсВажность) && Array.isArray(мсЗаписи) && мсВажность.length === мсЗаписи.length);
-			for (let ы = 0; ы < мсВажность.length; ++ы) {
-				Проверить((мсВажность[ы] === 'Вот' || мсВажность[ы] === 'Окак' || мсВажность[ы] === 'Ой') && typeof мсЗаписи[ы] == 'string');
-				м_Журнал[мсВажность[ы]](мсЗаписи[ы]);
+			const asSeverity = aData[1], asRecords = aData[2];
+			Check(aData.length === 3 && Array.isArray(asSeverity) && Array.isArray(asRecords) && asSeverity.length === asRecords.length);
+			for (let ix = 0; ix < asSeverity.length; ++ix) {
+				Check((asSeverity[ix] === 'Info' || asSeverity[ix] === 'Notice' || asSeverity[ix] === 'Warn') && typeof asRecords[ix] == 'string');
+				m_Log[asSeverity[ix]](asRecords[ix]);
 			}
 			return;
 
 		  case 3:
-			Проверить(мДанные.length === 3 && typeof мДанные[1] == 'string' && typeof мДанные[2] == 'object');
-			м_Отладка.ЗавершитьРаботуИОтправитьОтчет(мДанные[1], мДанные[2]);
+			Check(aData.length === 3 && typeof aData[1] == 'string' && typeof aData[2] == 'object');
+			m_Debug.FinishWorkAndSendReport(aData[1], aData[2]);
 			return;
 
 		  case 4:
-			Проверить(мДанные.length === 2 && typeof мДанные[1] == 'string');
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение(мДанные[1]);
+			Check(aData.length === 2 && typeof aData[1] == 'string');
+			m_Debug.FinishWorkAndShowMessage(aData[1]);
 			return;
 
 		  case 5:
-			Проверить(мДанные.length === 2 && мДанные[1].byteLength);
-			м_Помойка.Выбросить(мДанные[1]);
+			Check(aData.length === 2 && aData[1].byteLength);
+			m_Trash.Dump(aData[1]);
 			return;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	});
-	function ОбработатьОшибкуПреобразования(оСобытие) {
-		м_Отладка.ЗавершитьРаботуИОтправитьОтчет(`Произошло событие ${оСобытие.type} в рабочем потоке в строке ${оСобытие.lineno}. ${оСобытие.message}`);
+	function HandleErrorConversion(oEvent) {
+		m_Debug.FinishWorkAndSendReport(`Произошло событие ${oEvent.type} в рабочем потоке в строке ${oEvent.lineno}. ${oEvent.message}`);
 	}
-	function СоздатьРабочийПоток() {
-		м_Журнал.Вот('[Преобразование] Создаю рабочий поток');
-		_оРабочийПоток = new Worker('/worker.js');
-		_оРабочийПоток.addEventListener('message', ОбработатьОкончаниеПреобразования);
-		_оРабочийПоток.addEventListener('error', ОбработатьОшибкуПреобразования);
-		_оРабочийПоток.addEventListener('messageerror', ОбработатьОшибкуПреобразования);
+	function CreateWorkerStream() {
+		m_Log.Info('[Преобразование] Создаю рабочий поток');
+		_oWorkerStream = new Worker('/worker.js');
+		_oWorkerStream.addEventListener('message', HandleCompletionConversion);
+		_oWorkerStream.addEventListener('error', HandleErrorConversion);
+		_oWorkerStream.addEventListener('messageerror', HandleErrorConversion);
 	}
-	function Остановить() {
-		_чПоследнийЗагруженный = -1;
-		if (_оРабочийПоток) {
-			м_Журнал.Вот('[Преобразование] Убиваю рабочий поток');
-			_оРабочийПоток.terminate();
-			_оРабочийПоток = null;
+	function Stop() {
+		_nLastLoaded = -1;
+		if (_oWorkerStream) {
+			m_Log.Info('[Преобразование] Убиваю рабочий поток');
+			_oWorkerStream.terminate();
+			_oWorkerStream = null;
 		}
 	}
 	return {
-		Остановить,
-		ПреобразоватьСледующийСегмент
+		Stop,
+		ConvertNextSegment
 	};
 })();
 
-const м_Загрузчик = (() => {
-	const МАКС_КОЛИЧЕСТВО_ПОПЫТОК = 2;
-	function Загрузить(оОтменаОбещания, сМетод, сАдрес, чНеДольше, оЗаголовки, пТело, сНазвание, лЖурнал, пТипДанных) {
-		if (г_лРаботаЗавершена) {
+const m_Loader = (() => {
+	const MAX_COUNT_ATTEMPTS = 2;
+	function Load(oCancelPromise, sMethod, sUrl, nNotLonger, oHeaders, vBody, sTitle, bLog, vTypeData) {
+		if (g_bWorkFinished) {
 			throw void 0;
 		}
-		Проверить(сМетод === 'GET' || сМетод === 'PUT' || сМетод === 'DELETE' || сМетод === 'POST');
-		Проверить(typeof сАдрес == 'string');
-		Проверить(Number.isFinite(чНеДольше) && (чНеДольше === 0 || чНеДольше > 1e3));
-		Проверить(пТело === null || сМетод !== 'GET' && (пТело instanceof URLSearchParams || typeof пТело == 'string' && оЗаголовки && ЭтоНепустаяСтрока(оЗаголовки['Content-Type'])));
-		Проверить(typeof оЗаголовки == 'object' && typeof сНазвание == 'string' && typeof лЖурнал == 'boolean');
-		Проверить(пТипДанных === 'none' || пТипДанных === 'text' || пТипДанных === 'json' || Number.isFinite(пТипДанных));
-		if (оОтменаОбещания && оОтменаОбещания.лОтменено) {
-			return Promise.reject(ОтменаОбещания.ПРИЧИНА);
+		Check(sMethod === 'GET' || sMethod === 'PUT' || sMethod === 'DELETE' || sMethod === 'POST');
+		Check(typeof sUrl == 'string');
+		Check(Number.isFinite(nNotLonger) && (nNotLonger === 0 || nNotLonger > 1e3));
+		Check(vBody === null || sMethod !== 'GET' && (vBody instanceof URLSearchParams || typeof vBody == 'string' && oHeaders && IsNonEmptyString(oHeaders['Content-Type'])));
+		Check(typeof oHeaders == 'object' && typeof sTitle == 'string' && typeof bLog == 'boolean');
+		Check(vTypeData === 'none' || vTypeData === 'text' || vTypeData === 'json' || Number.isFinite(vTypeData));
+		if (oCancelPromise && oCancelPromise.bCancelled) {
+			return Promise.reject(CancelPromise.REASON);
 		}
-		м_Журнал.Вот(`[Загрузчик] ${сМетод} ${сНазвание} не дольше ${м_Журнал.F0(чНеДольше)}мс`);
-		м_Twitch.проверитьДоступностьАдреса(сАдрес);
-		const оЗапрос = new XMLHttpRequest();
-		оЗапрос._сМетод = сМетод;
-		оЗапрос._сАдрес = сАдрес;
-		оЗапрос._чНеДольше = чНеДольше;
-		оЗапрос._оЗаголовки = оЗаголовки;
-		оЗапрос._пТело = пТело;
-		оЗапрос._сНазвание = сНазвание;
-		оЗапрос._лЖурнал = лЖурнал;
-		оЗапрос._пТипДанных = пТипДанных;
-		оЗапрос._кОсталосьПопыток = typeof пТипДанных == 'number' ? 1 : МАКС_КОЛИЧЕСТВО_ПОПЫТОК;
-		оЗапрос._чВремяОтправкиЗапроса = performance.now();
-		оЗапрос._чОжиданиеОтвета = NaN;
-		оЗапрос.addEventListener('timeout', ОбработатьОшибку);
-		оЗапрос.addEventListener('error', ОбработатьОшибку);
-		оЗапрос.addEventListener('abort', ОбработатьОшибку);
-		оЗапрос.addEventListener('load', ОбработатьОкончаниеЗагрузки);
-		if (лЖурнал && typeof пТипДанных == 'number') {
-			оЗапрос.addEventListener('readystatechange', ОбработатьПолучениеОтвета);
+		m_Log.Info(`[Загрузчик] ${sMethod} ${sTitle} не дольше ${m_Log.F0(nNotLonger)}мс`);
+		m_Twitch.checkAvailabilityUrl(sUrl);
+		const oRequest = new XMLHttpRequest();
+		oRequest._sMethod = sMethod;
+		oRequest._sUrl = sUrl;
+		oRequest._nNotLonger = nNotLonger;
+		oRequest._oHeaders = oHeaders;
+		oRequest._vBody = vBody;
+		oRequest._sTitle = sTitle;
+		oRequest._bLog = bLog;
+		oRequest._vTypeData = vTypeData;
+		oRequest._cRemainingAttempts = typeof vTypeData == 'number' ? 1 : MAX_COUNT_ATTEMPTS;
+		oRequest._nTimeSendingRequest = performance.now();
+		oRequest._nWaitingResponse = NaN;
+		oRequest.addEventListener('timeout', HandleError);
+		oRequest.addEventListener('error', HandleError);
+		oRequest.addEventListener('abort', HandleError);
+		oRequest.addEventListener('load', HandleCompletionDownload);
+		if (bLog && typeof vTypeData == 'number') {
+			oRequest.addEventListener('readystatechange', HandleReceivingResponse);
 		}
-		return new Promise((фВыполнить, фОтказаться) => {
-			оЗапрос._фВыполнить = фВыполнить;
-			оЗапрос._фОтказаться = фОтказаться;
-			if (оОтменаОбещания) {
-				оЗапрос._оОтменаОбещания = оОтменаОбещания;
-				оОтменаОбещания.ЗаменитьОбработчик(ПолучитьОбработчикОтменыОбещания(оЗапрос));
+		return new Promise((fnResolve, fnReject) => {
+			oRequest._fnResolve = fnResolve;
+			oRequest._fnReject = fnReject;
+			if (oCancelPromise) {
+				oRequest._oCancelPromise = oCancelPromise;
+				oCancelPromise.ReplaceHandler(GetHandlerCancelPromise(oRequest));
 			}
-			ПослатьЗапрос(оЗапрос, false);
+			PostRequest(oRequest, false);
 		});
 	}
-	function ПослатьЗапрос(оЗапрос, лПовторно) {
-		if (оЗапрос._кОсталосьПопыток === 0) {
+	function PostRequest(oRequest, bAgain) {
+		if (oRequest._cRemainingAttempts === 0) {
 			return false;
 		}
-		if (лПовторно) {
-			м_Журнал.Ой(`[Загрузчик] Повторно загружаю ${оЗапрос._сНазвание}`);
+		if (bAgain) {
+			m_Log.Warn(`[Загрузчик] Повторно загружаю ${oRequest._sTitle}`);
 		}
-		оЗапрос._кОсталосьПопыток--;
-		оЗапрос.open(оЗапрос._сМетод, оЗапрос._сАдрес);
-		оЗапрос.responseType = typeof оЗапрос._пТипДанных == 'number' ? 'arraybuffer' : 'text';
-		оЗапрос.timeout = оЗапрос._чНеДольше;
-		if (оЗапрос._оЗаголовки) {
-			for (let сЗаголовок of Object.keys(оЗапрос._оЗаголовки)) {
-				оЗапрос.setRequestHeader(сЗаголовок, оЗапрос._оЗаголовки[сЗаголовок]);
+		oRequest._cRemainingAttempts--;
+		oRequest.open(oRequest._sMethod, oRequest._sUrl);
+		oRequest.responseType = typeof oRequest._vTypeData == 'number' ? 'arraybuffer' : 'text';
+		oRequest.timeout = oRequest._nNotLonger;
+		if (oRequest._oHeaders) {
+			for (let sHeader of Object.keys(oRequest._oHeaders)) {
+				oRequest.setRequestHeader(sHeader, oRequest._oHeaders[sHeader]);
 			}
 		}
-		if (оЗапрос._пТело instanceof URLSearchParams) {
-			оЗапрос.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
-			оЗапрос.send(оЗапрос._пТело.toString());
+		if (oRequest._vBody instanceof URLSearchParams) {
+			oRequest.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+			oRequest.send(oRequest._vBody.toString());
 		} else {
-			оЗапрос.send(оЗапрос._пТело);
+			oRequest.send(oRequest._vBody);
 		}
 		return true;
 	}
-	function ПолучитьОбработчикОтменыОбещания(оЗапрос) {
+	function GetHandlerCancelPromise(oRequest) {
 		return () => {
-			м_Журнал.Вот(`[Загрузчик] Отменяю загрузку ${оЗапрос._сНазвание} readyState=${оЗапрос.readyState}`);
-			оЗапрос.removeEventListener('abort', ОбработатьОшибку);
-			оЗапрос.abort();
-			оЗапрос._фОтказаться(ОтменаОбещания.ПРИЧИНА);
+			m_Log.Info(`[Загрузчик] Отменяю загрузку ${oRequest._sTitle} readyState=${oRequest.readyState}`);
+			oRequest.removeEventListener('abort', HandleError);
+			oRequest.abort();
+			oRequest._fnReject(CancelPromise.REASON);
 		};
 	}
-	const ОбработатьПолучениеОтвета = ДобавитьОбработчикИсключений(({target: оЗапрос}) => {
-		if (оЗапрос.readyState >= XMLHttpRequest.HEADERS_RECEIVED) {
-			оЗапрос.removeEventListener('readystatechange', ОбработатьПолучениеОтвета);
-			Проверить(Number.isNaN(оЗапрос._чОжиданиеОтвета));
-			оЗапрос._чОжиданиеОтвета = Math.round(performance.now() - оЗапрос._чВремяОтправкиЗапроса);
+	const HandleReceivingResponse = AddHandlerExceptions(({target: oRequest}) => {
+		if (oRequest.readyState >= XMLHttpRequest.HEADERS_RECEIVED) {
+			oRequest.removeEventListener('readystatechange', HandleReceivingResponse);
+			Check(Number.isNaN(oRequest._nWaitingResponse));
+			oRequest._nWaitingResponse = Math.round(performance.now() - oRequest._nTimeSendingRequest);
 		}
 	});
-	const ОбработатьОшибку = ДобавитьОбработчикИсключений(({target: оЗапрос, type: сТипСобытия}) => {
-		м_Журнал.Ой(`[Загрузчик] Не удалось загрузить ${оЗапрос._сНазвание}. Произошло событие ${сТипСобытия}` + ` readyState=${оЗапрос.readyState}` + (оЗапрос._лЖурнал && typeof оЗапрос._пТипДанных == 'number' ? ` ОжиданиеОтвета=${оЗапрос._чОжиданиеОтвета}мс` : ``));
-		if (сТипСобытия === 'abort' || !ПослатьЗапрос(оЗапрос, true)) {
-			if (оЗапрос.responseType === 'arraybuffer') {
-				м_Статистика.ЗагруженСегмент(NaN, NaN, NaN, оЗапрос._чОжиданиеОтвета);
+	const HandleError = AddHandlerExceptions(({target: oRequest, type: sTypeEvent}) => {
+		m_Log.Warn(`[Загрузчик] Не удалось загрузить ${oRequest._sTitle}. Произошло событие ${sTypeEvent}` + ` readyState=${oRequest.readyState}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``));
+		if (sTypeEvent === 'abort' || !PostRequest(oRequest, true)) {
+			if (oRequest.responseType === 'arraybuffer') {
+				m_Stats.LoadedSegment(NaN, NaN, NaN, oRequest._nWaitingResponse);
 			}
-			оЗапрос._оОтменаОбещания && оЗапрос._оОтменаОбещания.ЗаменитьОбработчик(null);
-			оЗапрос._фОтказаться(`Произошло событие ${сТипСобытия}`);
+			oRequest._oCancelPromise && oRequest._oCancelPromise.ReplaceHandler(null);
+			oRequest._fnReject(`Произошло событие ${sTypeEvent}`);
 		}
 	});
-	const ОбработатьОкончаниеЗагрузки = ДобавитьОбработчикИсключений(({target: оЗапрос}) => {
-		Проверить(оЗапрос.readyState === XMLHttpRequest.DONE);
-		const чКод = оЗапрос.status;
-		if (чКод >= 200 && чКод <= 299 && (оЗапрос._пТипДанных === 'none' || оЗапрос.response !== null)) {
-			const чДлительностьЗагрузки = Math.round(performance.now() - оЗапрос._чВремяОтправкиЗапроса);
-			оЗапрос._оОтменаОбещания && оЗапрос._оОтменаОбещания.ЗаменитьОбработчик(null);
-			м_Журнал.Вот(`[Загрузчик] Загрузил ${оЗапрос._сНазвание} за ${чДлительностьЗагрузки}мс` + (оЗапрос._лЖурнал && typeof оЗапрос._пТипДанных == 'number' ? ` ОжиданиеОтвета=${оЗапрос._чОжиданиеОтвета}мс` : ``) + (typeof оЗапрос._пТипДанных == 'number' ? ` Отношение=${м_Журнал.F1(чДлительностьЗагрузки / оЗапрос._пТипДанных / 1e3)}` : ``) + (чКод === 200 ? `` : ` Код=${чКод} ${оЗапрос.statusText}`) + (оЗапрос._пТипДанных === 'none' ? '' : оЗапрос._лЖурнал && ЭтоНепустаяСтрока(оЗапрос.response) ? `\n${оЗапрос.response}` : оЗапрос.responseType === 'arraybuffer' ? ` Размер=${оЗапрос.response.byteLength}байт` : ` Размер=${оЗапрос.response.length}символов`));
-			if (оЗапрос._чНеДольше !== 0) {
-				м_Статистика.СкачаноНечто(ПолучитьРазмерОтвета(оЗапрос));
+	const HandleCompletionDownload = AddHandlerExceptions(({target: oRequest}) => {
+		Check(oRequest.readyState === XMLHttpRequest.DONE);
+		const nCode = oRequest.status;
+		if (nCode >= 200 && nCode <= 299 && (oRequest._vTypeData === 'none' || oRequest.response !== null)) {
+			const nDurationDownload = Math.round(performance.now() - oRequest._nTimeSendingRequest);
+			oRequest._oCancelPromise && oRequest._oCancelPromise.ReplaceHandler(null);
+			m_Log.Info(`[Загрузчик] Загрузил ${oRequest._sTitle} за ${nDurationDownload}мс` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``) + (typeof oRequest._vTypeData == 'number' ? ` Отношение=${m_Log.F1(nDurationDownload / oRequest._vTypeData / 1e3)}` : ``) + (nCode === 200 ? `` : ` Код=${nCode} ${oRequest.statusText}`) + (oRequest._vTypeData === 'none' ? '' : oRequest._bLog && IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.responseType === 'arraybuffer' ? ` Размер=${oRequest.response.byteLength}байт` : ` Размер=${oRequest.response.length}символов`));
+			if (oRequest._nNotLonger !== 0) {
+				m_Stats.DownloadedSomething(GetSizeResponse(oRequest));
 			}
-			switch (оЗапрос._пТипДанных) {
+			switch (oRequest._vTypeData) {
 			  case 'none':
-				оЗапрос._фВыполнить();
+				oRequest._fnResolve();
 				break;
 
 			  case 'text':
-				оЗапрос._фВыполнить(оЗапрос.response);
+				oRequest._fnResolve(oRequest.response);
 				break;
 
 			  case 'json':
 				try {
-					оЗапрос._фВыполнить(JSON.parse(оЗапрос.response));
-				} catch (пИсключение) {
-					м_Журнал.Ой(`[Загрузчик] Не удалось разобрать ${оЗапрос._сНазвание}. ${пИсключение}`);
-					оЗапрос._фОтказаться('Не удалось разобрать JSON');
+					oRequest._fnResolve(JSON.parse(oRequest.response));
+				} catch (vException) {
+					m_Log.Warn(`[Загрузчик] Не удалось разобрать ${oRequest._sTitle}. ${vException}`);
+					oRequest._fnReject('Не удалось разобрать JSON');
 				}
 				break;
 
 			  default:
-				м_Статистика.ЗагруженСегмент(оЗапрос.response.byteLength, оЗапрос._пТипДанных, чДлительностьЗагрузки, оЗапрос._чОжиданиеОтвета);
-				оЗапрос._фВыполнить(оЗапрос.response);
+				m_Stats.LoadedSegment(oRequest.response.byteLength, oRequest._vTypeData, nDurationDownload, oRequest._nWaitingResponse);
+				oRequest._fnResolve(oRequest.response);
 			}
 		} else {
-			м_Журнал.Ой(`[Загрузчик] Не удалось загрузить ${оЗапрос._сНазвание}. ${КОД_ОТВЕТА + чКод} ${оЗапрос.statusText}` + (оЗапрос._лЖурнал && typeof оЗапрос._пТипДанных == 'number' ? ` ОжиданиеОтвета=${оЗапрос._чОжиданиеОтвета}мс` : ``) + (ЭтоНепустаяСтрока(оЗапрос.response) ? `\n${оЗапрос.response}` : оЗапрос.response === null ? ' response=null' : оЗапрос.responseType === 'arraybuffer' ? ` Размер=${оЗапрос.response.byteLength}байт` : ` Размер=${оЗапрос.response.length}символов`));
-			if (чКод >= 400 && чКод <= 499 || оЗапрос.response === null || !ПослатьЗапрос(оЗапрос, true)) {
-				if (оЗапрос.responseType === 'arraybuffer') {
-					м_Статистика.ЗагруженСегмент(NaN, NaN, NaN, оЗапрос._чОжиданиеОтвета);
+			m_Log.Warn(`[Загрузчик] Не удалось загрузить ${oRequest._sTitle}. ${CODE_RESPONSE + nCode} ${oRequest.statusText}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``) + (IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.response === null ? ' response=null' : oRequest.responseType === 'arraybuffer' ? ` Размер=${oRequest.response.byteLength}байт` : ` Размер=${oRequest.response.length}символов`));
+			if (nCode >= 400 && nCode <= 499 || oRequest.response === null || !PostRequest(oRequest, true)) {
+				if (oRequest.responseType === 'arraybuffer') {
+					m_Stats.LoadedSegment(NaN, NaN, NaN, oRequest._nWaitingResponse);
 				}
-				оЗапрос._оОтменаОбещания && оЗапрос._оОтменаОбещания.ЗаменитьОбработчик(null);
-				оЗапрос._фОтказаться(КОД_ОТВЕТА + чКод);
+				oRequest._oCancelPromise && oRequest._oCancelPromise.ReplaceHandler(null);
+				oRequest._fnReject(CODE_RESPONSE + nCode);
 			}
 		}
 	});
-	function ПолучитьРазмерОтвета(оЗапрос) {
-		let кбРазмерЗаголовков = 17 + оЗапрос.statusText.length + оЗапрос.getAllResponseHeaders().length;
-		if (ЭтоHTTP2(оЗапрос)) {
-			кбРазмерЗаголовков = Math.round(кбРазмерЗаголовков * .5);
+	function GetSizeResponse(oRequest) {
+		let cbSizeHeaders = 17 + oRequest.statusText.length + oRequest.getAllResponseHeaders().length;
+		if (IsHTTP2(oRequest)) {
+			cbSizeHeaders = Math.round(cbSizeHeaders * .5);
 		}
-		let кбРазмерТела;
-		let сЗаголовок = оЗапрос.getResponseHeader('Content-Length');
-		if (сЗаголовок) {
-			кбРазмерТела = Number.parseInt(сЗаголовок, 10);
-		} else if (оЗапрос.responseType === 'arraybuffer') {
-			кбРазмерТела = оЗапрос.response.byteLength;
+		let cbSizeBody;
+		let sHeader = oRequest.getResponseHeader('Content-Length');
+		if (sHeader) {
+			cbSizeBody = Number.parseInt(sHeader, 10);
+		} else if (oRequest.responseType === 'arraybuffer') {
+			cbSizeBody = oRequest.response.byteLength;
 		} else {
-			кбРазмерТела = оЗапрос.response.length;
-			сЗаголовок = оЗапрос.getResponseHeader('Content-Encoding');
-			if (сЗаголовок && сЗаголовок !== 'identity') {
-				кбРазмерТела = Math.round(кбРазмерТела * .35);
+			cbSizeBody = oRequest.response.length;
+			sHeader = oRequest.getResponseHeader('Content-Encoding');
+			if (sHeader && sHeader !== 'identity') {
+				cbSizeBody = Math.round(cbSizeBody * .35);
 			}
 		}
-		return кбРазмерЗаголовков + кбРазмерТела;
+		return cbSizeHeaders + cbSizeBody;
 	}
-	function ЭтоHTTP2(оЗапрос) {
-		return оЗапрос.getResponseHeader('X-Firefox-Spdy') === 'h2';
+	function IsHTTP2(oRequest) {
+		return oRequest.getResponseHeader('X-Firefox-Spdy') === 'h2';
 	}
-	function ЗагрузитьСледующийСегмент() {
-		let ч = г_моОчередь.length - 1;
-		if (ч >= 0 && г_моОчередь[ч].пДанные === СОСТОЯНИЕ_СМЕНА_ВАРИАНТА && г_моОчередь[ч].чОбработка === ОБРАБОТКА_ЗАГРУЖЕН) {
-			г_моОчередь.ПоказатьСостояние();
-			while (--ч >= 0 && г_моОчередь[ч].чОбработка <= ОБРАБОТКА_ЗАГРУЖЕН) {
-				if (typeof г_моОчередь[ч].пДанные != 'number') {
-					г_моОчередь.Удалить(ч);
+	function LoadNextSegment() {
+		let num = g_aoQueue.length - 1;
+		if (num >= 0 && g_aoQueue[num].vData === STATE_SWAP_VARIANT && g_aoQueue[num].nProcessing === PROCESSING_LOADED) {
+			g_aoQueue.ShowState();
+			while (--num >= 0 && g_aoQueue[num].nProcessing <= PROCESSING_LOADED) {
+				if (typeof g_aoQueue[num].vData != 'number') {
+					g_aoQueue.Remove(num);
 				}
 			}
-			г_моОчередь.ПоказатьСостояние();
+			g_aoQueue.ShowState();
 		} else {
-			let кОдновременныхЗагрузок = м_Настройки.Получить('кОдновременныхЗагрузок');
-			let чДлительностьВсехЗагрузок = 0;
-			for (let оСегмент of г_моОчередь) {
-				if (оСегмент.чОбработка <= ОБРАБОТКА_ЗАГРУЖЕН) {
-					чДлительностьВсехЗагрузок += оСегмент.чДлительность;
-					if (оСегмент.чОбработка <= ОБРАБОТКА_ЗАГРУЖАЕТСЯ) {
-						--кОдновременныхЗагрузок;
-						if (оСегмент.чОбработка === ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ && кОдновременныхЗагрузок >= 0) {
-							ЗагрузитьСегмент(оСегмент);
+			let cConcurrentDownloads = m_Settings.Get('cConcurrentDownloads');
+			let nDurationAllDownloads = 0;
+			for (let oSegment of g_aoQueue) {
+				if (oSegment.nProcessing <= PROCESSING_LOADED) {
+					nDurationAllDownloads += oSegment.nDuration;
+					if (oSegment.nProcessing <= PROCESSING_LOADING) {
+						--cConcurrentDownloads;
+						if (oSegment.nProcessing === PROCESSING_WAITING_DOWNLOAD && cConcurrentDownloads >= 0) {
+							LoadSegment(oSegment);
 						}
 					}
 				}
 			}
-			const чПереполнениеОчереди = м_Настройки.Получить('чМаксРазмерБуфера') + м_Настройки.Получить('чРастягиваниеБуфера');
-			if (чДлительностьВсехЗагрузок > чПереполнениеОчереди) {
-				м_Журнал.Ой(`[Загрузчик] Длительность всех загрузок в очереди ${м_Журнал.F1(чДлительностьВсехЗагрузок)}с > ${м_Журнал.F1(чПереполнениеОчереди)}с`);
-				ОбработатьНеудачнуюЗагрузкуСегмента(null);
-				ЗагрузитьСледующийСегмент();
+			const nOverflowQueue = m_Settings.Get('nMaxSizeBuffer') + m_Settings.Get('nStretchBuffer');
+			if (nDurationAllDownloads > nOverflowQueue) {
+				m_Log.Warn(`[Загрузчик] Длительность всех загрузок в очереди ${m_Log.F1(nDurationAllDownloads)}с > ${m_Log.F1(nOverflowQueue)}str`);
+				HandleFailedDownloadSegment(null);
+				LoadNextSegment();
 				return;
 			}
 		}
-		м_Преобразователь.ПреобразоватьСледующийСегмент();
+		m_Converter.ConvertNextSegment();
 	}
 	// fMP4 initialization segments (#EXT-X-MAP), cached by URL: адрес -> Promise<ArrayBuffer>.
-	const _амСегментыИнициализации = new Map();
-	const МАКС_СЕГМЕНТОВ_ИНИЦИАЛИЗАЦИИ = 8;
-	function ЗагрузитьСегментИнициализации(сАдрес) {
-		let оОбещание = _амСегментыИнициализации.get(сАдрес);
-		if (!оОбещание) {
-			оОбещание = Загрузить(null, 'GET', сАдрес, 1e4, null, null, 'сегмент инициализации', false, 1);
-			оОбещание.catch(() => {
-				_амСегментыИнициализации.delete(сАдрес);
+	const _mapSegmentsInit = new Map();
+	const MAX_SEGMENTS_INIT = 8;
+	function LoadSegmentInit(sUrl) {
+		let oPromise = _mapSegmentsInit.get(sUrl);
+		if (!oPromise) {
+			oPromise = Load(null, 'GET', sUrl, 1e4, null, null, 'сегмент инициализации', false, 1);
+			oPromise.catch(() => {
+				_mapSegmentsInit.delete(sUrl);
 			});
-			_амСегментыИнициализации.set(сАдрес, оОбещание);
-			if (_амСегментыИнициализации.size > МАКС_СЕГМЕНТОВ_ИНИЦИАЛИЗАЦИИ) {
-				_амСегментыИнициализации.delete(_амСегментыИнициализации.keys().next().value);
+			_mapSegmentsInit.set(sUrl, oPromise);
+			if (_mapSegmentsInit.size > MAX_SEGMENTS_INIT) {
+				_mapSegmentsInit.delete(_mapSegmentsInit.keys().next().value);
 			}
 		}
-		return оОбещание;
+		return oPromise;
 	}
-	function ЗагрузитьСегмент(оСегмент) {
-		const сАдрес = оСегмент.пДанные;
-		оСегмент.пДанные = new ОтменаОбещания();
-		оСегмент.чОбработка = ОБРАБОТКА_ЗАГРУЖАЕТСЯ;
+	function LoadSegment(oSegment) {
+		const sUrl = oSegment.vData;
+		oSegment.vData = new CancelPromise();
+		oSegment.nProcessing = PROCESSING_LOADING;
 		Promise.all([
-			Загрузить(оСегмент.пДанные, 'GET', сАдрес, ЗагружатьСегментНеДольше(оСегмент), null, null, `сегмент ${оСегмент.чНомер}`, м_Статистика.ОкноОткрыто(), оСегмент.чДлительность),
-			оСегмент.сАдресИнициализации ? ЗагрузитьСегментИнициализации(оСегмент.сАдресИнициализации) : null
-		]).then(([буфДанные, буфИнициализация]) => {
-			Проверить(г_моОчередь.includes(оСегмент));
-			if (буфИнициализация) {
+			Load(oSegment.vData, 'GET', sUrl, LoadSegmentNotLonger(oSegment), null, null, `сегмент ${oSegment.nNumber}`, m_Stats.WindowOpen(), oSegment.nDuration),
+			oSegment.sUrlInit ? LoadSegmentInit(oSegment.sUrlInit) : null
+		]).then(([bufData, bufInit]) => {
+			Check(g_aoQueue.includes(oSegment));
+			if (bufInit) {
 				// A copy: the cached buffer must stay usable for the next segments.
-				оСегмент.буфИнициализация = буфИнициализация.slice(0);
+				oSegment.bufInit = bufInit.slice(0);
 			}
-			оСегмент.пДанные = буфДанные;
-			оСегмент.чОбработка = ОБРАБОТКА_ЗАГРУЖЕН;
-			ЗагрузитьСледующийСегмент();
-		}).catch(ДобавитьОбработчикИсключений(пПричина => {
-			if (typeof пПричина == 'string' && оСегмент.чОбработка === ОБРАБОТКА_ЗАГРУЖАЕТСЯ) {
-				Проверить(г_моОчередь.includes(оСегмент));
-				ОбработатьНеудачнуюЗагрузкуСегмента(пПричина.сПричина === КОД_ОТВЕТА + 404 || пПричина.сПричина === КОД_ОТВЕТА + 410 ? null : оСегмент);
-				Проверить(!г_моОчередь.includes(оСегмент));
-				ЗагрузитьСледующийСегмент();
-			} else if (пПричина === ОтменаОбещания.ПРИЧИНА) {
-				м_Журнал.Вот(`[Загрузчик] Отменена загрузка сегмента ${оСегмент.чНомер}`);
-				Проверить(!г_моОчередь.includes(оСегмент));
+			oSegment.vData = bufData;
+			oSegment.nProcessing = PROCESSING_LOADED;
+			LoadNextSegment();
+		}).catch(AddHandlerExceptions(vReason => {
+			if (typeof vReason == 'string' && oSegment.nProcessing === PROCESSING_LOADING) {
+				Check(g_aoQueue.includes(oSegment));
+				HandleFailedDownloadSegment(vReason.sReason === CODE_RESPONSE + 404 || vReason.sReason === CODE_RESPONSE + 410 ? null : oSegment);
+				Check(!g_aoQueue.includes(oSegment));
+				LoadNextSegment();
+			} else if (vReason === CancelPromise.REASON) {
+				m_Log.Info(`[Загрузчик] Отменена загрузка сегмента ${oSegment.nNumber}`);
+				Check(!g_aoQueue.includes(oSegment));
 			} else {
-				throw пПричина;
+				throw vReason;
 			}
 		}));
 	}
-	function ЗагружатьСегментНеДольше(оСегмент) {
-		const чПеременная = оСегмент.чДлительность * м_Настройки.Получить('кОдновременныхЗагрузок') * 1.15;
-		const чПостоянная = 8;
-		return (чПеременная + чПостоянная) * 1e3;
+	function LoadSegmentNotLonger(oSegment) {
+		const nVariable = oSegment.nDuration * m_Settings.Get('cConcurrentDownloads') * 1.15;
+		const nConstant = 8;
+		return (nVariable + nConstant) * 1e3;
 	}
-	function ОбработатьНеудачнуюЗагрузкуСегмента(оНезагруженныйСегмент) {
-		г_моОчередь.ПоказатьСостояние();
-		const кВОчереди = г_моОчередь.length;
-		if (оНезагруженныйСегмент) {
-			г_моОчередь.Удалить(оНезагруженныйСегмент);
+	function HandleFailedDownloadSegment(oNotLoadedSegment) {
+		g_aoQueue.ShowState();
+		const cInQueue = g_aoQueue.length;
+		if (oNotLoadedSegment) {
+			g_aoQueue.Remove(oNotLoadedSegment);
 		} else {
-			let чРазмерБуфера = м_Настройки.Получить('чРазмерБуфера');
-			for (let оСегмент, ы = кВОчереди; оСегмент = г_моОчередь[--ы]; ) {
-				if (оСегмент.чОбработка === ОБРАБОТКА_ЖДЕТ_ЗАГРУЗКИ) {
-					if (чРазмерБуфера > 0) {
-						чРазмерБуфера -= оСегмент.чДлительность;
+			let nSizeBuffer = m_Settings.Get('nSizeBuffer');
+			for (let oSegment, ix = cInQueue; oSegment = g_aoQueue[--ix]; ) {
+				if (oSegment.nProcessing === PROCESSING_WAITING_DOWNLOAD) {
+					if (nSizeBuffer > 0) {
+						nSizeBuffer -= oSegment.nDuration;
 					} else {
-						г_моОчередь.Удалить(ы);
+						g_aoQueue.Remove(ix);
 					}
-				} else if (оСегмент.чОбработка === ОБРАБОТКА_ЗАГРУЖАЕТСЯ) {
-					г_моОчередь.Удалить(ы);
+				} else if (oSegment.nProcessing === PROCESSING_LOADING) {
+					g_aoQueue.Remove(ix);
 				}
 			}
 		}
-		г_моОчередь.ПоказатьСостояние();
-		м_Статистика.НеЗагруженыСегменты(кВОчереди - г_моОчередь.length);
+		g_aoQueue.ShowState();
+		m_Stats.SegmentsNotLoaded(cInQueue - g_aoQueue.length);
 	}
-	const обработатьИзменениеСети = ДобавитьОбработчикИсключений(оСобытие => {
-		м_Журнал.Ой(`[Загрузчик] Событие ${оСобытие.type} navigator.onLine=${navigator.onLine} connection.type=${navigator.connection && navigator.connection.type}`);
+	const handleChangeNetwork = AddHandlerExceptions(oEvent => {
+		m_Log.Warn(`[Загрузчик] Событие ${oEvent.type} navigator.onLine=${navigator.onLine} connection.type=${navigator.connection && navigator.connection.type}`);
 	});
 	if (navigator.connection) {
-		navigator.connection.addEventListener('onchange' in navigator.connection ? 'change' : 'typechange', обработатьИзменениеСети);
+		navigator.connection.addEventListener('onchange' in navigator.connection ? 'change' : 'typechange', handleChangeNetwork);
 	} else {
-		window.addEventListener('online', обработатьИзменениеСети);
-		window.addEventListener('offline', обработатьИзменениеСети);
+		window.addEventListener('online', handleChangeNetwork);
+		window.addEventListener('offline', handleChangeNetwork);
 	}
 	if (!navigator.onLine) {
-		м_Журнал.Ой('[Загрузчик] navigator.onLine=false');
+		m_Log.Warn('[Загрузчик] navigator.onLine=false');
 	}
 	return {
-		Загрузить,
-		ЗагрузитьСледующийСегмент
+		Load,
+		LoadNextSegment
 	};
 })();
 
-const м_Twitch = (() => {
-	const ЗАГРУЖАТЬ_GQL_НЕ_ДОЛЬШЕ = 3e4;
-	const ИНТЕРВАЛ_ОБНОВЛЕНИЯ_МЕТАДАННЫХ_ТРАНСЛЯЦИИ = 6e4;
-	const ИНТЕРВАЛ_СЛЕЖЕНИЯ_ЗА_ПРОСМОТРОМ = 6e4;
-	let _сКодКанала = '';
-	let _сИдКанала = '';
-	let _сИдТрансляции = '';
-	let _сАдресЗаписи = '';
-	let _сИдУстройства = '';
-	let _сИдЗрителя = '';
-	let _сКодЗрителя = '';
-	let _сТокенЗрителя = '';
-	let _сИмяЗрителя = '';
-	let _сТокенGql = '';
-	let _чТокенGqlПротухнетПосле = 0;
+const m_Twitch = (() => {
+	const LOAD_GQL_NOT_LONGER = 3e4;
+	const INTERVAL_UPDATE_METADATA_BROADCAST = 6e4;
+	const INTERVAL_WATCHING_IN_VIEW = 6e4;
+	let _sCodeChannel = '';
+	let _sIdChannel = '';
+	let _sIdBroadcast = '';
+	let _sUrlRecords = '';
+	let _sIdDevice = '';
+	let _sIdViewer = '';
+	let _sCodeViewer = '';
+	let _sTokenViewer = '';
+	let _sNameViewer = '';
+	let _sTokenGql = '';
+	let _nTokenGqlExpiresAfter = 0;
 	let _playSessionId = '';
-	let _оОтменаОбновленияМетаданных = null;
-	let _чТаймерСлеженияЗаПросмотром = 0;
-	function ПолучитьАдресКанала(лНеПеренаправлять) {
-		return лНеПеренаправлять ? `https://www.twitch.tv/${encodeURIComponent(_сКодКанала)}?${АДРЕС_НЕ_ПЕРЕНАПРАВЛЯТЬ}` : `https://www.twitch.tv/${encodeURIComponent(_сКодКанала)}`;
+	let _oCancelUpdateMetadata = null;
+	let _nTimerWatchingInView = 0;
+	function GetUrlChannel(bNotRedirect) {
+		return bNotRedirect ? `https://www.twitch.tv/${encodeURIComponent(_sCodeChannel)}?${URL_NOT_REDIRECT}` : `https://www.twitch.tv/${encodeURIComponent(_sCodeChannel)}`;
 	}
-	function ПолучитьАдресПанелиЧата() {
-		if (м_Настройки.Получить('лПолноценныйЧат')) {
-			return `https://www.twitch.tv/popout/${encodeURIComponent(_сКодКанала)}/chat?no-mobile-redirect=true&popout=`;
+	function GetUrlPanelChat() {
+		if (m_Settings.Get('bFullFeaturedChat')) {
+			return `https://www.twitch.tv/popout/${encodeURIComponent(_sCodeChannel)}/chat?no-mobile-redirect=true&popout=`;
 		}
-		return `https://www.twitch.tv/embed/${encodeURIComponent(_сКодКанала)}/chat?${м_Настройки.Получить('лЗатемнитьЧат') ? 'darkpopout&' : ''}parent=localhost`;
+		return `https://www.twitch.tv/embed/${encodeURIComponent(_sCodeChannel)}/chat?${m_Settings.Get('bDimChat') ? 'darkpopout&' : ''}parent=localhost`;
 	}
-	function ПолучитьАдресЗаписи(сИдЗаписи) {
-		Проверить(ЭтоНепустаяСтрока(сИдЗаписи));
-		return `https://www.twitch.tv/videos/${encodeURIComponent(сИдЗаписи)}`;
+	function GetUrlRecords(sIdRecords) {
+		Check(IsNonEmptyString(sIdRecords));
+		return `https://www.twitch.tv/videos/${encodeURIComponent(sIdRecords)}`;
 	}
-	function получитьАдресКатегории(сИмяКатегории) {
-		Проверить(ЭтоНепустаяСтрока(сИмяКатегории));
-		return `https://www.twitch.tv/directory/category/${encodeURIComponent(сИмяКатегории)}`;
+	function getUrlCategory(sNameCategory) {
+		Check(IsNonEmptyString(sNameCategory));
+		return `https://www.twitch.tv/directory/category/${encodeURIComponent(sNameCategory)}`;
 	}
-	function получитьАдресКоманды(сИмяКоманды) {
-		Проверить(ЭтоНепустаяСтрока(сИмяКоманды));
-		return `https://www.twitch.tv/team/${encodeURIComponent(сИмяКоманды)}`;
+	function getUrlTeam(sNameTeam) {
+		Check(IsNonEmptyString(sNameTeam));
+		return `https://www.twitch.tv/team/${encodeURIComponent(sNameTeam)}`;
 	}
-	function проверитьДоступностьАдреса(сАдрес) {
-		if (!/^https?:\/\/(?:[^/]+\.)?(?:twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|live-video\.net|akamaized\.net|cloudfront\.net)\//.test(сАдрес)) {
-			throw new Error(`Неизвестный адрес: ${сАдрес}`);
+	function checkAvailabilityUrl(sUrl) {
+		if (!/^https?:\/\/(?:[^/]+\.)?(?:twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|live-video\.net|akamaized\.net|cloudfront\.net)\//.test(sUrl)) {
+			throw new Error(`Неизвестный адрес: ${sUrl}`);
 		}
 	}
-	function создатьУникальныйИдентификатор(кДлина) {
-		Проверить(Number.isInteger(кДлина) && кДлина > 0);
-		const сАлфавит = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-		let сРезультат = '';
-		while (сРезультат.length !== кДлина) {
-			сРезультат += сАлфавит[Math.floor(Math.random() * сАлфавит.length)];
+	function createUniqueIdentifier(cLength) {
+		Check(Number.isInteger(cLength) && cLength > 0);
+		const sAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+		let sResult = '';
+		while (sResult.length !== cLength) {
+			sResult += sAlphabet[Math.floor(Math.random() * sAlphabet.length)];
 		}
-		return сРезультат;
+		return sResult;
 	}
-	получитьТокенGql._оОбещание = null;
-	получитьТокенGql.фИзменилсяТокенGql = null;
-	function получитьТокенGql() {
-		const ЖДАТЬ_ПОЛУЧЕНИЯ_ТОКЕНА = 3e4;
-		if (получитьТокенGql._оОбещание === null) {
-			получитьТокенGql._оОбещание = new Promise((фВыполнить, фОтказаться) => {
-				м_Журнал.Окак('[Twitch] Вставляю фрейм для перехвата токена GQL');
-				const элФрейм = document.createElement('iframe');
-				элФрейм.src = 'https://www.twitch.tv/popout/';
-				элФрейм.id = 'токенgql';
-				элФрейм.hidden = true;
-				Проверить(!document.getElementById(элФрейм.id));
-				document.body.appendChild(элФрейм);
-				const чТаймер = setTimeout(ДобавитьОбработчикИсключений(() => {
-					м_Журнал.Ой('[Twitch] Истекло время получения токена GQL');
-					элФрейм.remove();
-					получитьТокенGql._оОбещание = получитьТокенGql.фИзменилсяТокенGql = null;
-					фОтказаться('ОТКАЗАНО_В_ДОСТУПЕ');
-				}), ЖДАТЬ_ПОЛУЧЕНИЯ_ТОКЕНА);
-				получитьТокенGql.фИзменилсяТокенGql = (() => {
-					if (_сТокенGql !== '') {
-						clearTimeout(чТаймер);
-						элФрейм.remove();
-						получитьТокенGql._оОбещание = получитьТокенGql.фИзменилсяТокенGql = null;
-						фВыполнить(_сТокенGql);
+	getTokenGql._oPromise = null;
+	getTokenGql.fnChangedTokenGql = null;
+	function getTokenGql() {
+		const WAIT_RECEIVING_TOKEN = 3e4;
+		if (getTokenGql._oPromise === null) {
+			getTokenGql._oPromise = new Promise((fnResolve, fnReject) => {
+				m_Log.Notice('[Twitch] Вставляю фрейм для перехвата токена GQL');
+				const elemIframe = document.createElement('iframe');
+				elemIframe.src = 'https://www.twitch.tv/popout/';
+				elemIframe.id = 'tokengql';
+				elemIframe.hidden = true;
+				Check(!document.getElementById(elemIframe.id));
+				document.body.appendChild(elemIframe);
+				const nTimer = setTimeout(AddHandlerExceptions(() => {
+					m_Log.Warn('[Twitch] Истекло время получения токена GQL');
+					elemIframe.remove();
+					getTokenGql._oPromise = getTokenGql.fnChangedTokenGql = null;
+					fnReject('DENIED_IN_ACCESS');
+				}), WAIT_RECEIVING_TOKEN);
+				getTokenGql.fnChangedTokenGql = (() => {
+					if (_sTokenGql !== '') {
+						clearTimeout(nTimer);
+						elemIframe.remove();
+						getTokenGql._oPromise = getTokenGql.fnChangedTokenGql = null;
+						fnResolve(_sTokenGql);
 					}
 				});
 			});
 		}
-		return получитьТокенGql._оОбещание;
+		return getTokenGql._oPromise;
 	}
-	function отправитьЗапросGql(оОтменаОбещания, сЗапрос, оПеременные, лПосылатьТокенЗрителя, лПосылатьТокенGql, лПовторятьЗапрос, сНазваниеЗагрузки, чЗагружатьНеДольше = ЗАГРУЖАТЬ_GQL_НЕ_ДОЛЬШЕ) {
-		const ПОВТОРЯТЬ_ЗАПРОС_ЧЕРЕЗ = 5e3;
-		Проверить(ЭтоНепустаяСтрока(_сИдУстройства));
-		if (оПеременные !== null) {
-			сЗапрос = создатьТелоЗапросаGql(сЗапрос, оПеременные);
+	function sendRequestGql(oCancelPromise, sRequest, oVariables, bPostTokenViewer, bPostTokenGql, bRepeatRequest, sTitleDownload, nLoadNotLonger = LOAD_GQL_NOT_LONGER) {
+		const REPEAT_REQUEST_VIA = 5e3;
+		Check(IsNonEmptyString(_sIdDevice));
+		if (oVariables !== null) {
+			sRequest = createBodyRequestGql(sRequest, oVariables);
 		}
-		const оЗаголовкиЗапроса = {
+		const oHeadersRequest = {
 			'Accept-Language': 'en-US',
 			'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko',
 			'Content-Type': 'text/plain; charset=UTF-8',
-			'X-Device-ID': _сИдУстройства
+			'X-Device-ID': _sIdDevice
 		};
-		if (лПосылатьТокенЗрителя && _сТокенЗрителя) {
-			оЗаголовкиЗапроса.Authorization = `OAuth ${_сТокенЗрителя}`;
+		if (bPostTokenViewer && _sTokenViewer) {
+			oHeadersRequest.Authorization = `OAuth ${_sTokenViewer}`;
 		}
-		let лСвежийТокен = false;
-		let оОбещание;
-		if (лПосылатьТокенGql) {
-			if (_сТокенGql !== '' && _чТокенGqlПротухнетПосле > Date.now()) {
-				м_Журнал.Вот(`[Twitch] Токен GQL протухнет через ${м_Журнал.F0((_чТокенGqlПротухнетПосле - Date.now()) / 1e3)}с`);
-				оЗаголовкиЗапроса['Client-Integrity'] = _сТокенGql;
-				оОбещание = Promise.resolve();
+		let bFreshToken = false;
+		let oPromise;
+		if (bPostTokenGql) {
+			if (_sTokenGql !== '' && _nTokenGqlExpiresAfter > Date.now()) {
+				m_Log.Info(`[Twitch] Токен GQL протухнет через ${m_Log.F0((_nTokenGqlExpiresAfter - Date.now()) / 1e3)}str`);
+				oHeadersRequest['Client-Integrity'] = _sTokenGql;
+				oPromise = Promise.resolve();
 			} else {
-				лСвежийТокен = true;
-				оОбещание = получитьТокенGql().then(сТокен => {
-					оЗаголовкиЗапроса['Client-Integrity'] = сТокен;
+				bFreshToken = true;
+				oPromise = getTokenGql().then(sToken => {
+					oHeadersRequest['Client-Integrity'] = sToken;
 				});
 			}
 		} else {
-			оОбещание = Promise.resolve();
+			oPromise = Promise.resolve();
 		}
-		return оОбещание.then(() => м_Загрузчик.Загрузить(оОтменаОбещания, 'POST', 'https://gql.twitch.tv/gql', чЗагружатьНеДольше, оЗаголовкиЗапроса, сЗапрос, сНазваниеЗагрузки, true, 'json')).then(оРезультат => {
-			if (!оРезультат.errors) {
-				return оРезультат;
+		return oPromise.then(() => m_Loader.Load(oCancelPromise, 'POST', 'https://gql.twitch.tv/gql', nLoadNotLonger, oHeadersRequest, sRequest, sTitleDownload, true, 'json')).then(oResult => {
+			if (!oResult.errors) {
+				return oResult;
 			}
-			let оОбещание;
-			if (оРезультат.errors.some(({message}) => message === 'failed integrity check')) {
-				м_Журнал.Ой('[Twitch] Серверу не понравился токен GQL');
-				if (оЗаголовкиЗапроса['Client-Integrity'] === _сТокенGql && _сТокенGql !== '') {
-					очиститьТокенGql();
+			let oPromise;
+			if (oResult.errors.some(({message}) => message === 'failed integrity check')) {
+				m_Log.Warn('[Twitch] Серверу не понравился токен GQL');
+				if (oHeadersRequest['Client-Integrity'] === _sTokenGql && _sTokenGql !== '') {
+					clearTokenGql();
 				}
-				if (!лПосылатьТокенGql || лСвежийТокен) {
-					throw 'ОТКАЗАНО_В_ДОСТУПЕ';
+				if (!bPostTokenGql || bFreshToken) {
+					throw 'DENIED_IN_ACCESS';
 				}
-				if (оЗаголовкиЗапроса['Client-Integrity'] !== _сТокенGql && _сТокенGql !== '') {
-					оЗаголовкиЗапроса['Client-Integrity'] = _сТокенGql;
-					оОбещание = Promise.resolve();
+				if (oHeadersRequest['Client-Integrity'] !== _sTokenGql && _sTokenGql !== '') {
+					oHeadersRequest['Client-Integrity'] = _sTokenGql;
+					oPromise = Promise.resolve();
 				} else {
-					оОбещание = получитьТокенGql().then(сТокен => {
-						оЗаголовкиЗапроса['Client-Integrity'] = сТокен;
+					oPromise = getTokenGql().then(sToken => {
+						oHeadersRequest['Client-Integrity'] = sToken;
 					});
 				}
-			} else if (оРезультат.errors.some(({message}) => message === 'service timeout')) {
-				if (!лПовторятьЗапрос) {
-					м_Журнал.Ой('[Twitch] Сервер GQL занят');
-					return оРезультат;
+			} else if (oResult.errors.some(({message}) => message === 'service timeout')) {
+				if (!bRepeatRequest) {
+					m_Log.Warn('[Twitch] Сервер GQL занят');
+					return oResult;
 				}
-				const повторитьЧерез = ПОВТОРЯТЬ_ЗАПРОС_ЧЕРЕЗ + ПОВТОРЯТЬ_ЗАПРОС_ЧЕРЕЗ / 2 * Math.random();
-				м_Журнал.Ой(`[Twitch] Сервер GQL занят. Запрос будет повторно отправлен через ${повторитьЧерез.toFixed()}мс`);
-				оОбещание = Ждать(оОтменаОбещания, повторитьЧерез);
+				const retryVia = REPEAT_REQUEST_VIA + REPEAT_REQUEST_VIA / 2 * Math.random();
+				m_Log.Warn(`[Twitch] Сервер GQL занят. Запрос будет повторно отправлен через ${retryVia.toFixed()}мс`);
+				oPromise = Wait(oCancelPromise, retryVia);
 			} else {
-				м_Журнал.Ой('[Twitch] В ответе GQL есть неизвестные ошибки');
-				return оРезультат;
+				m_Log.Warn('[Twitch] В ответе GQL есть неизвестные ошибки');
+				return oResult;
 			}
-			return оОбещание.then(() => м_Загрузчик.Загрузить(оОтменаОбещания, 'POST', 'https://gql.twitch.tv/gql', чЗагружатьНеДольше, оЗаголовкиЗапроса, сЗапрос, сНазваниеЗагрузки, true, 'json')).then(оРезультат => {
-				if (оРезультат.errors) {
-					if (оРезультат.errors.some(({message}) => message === 'failed integrity check')) {
-						м_Журнал.Ой('[Twitch] Серверу не понравился токен GQL');
-						if (оЗаголовкиЗапроса['Client-Integrity'] === _сТокенGql && _сТокенGql !== '') {
-							очиститьТокенGql();
+			return oPromise.then(() => m_Loader.Load(oCancelPromise, 'POST', 'https://gql.twitch.tv/gql', nLoadNotLonger, oHeadersRequest, sRequest, sTitleDownload, true, 'json')).then(oResult => {
+				if (oResult.errors) {
+					if (oResult.errors.some(({message}) => message === 'failed integrity check')) {
+						m_Log.Warn('[Twitch] Серверу не понравился токен GQL');
+						if (oHeadersRequest['Client-Integrity'] === _sTokenGql && _sTokenGql !== '') {
+							clearTokenGql();
 						}
-						throw 'ОТКАЗАНО_В_ДОСТУПЕ';
+						throw 'DENIED_IN_ACCESS';
 					}
-					м_Журнал.Ой(оРезультат.errors.some(({message}) => message === 'service timeout') ? '[Twitch] Сервер GQL занят' : '[Twitch] В ответе GQL есть неизвестные ошибки');
+					m_Log.Warn(oResult.errors.some(({message}) => message === 'service timeout') ? '[Twitch] Сервер GQL занят' : '[Twitch] В ответе GQL есть неизвестные ошибки');
 				}
-				return оРезультат;
+				return oResult;
 			});
 		});
 	}
-	function ИзменитьПодпискуЗрителяНаКанал(чПодписка) {
-		Проверить(_сИдКанала && _сИдЗрителя && _сТокенЗрителя);
-		Проверить(_сИдКанала !== _сИдЗрителя);
-		switch (чПодписка) {
-		  case ПОДПИСКА_НЕОФОРМЛЕНА:
-			неОтслеживатьКанал();
+	function ChangeSubscriptionViewerByChannel(nSubscription) {
+		Check(_sIdChannel && _sIdViewer && _sTokenViewer);
+		Check(_sIdChannel !== _sIdViewer);
+		switch (nSubscription) {
+		  case SUBSCRIPTION_UNSTYLED:
+			notMonitorChannel();
 			break;
 
-		  case ПОДПИСКА_НЕУВЕДОМЛЯТЬ:
-		  case ПОДПИСКА_УВЕДОМЛЯТЬ:
-			отслеживатьКанал(чПодписка);
+		  case SUBSCRIPTION_NOT_NOTIFY:
+		  case SUBSCRIPTION_NOTIFY:
+			monitorChannel(nSubscription);
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
 	}
-	function неОтслеживатьКанал() {
-		отправитьЗапросGql(null, `mutation($input: UnfollowUserInput!) {\n\t\t\t\tunfollowUser(input: $input) {\n\t\t\t\t\t__typename\n\t\t\t\t}\n\t\t\t}`, {
+	function notMonitorChannel() {
+		sendRequestGql(null, `mutation($input: UnfollowUserInput!) {\n\t\t\t\tunfollowUser(input: $input) {\n\t\t\t\t\t__typename\n\t\t\t\t}\n\t\t\t}`, {
 			input: {
-				targetID: _сИдКанала
+				targetID: _sIdChannel
 			}
-		}, true, true, true, 'не отслеживать канал').then(оРезультат => {
-			if (оРезультат.errors || !оРезультат.data || !оРезультат.data.unfollowUser) {
+		}, true, true, true, 'не отслеживать канал').then(oResult => {
+			if (oResult.errors || !oResult.data || !oResult.data.unfollowUser) {
 				throw 'Сервер не смог выполнить операцию';
 			}
-			м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-				чПодписка: ПОДПИСКА_НЕОФОРМЛЕНА
+			m_Event.PostEvent('twitch-receivedmetadataviewer', {
+				nSubscription: SUBSCRIPTION_UNSTYLED
 			});
-		}).catch(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось не отслеживать канал. ${пПричина}`);
-				м_Уведомление.ПоказатьЖопу();
-				м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-					чПодписка: ПОДПИСКА_НЕДОСТУПНА
+		}).catch(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось не отслеживать канал. ${vReason}`);
+				m_Notification.ShowRear();
+				m_Event.PostEvent('twitch-receivedmetadataviewer', {
+					nSubscription: SUBSCRIPTION_UNAVAILABLE
 				});
 			} else {
-				м_Отладка.ПойманоИсключение(пПричина);
+				m_Debug.CaughtException(vReason);
 			}
 		});
 	}
-	function отслеживатьКанал(чПодписка) {
-		отправитьЗапросGql(null, `mutation($input: FollowUserInput!) {
+	function monitorChannel(nSubscription) {
+		sendRequestGql(null, `mutation($input: FollowUserInput!) {
 				followUser(input: $input) {
 					error {
 						code
@@ -5602,89 +5602,89 @@ const м_Twitch = (() => {
 				}
 			}`, {
 			input: {
-				disableNotifications: чПодписка === ПОДПИСКА_НЕУВЕДОМЛЯТЬ,
-				targetID: _сИдКанала
+				disableNotifications: nSubscription === SUBSCRIPTION_NOT_NOTIFY,
+				targetID: _sIdChannel
 			}
-		}, true, true, true, 'отслеживать канал').then(оРезультат => {
-			if (оРезультат.errors || !оРезультат.data || !оРезультат.data.followUser || !оРезультат.data.followUser.follow || !оРезультат.data.followUser.follow.user || оРезультат.data.followUser.error) {
+		}, true, true, true, 'отслеживать канал').then(oResult => {
+			if (oResult.errors || !oResult.data || !oResult.data.followUser || !oResult.data.followUser.follow || !oResult.data.followUser.follow.user || oResult.data.followUser.error) {
 				throw 'Сервер не смог выполнить операцию';
 			}
-			м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-				чПодписка
+			m_Event.PostEvent('twitch-receivedmetadataviewer', {
+				nSubscription
 			});
-		}).catch(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось отслеживать канал. ${пПричина}`);
-				м_Уведомление.ПоказатьЖопу();
-				м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-					чПодписка: ПОДПИСКА_НЕДОСТУПНА
+		}).catch(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось отслеживать канал. ${vReason}`);
+				m_Notification.ShowRear();
+				m_Event.PostEvent('twitch-receivedmetadataviewer', {
+					nSubscription: SUBSCRIPTION_UNAVAILABLE
 				});
 			} else {
-				м_Отладка.ПойманоИсключение(пПричина);
+				m_Debug.CaughtException(vReason);
 			}
 		});
 	}
-	function этоРекламныйСегмент(сИмяСегмента) {
-		return сИмяСегмента !== '' && сИмяСегмента !== 'live';
+	function isAdSegment(sNameSegment) {
+		return sNameSegment !== '' && sNameSegment !== 'live';
 	}
-	let _оНужноОтправить = null;
-	function отправитьДанныеСлеженияЗаРекламой(оСписокСегментов) {
-		if (_оНужноОтправить !== null && (оСписокСегментов === null || _оНужноОтправить.сТокенРекламы !== оСписокСегментов.сТокенРекламы)) {
-			отправитьПросмотрРекламногоБлока(_оНужноОтправить);
-			_оНужноОтправить = null;
+	let _oShouldSend = null;
+	function sendDataWatchingInAds(oListSegments) {
+		if (_oShouldSend !== null && (oListSegments === null || _oShouldSend.sTokenAds !== oListSegments.sTokenAds)) {
+			sendViewAdBlock(_oShouldSend);
+			_oShouldSend = null;
 		}
-		if (_оНужноОтправить === null && оСписокСегментов !== null && оСписокСегментов.сТипРекламы) {
-			_оНужноОтправить = оСписокСегментов;
+		if (_oShouldSend === null && oListSegments !== null && oListSegments.sTypeAds) {
+			_oShouldSend = oListSegments;
 		}
 	}
-	function отправитьПросмотрРекламногоБлока(оСписокСегментов) {
-		Ждать(null, 3e3).then(() => {
-			return отправитьЗапросGql(null, объединитьЗапросыGql([ создатьСобытиеРекламы('video_ad_impression', оСписокСегментов), создатьСобытиеРекламы('video_ad_quartile_complete', оСписокСегментов, 1), создатьСобытиеРекламы('video_ad_quartile_complete', оСписокСегментов, 2), создатьСобытиеРекламы('video_ad_quartile_complete', оСписокСегментов, 3), создатьСобытиеРекламы('video_ad_quartile_complete', оСписокСегментов, 4), создатьСобытиеРекламы('video_ad_pod_complete', оСписокСегментов) ]), null, true, false, false, `${оСписокСегментов.сТипРекламы} ${оСписокСегментов.сТокенРекламы.slice(-10)}`);
-		}).then(моРезультаты => {
-			for (const оРезультат of моРезультаты) {
-				if (оРезультат.errors || !оРезультат.data || !оРезультат.data.recordAdEvent || оРезультат.data.recordAdEvent.error) {
-					throw `Сервер не смог выполнить операцию: ${м_Журнал.O(оРезультат)}`;
+	function sendViewAdBlock(oListSegments) {
+		Wait(null, 3e3).then(() => {
+			return sendRequestGql(null, mergeRequestsGql([ createEventAds('video_ad_impression', oListSegments), createEventAds('video_ad_quartile_complete', oListSegments, 1), createEventAds('video_ad_quartile_complete', oListSegments, 2), createEventAds('video_ad_quartile_complete', oListSegments, 3), createEventAds('video_ad_quartile_complete', oListSegments, 4), createEventAds('video_ad_pod_complete', oListSegments) ]), null, true, false, false, `${oListSegments.sTypeAds} ${oListSegments.sTokenAds.slice(-10)}`);
+		}).then(aoResults => {
+			for (const oResult of aoResults) {
+				if (oResult.errors || !oResult.data || !oResult.data.recordAdEvent || oResult.data.recordAdEvent.error) {
+					throw `Сервер не смог выполнить операцию: ${m_Log.O(oResult)}`;
 				}
 			}
-		}).catch(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось отправить данные слежения за рекламой. ${пПричина}`);
+		}).catch(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось отправить данные слежения за рекламой. ${vReason}`);
 			} else {
-				м_Отладка.ПойманоИсключение(пПричина);
+				m_Debug.CaughtException(vReason);
 			}
 		});
 	}
-	function создатьСобытиеРекламы(сИмяСобытия, оСписокСегментов, чНомерКвартеля) {
-		const оДетали = {
+	function createEventAds(sNameEvent, oListSegments, nNumberQuartile) {
+		const oDetails = {
 			stitched: true,
 			player_mute: true,
 			player_volume: .5,
 			visible: true,
-			roll_type: оСписокСегментов.сТипРекламы.toLowerCase()
+			roll_type: oListSegments.sTypeAds.toLowerCase()
 		};
-		switch (сИмяСобытия) {
+		switch (sNameEvent) {
 		  case 'video_ad_quartile_complete':
-			оДетали.quartile = чНомерКвартеля;
+			oDetails.quartile = nNumberQuartile;
 
 		  case 'video_ad_impression':
-			оДетали.total_ads = оСписокСегментов.кРоликов;
-			оДетали.ad_position = оСписокСегментов.чНомерРолика + 1;
-			оДетали.duration = Math.round(оСписокСегментов.чПродолжительностьРолика);
-			оДетали.ad_id = оСписокСегментов.сИдРолика1;
-			оДетали.creative_id = оСписокСегментов.сИдРолика2;
-			оДетали.line_item_id = оСписокСегментов.сИдРолика3;
-			оДетали.order_id = оСписокСегментов.сИдРолика4;
+			oDetails.total_ads = oListSegments.cRolls;
+			oDetails.ad_position = oListSegments.nNumberRoll + 1;
+			oDetails.duration = Math.round(oListSegments.nSpanRoll);
+			oDetails.ad_id = oListSegments.sIdRoll1;
+			oDetails.creative_id = oListSegments.sIdRoll2;
+			oDetails.line_item_id = oListSegments.sIdRoll3;
+			oDetails.order_id = oListSegments.sIdRoll4;
 			break;
 
 		  case 'video_ad_pod_complete':
-			оДетали.ad_session_id = оСписокСегментов.сИдРолика5;
-			оДетали.format_name = оСписокСегментов.сИдРолика6;
+			oDetails.ad_session_id = oListSegments.sIdRoll5;
+			oDetails.format_name = oListSegments.sIdRoll6;
 			break;
 
 		  default:
-			Проверить(false);
+			Check(false);
 		}
-		return создатьТелоЗапросаGql(`mutation($input: RecordAdEventInput!) {
+		return createBodyRequestGql(`mutation($input: RecordAdEventInput!) {
 				recordAdEvent(input: $input) {
 					error {
 						code
@@ -5692,24 +5692,24 @@ const м_Twitch = (() => {
 				}
 			}`, {
 			input: {
-				eventName: сИмяСобытия,
-				eventPayload: JSON.stringify(оДетали),
-				radToken: оСписокСегментов.сТокенРекламы
+				eventName: sNameEvent,
+				eventPayload: JSON.stringify(oDetails),
+				radToken: oListSegments.sTokenAds
 			}
 		});
 	}
-	ПолучитьАбсолютныйАдресСпискаВариантов._чПротухнетПосле = -1;
-	ПолучитьАбсолютныйАдресСпискаВариантов._сАдрес = '';
-	function ПолучитьАбсолютныйАдресСпискаВариантов(оОтменаОбещания, лБезHttps, лБезРекламы) {
-		const ТОКЕН_ПРОТУХНЕТ_ЧЕРЕЗ = 15 * 60 * 1e3;
-		if (!лБезРекламы) {
-			const чПротухнетЧерез = ПолучитьАбсолютныйАдресСпискаВариантов._чПротухнетПосле - performance.now();
-			if (чПротухнетЧерез > 0) {
-				м_Журнал.Вот(`[Twitch] До протухания токена трансляции осталось ${м_Журнал.F0(чПротухнетЧерез / 1e3)}с`);
-				return Promise.resolve(`${ПолучитьАбсолютныйАдресСпискаВариантов._сАдрес}&p=${Math.floor(Math.random() * 9999999)}`);
+	GetAbsoluteUrlListVariants._nExpiresAfter = -1;
+	GetAbsoluteUrlListVariants._sUrl = '';
+	function GetAbsoluteUrlListVariants(oCancelPromise, bWithoutHttps, bNoAds) {
+		const TOKEN_EXPIRES_VIA = 15 * 60 * 1e3;
+		if (!bNoAds) {
+			const nExpiresVia = GetAbsoluteUrlListVariants._nExpiresAfter - performance.now();
+			if (nExpiresVia > 0) {
+				m_Log.Info(`[Twitch] До протухания токена трансляции осталось ${m_Log.F0(nExpiresVia / 1e3)}str`);
+				return Promise.resolve(`${GetAbsoluteUrlListVariants._sUrl}&p=${Math.floor(Math.random() * 9999999)}`);
 			}
 		}
-		return отправитьЗапросGql(оОтменаОбещания, `query(
+		return sendRequestGql(oCancelPromise, `query(
 				$login: String!
 				$playerType: String!
 				$disableHTTPS: Boolean!
@@ -5727,79 +5727,79 @@ const м_Twitch = (() => {
 					signature
 				}
 			}`, {
-			login: _сКодКанала,
-			playerType: лБезРекламы ? 'picture-by-picture' : 'site',
-			disableHTTPS: лБезHttps
-		}, true, false, true, `токен трансляции ${+лБезРекламы}`).then(оРезультат => {
-			const сТокен = цепочка(оРезультат.data, 'streamPlaybackAccessToken', 'value');
-			const сПодпись = цепочка(оРезультат.data, 'streamPlaybackAccessToken', 'signature');
-			м_Отладка.сохранитьТокенТрансляции(`ИдУстройства=${_сИдУстройства} ТокенЗрителя=${Boolean(_сТокенЗрителя)}\n${сТокен}`, лБезРекламы);
-			if (!ЭтоНепустаяСтрока(сТокен) || !ЭтоНепустаяСтрока(сПодпись)) {
-				if (оРезультат.errors) {
+			login: _sCodeChannel,
+			playerType: bNoAds ? 'picture-by-picture' : 'site',
+			disableHTTPS: bWithoutHttps
+		}, true, false, true, `токен трансляции ${+bNoAds}`).then(oResult => {
+			const sToken = chain(oResult.data, 'streamPlaybackAccessToken', 'value');
+			const sSignature = chain(oResult.data, 'streamPlaybackAccessToken', 'signature');
+			m_Debug.saveTokenBroadcast(`IdDevice=${_sIdDevice} ТокенЗрителя=${Boolean(_sTokenViewer)}\n${sToken}`, bNoAds);
+			if (!IsNonEmptyString(sToken) || !IsNonEmptyString(sSignature)) {
+				if (oResult.errors) {
 					throw 'Сервер не смог выполнить операцию';
 				}
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0203');
+				m_Debug.FinishWorkAndShowMessage('J0203');
 			}
-			const оТокен = JSON.parse(сТокен);
-			Проверить(оТокен.channel === _сКодКанала);
-			if (оТокен.ci_gb) {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0217');
+			const oToken = JSON.parse(sToken);
+			Check(oToken.channel === _sCodeChannel);
+			if (oToken.ci_gb) {
+				m_Debug.FinishWorkAndShowMessage('J0217');
 			}
-			if (_сИдКанала === '') {
-				Проверить(оТокен.channel_id);
-				_сИдКанала = String(оТокен.channel_id);
-				setTimeout(ДобавитьОбработчикИсключений(обновитьМетаданныеЗрителяИКанала));
+			if (_sIdChannel === '') {
+				Check(oToken.channel_id);
+				_sIdChannel = String(oToken.channel_id);
+				setTimeout(AddHandlerExceptions(updateMetadataViewerAndChannel));
 			} else {
-				Проверить(_сИдКанала === String(оТокен.channel_id));
+				Check(_sIdChannel === String(oToken.channel_id));
 			}
-			let сАдрес = `${лБезHttps ? 'http' : 'https'}://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(_сКодКанала)}.m3u8` + '?allow_audio_only=true' + '&allow_source=true' + '&cdm=wv' + '&platform=web' + '&player_backend=mediaplayer' + '&reassignments_supported=true' + '&supported_codecs=' + получитьПоддерживаемыеКодеки() + '&transcode_mode=cbr_v1' + `&token=${encodeURIComponent(сТокен)}` + `&sig=${encodeURIComponent(сПодпись)}`;
-			if (!лБезРекламы) {
-				_playSessionId = создатьУникальныйИдентификатор(32);
-				сАдрес += `&play_session_id=${_playSessionId}`;
-				ПолучитьАбсолютныйАдресСпискаВариантов._сАдрес = сАдрес;
-				ПолучитьАбсолютныйАдресСпискаВариантов._чПротухнетПосле = performance.now() + ТОКЕН_ПРОТУХНЕТ_ЧЕРЕЗ;
+			let sUrl = `${bWithoutHttps ? 'http' : 'https'}://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(_sCodeChannel)}.m3u8` + '?allow_audio_only=true' + '&allow_source=true' + '&cdm=wv' + '&platform=web' + '&player_backend=mediaplayer' + '&reassignments_supported=true' + '&supported_codecs=' + getSupportedCodecs() + '&transcode_mode=cbr_v1' + `&token=${encodeURIComponent(sToken)}` + `&sig=${encodeURIComponent(sSignature)}`;
+			if (!bNoAds) {
+				_playSessionId = createUniqueIdentifier(32);
+				sUrl += `&play_session_id=${_playSessionId}`;
+				GetAbsoluteUrlListVariants._sUrl = sUrl;
+				GetAbsoluteUrlListVariants._nExpiresAfter = performance.now() + TOKEN_EXPIRES_VIA;
 			}
-			return сАдрес;
+			return sUrl;
 		});
 	}
-	function получитьПоддерживаемыеКодеки() {
+	function getSupportedCodecs() {
 		// Ask Twitch for AV1/HEVC (used for 1440p and Enhanced Broadcasting) only if this browser can play them through MSE.
-		if (!получитьПоддерживаемыеКодеки._сКодеки) {
-			const мсКодеки = [];
-			const лПоддерживается = сКодек => {
+		if (!getSupportedCodecs._sCodecs) {
+			const asCodecs = [];
+			const bSupported = sCodec => {
 				try {
-					return MediaSource.isTypeSupported(`video/mp4;codecs="${сКодек}"`);
-				} catch (пИсключение) {
+					return MediaSource.isTypeSupported(`video/mp4;codecs="${sCodec}"`);
+				} catch (vException) {
 					return false;
 				}
 			};
-			if (лПоддерживается('av01.0.08M.08')) {
-				мсКодеки.push('av1');
+			if (bSupported('av01.0.08M.08')) {
+				asCodecs.push('av1');
 			}
-			if (лПоддерживается('hvc1.1.6.L120.90') || лПоддерживается('hev1.1.6.L120.90')) {
-				мсКодеки.push('h265');
+			if (bSupported('hvc1.1.6.L120.90') || bSupported('hev1.1.6.L120.90')) {
+				asCodecs.push('h265');
 			}
-			мсКодеки.push('h264');
-			получитьПоддерживаемыеКодеки._сКодеки = мсКодеки.join(',');
-			м_Журнал.Окак(`[Twitch] Поддерживаемые кодеки: ${получитьПоддерживаемыеКодеки._сКодеки}`);
+			asCodecs.push('h264');
+			getSupportedCodecs._sCodecs = asCodecs.join(',');
+			m_Log.Notice(`[Twitch] Поддерживаемые кодеки: ${getSupportedCodecs._sCodecs}`);
 		}
-		return получитьПоддерживаемыеКодеки._сКодеки;
+		return getSupportedCodecs._sCodecs;
 	}
-	function очиститьТокенGql() {
-		_сТокенGql = '';
-		удалитьПеченьку('tw5~gqltoken', 'https://www.twitch.tv/tw5~storage/').catch(м_Отладка.ПойманоИсключение);
+	function clearTokenGql() {
+		_sTokenGql = '';
+		removeCookie('tw5~gqltoken', 'https://www.twitch.tv/tw5~storage/').catch(m_Debug.CaughtException);
 	}
-	function получитьУникальныйИдентификаторУстройства() {
-		return '0000000000000000' + (м_Настройки.Получить('чСлучайноеЧисло') || .1).toFixed(16).slice(2);
+	function getUniqueIdentifierDevice() {
+		return '0000000000000000' + (m_Settings.Get('nRandomNum') || .1).toFixed(16).slice(2);
 	}
-	function разобратьПеченькуАвторизации(сПеченька) {
-		if (сПеченька) {
+	function parseCookieAuth(sCookie) {
+		if (sCookie) {
 			try {
-				const о = JSON.parse(decodeURIComponent(сПеченька));
-				Проверить(ЭтоОбъект(о) && ЭтоНепустаяСтрока(о.id) && ЭтоНепустаяСтрока(о.login) && ЭтоНепустаяСтрока(о.authToken));
-				return о;
+				const obj = JSON.parse(decodeURIComponent(sCookie));
+				Check(IsObject(obj) && IsNonEmptyString(obj.id) && IsNonEmptyString(obj.login) && IsNonEmptyString(obj.authToken));
+				return obj;
 			} catch (_) {}
-			м_Журнал.Ой(`[Twitch] Не удалось разобрать печеньку авторизации: ${сПеченька}`);
+			m_Log.Warn(`[Twitch] Не удалось разобрать печеньку авторизации: ${sCookie}`);
 		}
 		return {
 			id: '',
@@ -5808,72 +5808,72 @@ const м_Twitch = (() => {
 			displayName: ''
 		};
 	}
-	function разобратьПеченькуТокенаGql(сПеченька) {
-		if (сПеченька) {
+	function parseCookieTokenGql(sCookie) {
+		if (sCookie) {
 			try {
-				const о = JSON.parse(decodeURIComponent(сПеченька));
-				Проверить(ЭтоНепустаяСтрока(о.сТокен) && Number.isSafeInteger(о.чПротухнетПосле));
-				return [ о.сТокен, о.чПротухнетПосле ];
+				const obj = JSON.parse(decodeURIComponent(sCookie));
+				Check(IsNonEmptyString(obj.sToken) && Number.isSafeInteger(obj.nExpiresAfter));
+				return [ obj.sToken, obj.nExpiresAfter ];
 			} catch (_) {
-				м_Журнал.Ой(`[Twitch] Не удалось разобрать печеньку токена GQL: ${сПеченька}`);
+				m_Log.Warn(`[Twitch] Не удалось разобрать печеньку токена GQL: ${sCookie}`);
 			}
 		}
 		return [ '', 0 ];
 	}
-	function разобратьПеченьку(чДействие, {name, domain, path, value}) {
-		if (чДействие === 3 || typeof value != 'string') {
+	function parseCookie(nAction, {name, domain, path, value}) {
+		if (nAction === 3 || typeof value != 'string') {
 			value = '';
 		}
 		switch (name) {
 		  case 'twilight-user':
 			if (domain === '.twitch.tv' && path === '/') {
-				const {id, login, authToken, displayName} = разобратьПеченькуАвторизации(value);
-				if (чДействие !== 1 && (_сИдЗрителя !== id || _сКодЗрителя !== login || _сТокенЗрителя !== authToken)) {
-					м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0222');
+				const {id, login, authToken, displayName} = parseCookieAuth(value);
+				if (nAction !== 1 && (_sIdViewer !== id || _sCodeViewer !== login || _sTokenViewer !== authToken)) {
+					m_Debug.FinishWorkAndShowMessage('J0222');
 				}
-				_сИдЗрителя = id;
-				_сКодЗрителя = login;
-				_сТокенЗрителя = authToken;
-				_сИмяЗрителя = ЭтоНепустаяСтрока(displayName) ? displayName : login;
+				_sIdViewer = id;
+				_sCodeViewer = login;
+				_sTokenViewer = authToken;
+				_sNameViewer = IsNonEmptyString(displayName) ? displayName : login;
 			}
 			break;
 
 		  case 'unique_id':
-			if (domain === '.twitch.tv' && path === '/' && чДействие === 1 && _сИдУстройства === '') {
-				_сИдУстройства = value;
+			if (domain === '.twitch.tv' && path === '/' && nAction === 1 && _sIdDevice === '') {
+				_sIdDevice = value;
 			}
 			break;
 
 		  case 'tw5~gqltoken':
 			if (domain === 'www.twitch.tv' && path === '/tw5~storage/') {
-				[_сТокенGql, _чТокенGqlПротухнетПосле] = разобратьПеченькуТокенаGql(value);
-				if (получитьТокенGql.фИзменилсяТокенGql) {
-					получитьТокенGql.фИзменилсяТокенGql();
+				[_sTokenGql, _nTokenGqlExpiresAfter] = parseCookieTokenGql(value);
+				if (getTokenGql.fnChangedTokenGql) {
+					getTokenGql.fnChangedTokenGql();
 				}
 			}
 		}
 	}
-	function запустить(сКодКанала) {
-		Проверить(ЭтоНепустаяСтрока(сКодКанала));
-		_сКодКанала = сКодКанала;
-		return получитьВсеПеченьки('https://www.twitch.tv/tw5~storage/').then(моПеченьки => {
-			for (const оПеченька of моПеченьки) {
-				разобратьПеченьку(1, оПеченька);
+	function launch(sCodeChannel) {
+		Check(IsNonEmptyString(sCodeChannel));
+		_sCodeChannel = sCodeChannel;
+		return getAllCookies('https://www.twitch.tv/tw5~storage/').then(aoCookies => {
+			for (const oCookie of aoCookies) {
+				parseCookie(1, oCookie);
 			}
-			if (_сИдУстройства === '') {
-				м_Журнал.Ой('[Twitch] Не найден идентификатор устройства');
-				_сИдУстройства = получитьУникальныйИдентификаторУстройства();
+			if (_sIdDevice === '') {
+				m_Log.Warn('[Twitch] Не найден идентификатор устройства');
+				_sIdDevice = getUniqueIdentifierDevice();
 			}
-			chrome.cookies.onChanged.addListener(ДобавитьОбработчикИсключений(({removed, cause, cookie}) => {
+			chrome.cookies.onChanged.addListener(AddHandlerExceptions(({removed, cause, cookie}) => {
 				if (!(removed && cause === 'overwrite')) {
-					разобратьПеченьку(removed ? 3 : 2, cookie);
+					parseCookie(removed ? 3 : 2, cookie);
 				}
 			}));
 		});
 	}
-	function обновитьМетаданныеЗрителяИКанала() {
-		Проверить(_сИдКанала);
-		отправитьЗапросGql(null, `query($login: String!, $skip: Boolean!) {
+	function updateMetadataViewerAndChannel() {
+		Check(_sIdChannel);
+		sendRequestGql(null, `query($login: String!, $skip: Boolean!) {
 				user(login: $login) {
 					broadcastSettings {
 						language
@@ -5901,63 +5901,63 @@ const м_Twitch = (() => {
 					}
 				}
 			}`, {
-			login: _сКодКанала,
-			skip: _сКодКанала === _сКодЗрителя
-		}, true, false, true, 'метаданные канала').then(оРезультат => {
-			if (!оРезультат.data) {
+			login: _sCodeChannel,
+			skip: _sCodeChannel === _sCodeViewer
+		}, true, false, true, 'метаданные канала').then(oResult => {
+			if (!oResult.data) {
 				throw 'В ответе сервера нет метаданных';
 			}
-			const oUser = оРезультат.data.user;
+			const oUser = oResult.data.user;
 			if (!oUser) {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0203');
+				m_Debug.FinishWorkAndShowMessage('J0203');
 			}
-			Проверить(oUser.id === _сИдКанала);
-			const сКодЯзыка = цепочка(oUser.broadcastSettings, 'language');
-			const моКоманды = [];
+			Check(oUser.id === _sIdChannel);
+			const sCodeLanguage = chain(oUser.broadcastSettings, 'language');
+			const aoTeam = [];
 			if (oUser.primaryTeam) {
-				моКоманды.push({
-					сАдрес: получитьАдресКоманды(oUser.primaryTeam.name),
-					сИмя: oUser.primaryTeam.displayName || oUser.primaryTeam.name
+				aoTeam.push({
+					sUrl: getUrlTeam(oUser.primaryTeam.name),
+					sName: oUser.primaryTeam.displayName || oUser.primaryTeam.name
 				});
 			}
-			const чПодписка = !цепочка(oUser.self, 'canFollow') ? ПОДПИСКА_НЕДОСТУПНА : !oUser.self.follower ? ПОДПИСКА_НЕОФОРМЛЕНА : oUser.self.follower.disableNotifications ? ПОДПИСКА_НЕУВЕДОМЛЯТЬ : ПОДПИСКА_УВЕДОМЛЯТЬ;
-			м_События.ПослатьСобытие('twitch-полученыметаданныеканала', {
-				сИмя: oUser.displayName || _сКодКанала,
-				сАватар: oUser.profileImageURL || 'player.svg#svg-missingavatar',
-				сОписание: oUser.description,
-				сКодЯзыка: сКодЯзыка && сКодЯзыка !== 'OTHER' ? сКодЯзыка : null,
-				кПодписчиков: цепочка(oUser.followers, 'totalCount'),
-				чКаналСоздан: Date.parse(oUser.createdAt),
-				моКоманды
+			const nSubscription = !chain(oUser.self, 'canFollow') ? SUBSCRIPTION_UNAVAILABLE : !oUser.self.follower ? SUBSCRIPTION_UNSTYLED : oUser.self.follower.disableNotifications ? SUBSCRIPTION_NOT_NOTIFY : SUBSCRIPTION_NOTIFY;
+			m_Event.PostEvent('twitch-receivedmetadatachannel', {
+				sName: oUser.displayName || _sCodeChannel,
+				sAvatar: oUser.profileImageURL || 'player.svg#svg-missingavatar',
+				sDescription: oUser.description,
+				sCodeLanguage: sCodeLanguage && sCodeLanguage !== 'OTHER' ? sCodeLanguage : null,
+				cSubscribers: chain(oUser.followers, 'totalCount'),
+				nChannelCreated: Date.parse(oUser.createdAt),
+				aoTeam
 			});
-			м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-				сИмя: _сИмяЗрителя,
-				чПодписка
+			m_Event.PostEvent('twitch-receivedmetadataviewer', {
+				sName: _sNameViewer,
+				nSubscription
 			});
-		}).catch(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось получить метаданные канала. ${пПричина}`);
-				м_События.ПослатьСобытие('twitch-полученыметаданныеканала', {
-					сИмя: _сКодКанала,
-					сАватар: 'player.svg#svg-missingavatar',
-					сКодЯзыка: null,
-					кПодписчиков: null,
-					чКаналСоздан: null
+		}).catch(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось получить метаданные канала. ${vReason}`);
+				m_Event.PostEvent('twitch-receivedmetadatachannel', {
+					sName: _sCodeChannel,
+					sAvatar: 'player.svg#svg-missingavatar',
+					sCodeLanguage: null,
+					cSubscribers: null,
+					nChannelCreated: null
 				});
-				м_События.ПослатьСобытие('twitch-полученыметаданныезрителя', {
-					сИмя: _сИмяЗрителя,
-					чПодписка: ПОДПИСКА_НЕДОСТУПНА
+				m_Event.PostEvent('twitch-receivedmetadataviewer', {
+					sName: _sNameViewer,
+					nSubscription: SUBSCRIPTION_UNAVAILABLE
 				});
 			} else {
-				м_Отладка.ПойманоИсключение(пПричина);
+				m_Debug.CaughtException(vReason);
 			}
 		});
 	}
-	function ОбновитьМетаданныеТрансляции(оОтменаОбещания, чЧерез) {
-		Проверить(_сИдКанала);
-		м_Журнал.Вот(`[Twitch] Загрузка метаданных трансляции начнется через ${м_Журнал.F0(чЧерез)}мс`);
-		Ждать(оОтменаОбещания, чЧерез).then(() => {
-			return отправитьЗапросGql(оОтменаОбещания, `query($id: ID!, $all: Boolean!) {
+	function UpdateMetadataBroadcast(oCancelPromise, nVia) {
+		Check(_sIdChannel);
+		m_Log.Info(`[Twitch] Загрузка метаданных трансляции начнется через ${m_Log.F0(nVia)}мс`);
+		Wait(oCancelPromise, nVia).then(() => {
+			return sendRequestGql(oCancelPromise, `query($id: ID!, $all: Boolean!) {
 					user(id: $id) {
 						broadcastSettings {
 							game {
@@ -5978,90 +5978,90 @@ const м_Twitch = (() => {
 						}
 					}
 				}`, {
-				id: _сИдКанала,
-				all: _сИдТрансляции === ''
+				id: _sIdChannel,
+				all: _sIdBroadcast === ''
 			}, false, false, true, 'метаданные трансляции');
-		}).then(оРезультат => {
-			const oUser = цепочка(оРезультат.data, 'user');
-			const сКодКанала = цепочка(oUser, 'login');
-			if (сКодКанала !== _сКодКанала && ЭтоНепустаяСтрока(сКодКанала)) {
-				м_Журнал.Ой(`[Twitch] Новый код канала ${сКодКанала}`);
-				location.replace(`?channel=${encodeURIComponent(сКодКанала)}`);
+		}).then(oResult => {
+			const oUser = chain(oResult.data, 'user');
+			const sCodeChannel = chain(oUser, 'login');
+			if (sCodeChannel !== _sCodeChannel && IsNonEmptyString(sCodeChannel)) {
+				m_Log.Warn(`[Twitch] Новый код канала ${sCodeChannel}`);
+				location.replace(`?channel=${encodeURIComponent(sCodeChannel)}`);
 				return;
 			}
-			const оМетаданные = {
-				кЗрителей: цепочка(oUser, 'stream', 'viewersCount')
+			const oMetadata = {
+				cViewers: chain(oUser, 'stream', 'viewersCount')
 			};
-			const сИдТрансляции = цепочка(oUser, 'stream', 'id');
-			if (_сИдТрансляции === '' && ЭтоНепустаяСтрока(сИдТрансляции)) {
-				м_Журнал.Окак(`[Twitch] Идентификатор трансляции ${сИдТрансляции}`);
-				_сИдТрансляции = сИдТрансляции;
-				начатьСлежениеЗаПросмотром();
-				const сИдЗаписи = цепочка(oUser, 'stream', 'archiveVideo', 'id');
-				_сАдресЗаписи = ЭтоНепустаяСтрока(сИдЗаписи) ? ПолучитьАдресЗаписи(сИдЗаписи) : '';
-				const сТипТрансляции = цепочка(oUser, 'stream', 'type');
-				оМетаданные.сТипТрансляции = сТипТрансляции === 'live' ? 'прямая' : сТипТрансляции === 'rerun' ? 'повтор' : null;
+			const sIdBroadcast = chain(oUser, 'stream', 'id');
+			if (_sIdBroadcast === '' && IsNonEmptyString(sIdBroadcast)) {
+				m_Log.Notice(`[Twitch] Идентификатор трансляции ${sIdBroadcast}`);
+				_sIdBroadcast = sIdBroadcast;
+				beginWatchingInView();
+				const sIdRecords = chain(oUser, 'stream', 'archiveVideo', 'id');
+				_sUrlRecords = IsNonEmptyString(sIdRecords) ? GetUrlRecords(sIdRecords) : '';
+				const sTypeBroadcast = chain(oUser, 'stream', 'type');
+				oMetadata.sTypeBroadcast = sTypeBroadcast === 'live' ? 'livestream' : sTypeBroadcast === 'rerun' ? 'replay' : null;
 			}
-			if (_сИдТрансляции === '' || _сИдТрансляции === сИдТрансляции) {
-				const сНазваниеТрансляции = цепочка(oUser, 'broadcastSettings', 'title');
-				if (typeof сНазваниеТрансляции == 'string') {
-					оМетаданные.сНазваниеТрансляции = сНазваниеТрансляции.trim() || Текст('J0103');
+			if (_sIdBroadcast === '' || _sIdBroadcast === sIdBroadcast) {
+				const sTitleBroadcast = chain(oUser, 'broadcastSettings', 'title');
+				if (typeof sTitleBroadcast == 'string') {
+					oMetadata.sTitleBroadcast = sTitleBroadcast.trim() || Text('J0103');
 				}
-				оМетаданные.сНазваниеИгры = цепочка(oUser, 'broadcastSettings', 'game', 'displayName');
-				const сАдресИгры = цепочка(oUser, 'broadcastSettings', 'game', 'slug');
-				if (сАдресИгры) {
-					оМетаданные.сАдресИгры = получитьАдресКатегории(сАдресИгры);
+				oMetadata.sTitleGame = chain(oUser, 'broadcastSettings', 'game', 'displayName');
+				const sUrlGame = chain(oUser, 'broadcastSettings', 'game', 'slug');
+				if (sUrlGame) {
+					oMetadata.sUrlGame = getUrlCategory(sUrlGame);
 				}
-				оМетаданные.чДлительностьТрансляции = performance.now() + г_чТочноеВремя - Date.parse(цепочка(oUser, 'stream', 'createdAt'));
+				oMetadata.nDurationBroadcast = performance.now() + g_nExactTime - Date.parse(chain(oUser, 'stream', 'createdAt'));
 			}
-			м_События.ПослатьСобытие('twitch-полученыметаданныетрансляции', оМетаданные);
-			ОбновитьМетаданныеТрансляции(оОтменаОбещания, ИНТЕРВАЛ_ОБНОВЛЕНИЯ_МЕТАДАННЫХ_ТРАНСЛЯЦИИ);
-		}).catch(ДобавитьОбработчикИсключений(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось загрузить метаданные трансляции. ${пПричина}`);
-				ОбновитьМетаданныеТрансляции(оОтменаОбещания, ИНТЕРВАЛ_ОБНОВЛЕНИЯ_МЕТАДАННЫХ_ТРАНСЛЯЦИИ / 2);
-			} else if (пПричина === ОтменаОбещания.ПРИЧИНА) {
-				м_Журнал.Вот('[Twitch] Отменено обновление метаданных трансляции');
+			m_Event.PostEvent('twitch-receivedmetadatabroadcast', oMetadata);
+			UpdateMetadataBroadcast(oCancelPromise, INTERVAL_UPDATE_METADATA_BROADCAST);
+		}).catch(AddHandlerExceptions(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось загрузить метаданные трансляции. ${vReason}`);
+				UpdateMetadataBroadcast(oCancelPromise, INTERVAL_UPDATE_METADATA_BROADCAST / 2);
+			} else if (vReason === CancelPromise.REASON) {
+				m_Log.Info('[Twitch] Отменено обновление метаданных трансляции');
 			} else {
-				throw пПричина;
+				throw vReason;
 			}
 		}));
 	}
-	function НачатьСборМетаданныхТрансляции() {
-		_сИдТрансляции = _сАдресЗаписи = '';
-		Проверить(!_оОтменаОбновленияМетаданных);
-		_оОтменаОбновленияМетаданных = new ОтменаОбещания();
-		ОбновитьМетаданныеТрансляции(_оОтменаОбновленияМетаданных, 0);
+	function BeginCollectMetadataBroadcast() {
+		_sIdBroadcast = _sUrlRecords = '';
+		Check(!_oCancelUpdateMetadata);
+		_oCancelUpdateMetadata = new CancelPromise();
+		UpdateMetadataBroadcast(_oCancelUpdateMetadata, 0);
 	}
-	function ЗавершитьСборМетаданныхТрансляции(лТрансляцияЗавершена) {
-		if (лТрансляцияЗавершена) {
-			_сИдТрансляции = '';
+	function FinishCollectMetadataBroadcast(bBroadcastFinished) {
+		if (bBroadcastFinished) {
+			_sIdBroadcast = '';
 		}
-		if (_оОтменаОбновленияМетаданных) {
-			м_Журнал.Вот(`[Twitch] Отменяю цепочку обновления метаданных трансляции ТрансляцияЗавершена=${лТрансляцияЗавершена}`);
-			_оОтменаОбновленияМетаданных.Отменить();
-			_оОтменаОбновленияМетаданных = null;
+		if (_oCancelUpdateMetadata) {
+			m_Log.Info(`[Twitch] Отменяю цепочку обновления метаданных трансляции ТрансляцияЗавершена=${bBroadcastFinished}`);
+			_oCancelUpdateMetadata.Cancel();
+			_oCancelUpdateMetadata = null;
 		}
-		завершитьСлежениеЗаПросмотром();
+		finishWatchingInView();
 	}
-	function начатьСлежениеЗаПросмотром() {
-		if (_сИдЗрителя !== '') {
-			м_Журнал.Вот('[Twitch] Начинаю слежение за просмотром');
-			Проверить(_чТаймерСлеженияЗаПросмотром === 0);
-			_чТаймерСлеженияЗаПросмотром = setInterval(отправитьДанныеСлеженияЗаПросмотром, ИНТЕРВАЛ_СЛЕЖЕНИЯ_ЗА_ПРОСМОТРОМ);
-			отправитьДанныеСлеженияЗаПросмотром();
-		}
-	}
-	function завершитьСлежениеЗаПросмотром() {
-		if (_чТаймерСлеженияЗаПросмотром !== 0) {
-			м_Журнал.Вот('[Twitch] Завершаю слежение за просмотром');
-			clearInterval(_чТаймерСлеженияЗаПросмотром);
-			_чТаймерСлеженияЗаПросмотром = 0;
+	function beginWatchingInView() {
+		if (_sIdViewer !== '') {
+			m_Log.Info('[Twitch] Начинаю слежение за просмотром');
+			Check(_nTimerWatchingInView === 0);
+			_nTimerWatchingInView = setInterval(sendDataWatchingInView, INTERVAL_WATCHING_IN_VIEW);
+			sendDataWatchingInView();
 		}
 	}
-	const отправитьДанныеСлеженияЗаПросмотром = ДобавитьОбработчикИсключений(() => {
-		Проверить(_сИдТрансляции && _сИдКанала && _playSessionId && _сИдЗрителя);
-		отправитьЗапросGql(null, `mutation($input: SendSpadeEventsInput!) {
+	function finishWatchingInView() {
+		if (_nTimerWatchingInView !== 0) {
+			m_Log.Info('[Twitch] Завершаю слежение за просмотром');
+			clearInterval(_nTimerWatchingInView);
+			_nTimerWatchingInView = 0;
+		}
+	}
+	const sendDataWatchingInView = AddHandlerExceptions(() => {
+		Check(_sIdBroadcast && _sIdChannel && _playSessionId && _sIdViewer);
+		sendRequestGql(null, `mutation($input: SendSpadeEventsInput!) {
 				sendSpadeEvents(input: $input) {
 					statusCode
 				}
@@ -6072,60 +6072,60 @@ const м_Twitch = (() => {
 				data: JSON.stringify([ {
 					event: 'minute-watched',
 					properties: {
-						broadcast_id: _сИдТрансляции,
-						channel_id: _сИдКанала,
+						broadcast_id: _sIdBroadcast,
+						channel_id: _sIdChannel,
 						live: true,
 						player: 'site',
 						play_session_id: _playSessionId,
-						user_id: _сИдЗрителя
+						user_id: _sIdViewer
 					}
 				} ])
 			}
-		}, false, false, true, 'слежение за просмотром', ИНТЕРВАЛ_СЛЕЖЕНИЯ_ЗА_ПРОСМОТРОМ / 2).then(оРезультат => {
-			if (цепочка(оРезультат.data, 'sendSpadeEvents', 'statusCode') !== 204) {
+		}, false, false, true, 'слежение за просмотром', INTERVAL_WATCHING_IN_VIEW / 2).then(oResult => {
+			if (chain(oResult.data, 'sendSpadeEvents', 'statusCode') !== 204) {
 				throw 'Сервер вернул неизвестный код';
 			}
-		}).catch(пПричина => {
-			if (typeof пПричина == 'string') {
-				м_Журнал.Ой(`[Twitch] Не удалось отправить данные слежения за просмотром. ${пПричина}`);
+		}).catch(vReason => {
+			if (typeof vReason == 'string') {
+				m_Log.Warn(`[Twitch] Не удалось отправить данные слежения за просмотром. ${vReason}`);
 			} else {
-				м_Отладка.ПойманоИсключение(пПричина);
+				m_Debug.CaughtException(vReason);
 			}
 		});
 	});
-	function ПолучитьАдресЗаписиДляТекущейПозиции() {
-		if (_сАдресЗаписи === '') {
-			м_Журнал.Ой('[Twitch] Адрес записи не известен');
+	function GetUrlRecordsForCurrentPosition() {
+		if (_sUrlRecords === '') {
+			m_Log.Warn('[Twitch] Адрес записи не известен');
 			return '';
 		}
-		const чПозиция = м_Проигрыватель.ПолучитьПозициюВоспроизведенияТрансляции(false);
-		if (чПозиция === -1) {
-			м_Журнал.Вот('[Twitch] Адрес записи создан без позиции воспроизведения');
-			return _сАдресЗаписи;
+		const nPosition = m_Player.GetPositionPlaybackBroadcast(false);
+		if (nPosition === -1) {
+			m_Log.Info('[Twitch] Адрес записи создан без позиции воспроизведения');
+			return _sUrlRecords;
 		}
-		return `${_сАдресЗаписи}?t=${Math.floor(чПозиция / 60 / 60)}h${Math.floor(чПозиция / 60 % 60)}m${Math.floor(чПозиция % 60)}s`;
+		return `${_sUrlRecords}?t=${Math.floor(nPosition / 60 / 60)}h${Math.floor(nPosition / 60 % 60)}m${Math.floor(nPosition % 60)}s`;
 	}
-	function СоздатьКлип() {
-		const чПозиция = м_Проигрыватель.ПолучитьПозициюВоспроизведенияТрансляции(true);
-		if (_сИдТрансляции === '' || чПозиция <= 0) {
-			м_Журнал.Ой(`[Twitch] Недостаточно данных для создания клипа ИдТрансляции=${_сИдТрансляции} Позиция=${чПозиция}`);
-			м_Уведомление.ПоказатьЖопу();
+	function CreateClip() {
+		const nPosition = m_Player.GetPositionPlaybackBroadcast(true);
+		if (_sIdBroadcast === '' || nPosition <= 0) {
+			m_Log.Warn(`[Twitch] Недостаточно данных для создания клипа ИдТрансляции=${_sIdBroadcast} Позиция=${nPosition}`);
+			m_Notification.ShowRear();
 		} else {
-			м_Журнал.Окак(`[Twitch] Создаю клип ИдТрансляции=${_сИдТрансляции} Позиция=${чПозиция} ИдЗрителя=${_сИдЗрителя}`);
-			м_Уведомление.Показать('svg-cut', false);
-			ОткрытьАдресВНовойВкладке(`https://clips.twitch.tv/create?${new URLSearchParams({
-				broadcastID: _сИдТрансляции,
-				broadcasterLogin: _сКодКанала,
-				offsetSeconds: Math.ceil(чПозиция)
+			m_Log.Notice(`[Twitch] Создаю клип ИдТрансляции=${_sIdBroadcast} Позиция=${nPosition} ИдЗрителя=${_sIdViewer}`);
+			m_Notification.Show('svg-cut', false);
+			OpenUrlInNewTab(`https://clips.twitch.tv/create?${new URLSearchParams({
+				broadcastID: _sIdBroadcast,
+				broadcasterLogin: _sCodeChannel,
+				offsetSeconds: Math.ceil(nPosition)
 			})}`);
 		}
 	}
-	function ПолучитьАбсолютныйАдресСпискаСегментов(сАбсолютныйАдресСпискаСегментов) {
-		return сАбсолютныйАдресСпискаСегментов;
+	function GetAbsoluteUrlListSegments(sAbsoluteUrlListSegments) {
+		return sAbsoluteUrlListSegments;
 	}
-	function сортироватьСписокВариантов(оСписокВариантов) {
-		оСписокВариантов.моВарианты.sort((оВариант1, оВариант2) => {
-			switch (оВариант1.сИдентификатор) {
+	function sortListVariants(oListVariants) {
+		oListVariants.aoVariants.sort((oVariant1, oVariant2) => {
+			switch (oVariant1.sIdentifier) {
 			  case 'chunked':
 				return -1;
 
@@ -6133,92 +6133,92 @@ const м_Twitch = (() => {
 				return 1;
 
 			  default:
-				return оВариант2.чБитрейт - оВариант1.чБитрейт;
+				return oVariant2.nBitrate - oVariant1.nBitrate;
 			}
 		});
-		return оСписокВариантов;
+		return oListVariants;
 	}
-	function открытьЧат() {
-		return ПолучитьАдресПанелиЧата();
+	function openChat() {
+		return GetUrlPanelChat();
 	}
-	function закрытьЧат() {}
+	function closeChat() {}
 	return {
-		этоРекламныйСегмент,
-		отправитьДанныеСлеженияЗаРекламой,
-		ПолучитьАбсолютныйАдресСпискаВариантов,
-		ПолучитьАбсолютныйАдресСпискаСегментов,
-		ПолучитьАдресКанала,
-		проверитьДоступностьАдреса,
-		НачатьСборМетаданныхТрансляции,
-		ЗавершитьСборМетаданныхТрансляции,
-		ИзменитьПодпискуЗрителяНаКанал,
-		ПолучитьАдресЗаписиДляТекущейПозиции,
-		СоздатьКлип,
-		сортироватьСписокВариантов,
-		открытьЧат,
-		закрытьЧат,
-		запустить
+		isAdSegment,
+		sendDataWatchingInAds,
+		GetAbsoluteUrlListVariants,
+		GetAbsoluteUrlListSegments,
+		GetUrlChannel,
+		checkAvailabilityUrl,
+		BeginCollectMetadataBroadcast,
+		FinishCollectMetadataBroadcast,
+		ChangeSubscriptionViewerByChannel,
+		GetUrlRecordsForCurrentPosition,
+		CreateClip,
+		sortListVariants,
+		openChat,
+		closeChat,
+		launch
 	};
 })();
 
-function ЗавершитьРаботу(лБыстро) {
+function FinishWork(bFast) {
 	try {
-		г_лРаботаЗавершена = true;
-		м_Журнал.Окак('[Запускалка] Завершаю работу');
+		g_bWorkFinished = true;
+		m_Log.Notice('[Запускалка] Завершаю работу');
 		window.stop();
-		if (!лБыстро) {
-			м_Преобразователь.Остановить();
-			м_Проигрыватель.Остановить();
-			м_Помойка.Сжечь();
+		if (!bFast) {
+			m_Converter.Stop();
+			m_Player.Stop();
+			m_Trash.Burn();
 		}
-		м_Журнал.Окак('[Запускалка] Работа завершена');
+		m_Log.Notice('[Запускалка] Работа завершена');
 	} catch (_) {}
 }
 
-ДобавитьОбработчикИсключений(() => {
-	function ЭтотКаналУжеОткрыт(сКанал) {
-		Проверить(ЭтоНепустаяСтрока(сКанал));
+AddHandlerExceptions(() => {
+	function ThisChannelAlreadyOpen(sChannel) {
+		Check(IsNonEmptyString(sChannel));
 		chrome.runtime.sendMessage({
-			сЗапрос: 'ЭтотКаналУжеОткрыт',
-			сКанал
-		}, пОтвет => {
+			sRequest: 'ThisChannelAlreadyOpen',
+			sChannel
+		}, vResponse => {
 			chrome.runtime.lastError;
-			if (пОтвет === true) {
-				м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0211');
+			if (vResponse === true) {
+				m_Debug.FinishWorkAndShowMessage('J0211');
 			}
 		});
-		chrome.runtime.onMessage.addListener(ДобавитьОбработчикИсключений((оСообщение, _, фОтветить) => {
-			if (оСообщение.сЗапрос === 'ЭтотКаналУжеОткрыт') {
-				м_Журнал.Ой(`[Запускалка] В другой вкладке открыт канал ${оСообщение.сКанал}`);
-				if (оСообщение.сКанал === сКанал) {
-					фОтветить(true);
+		chrome.runtime.onMessage.addListener(AddHandlerExceptions((oMessage, _, fnReply) => {
+			if (oMessage.sRequest === 'ThisChannelAlreadyOpen') {
+				m_Log.Warn(`[Запускалка] В другой вкладке открыт канал ${oMessage.sChannel}`);
+				if (oMessage.sChannel === sChannel) {
+					fnReply(true);
 				}
 			}
 		}));
 	}
-	function ОбработатьВыгрузкуСтраницы(оСобытие) {
-		м_Журнал.Окак(`[Запускалка] window.on${оСобытие.type}`);
-		ЗавершитьРаботу(true);
+	function HandleUnloadPage(oEvent) {
+		m_Log.Notice(`[Запускалка] window.on${oEvent.type}`);
+		FinishWork(true);
 	}
-	function НачатьРаботу() {
-		Проверить(!г_лРаботаЗавершена);
-		м_Журнал.Вот(`[Запускалка] Начало работы ${performance.now().toFixed()}мс`);
-		window.addEventListener('beforeunload', ОбработатьВыгрузкуСтраницы);
-		м_Управление.Запустить();
-		if (м_Проигрыватель.Запустить()) {
-			м_Список.Запустить();
+	function BeginWork() {
+		Check(!g_bWorkFinished);
+		m_Log.Info(`[Запускалка] Начало работы ${performance.now().toFixed()}мс`);
+		window.addEventListener('beforeunload', HandleUnloadPage);
+		m_Control.Start();
+		if (m_Player.Start()) {
+			m_List.Start();
 		} else {
-			м_Управление.ОстановитьПросмотрТрансляции();
+			m_Control.StopViewBroadcast();
 		}
-		м_Статистика.Запустить();
+		m_Stats.Start();
 	}
 	if (window.top !== window) {
 		return;
 	}
 	if (!navigator.userAgent.includes('Firefox/')) {
-		м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0204');
+		m_Debug.FinishWorkAndShowMessage('J0204');
 	}
-	const сКанал = (new URLSearchParams(location.search.slice(1)).get('channel') || 'channel').toLowerCase();
-	ЭтотКаналУжеОткрыт(сКанал);
-	Promise.all([ проверитьРазрешенияРасширения(), м_Настройки.Восстановить(), получитьТекущуюВкладку() ]).then(() => м_Twitch.запустить(сКанал)).then(НачатьРаботу).catch(м_Отладка.ПойманоИсключение);
+	const sChannel = (new URLSearchParams(location.search.slice(1)).get('channel') || 'channel').toLowerCase();
+	ThisChannelAlreadyOpen(sChannel);
+	Promise.all([ checkPermissionsExtension(), m_Settings.Restore(), getCurrentTab() ]).then(() => m_Twitch.launch(sChannel)).then(BeginWork).catch(m_Debug.CaughtException);
 })();

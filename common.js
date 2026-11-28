@@ -1,68 +1,68 @@
 'use strict';
 
-const ЭТО_CONTENT_SCRIPT = !document.currentScript;
+const IS_CONTENT_SCRIPT = !document.currentScript;
 
-const АДРЕС_НЕ_ПЕРЕНАПРАВЛЯТЬ = 'twitch5=0';
+const URL_NOT_REDIRECT = 'twitch5=0';
 
-const ЛЕВАЯ_КНОПКА = 0;
+const LEFT_BUTTON = 0;
 
-const СРЕДНЯЯ_КНОПКА = 1;
+const AVG_BUTTON = 1;
 
-const ПРАВАЯ_КНОПКА = 2;
+const RIGHT_BUTTON = 2;
 
-const НАЖАТА_ЛЕВАЯ_КНОПКА = 1;
+const PRESSED_LEFT_BUTTON = 1;
 
-const НАЖАТА_ПРАВАЯ_КНОПКА = 2;
+const PRESSED_RIGHT_BUTTON = 2;
 
-const НАЖАТА_СРЕДНЯЯ_КНОПКА = 4;
+const PRESSED_AVG_BUTTON = 4;
 
-const ПАССИВНЫЙ_ОБРАБОТЧИК = {
+const PASSIVE_HANDLER = {
 	passive: true
 };
 
-const МИН_ЗНАЧЕНИЕ_НАСТРОЙКИ = Number.MIN_SAFE_INTEGER + 1e3;
+const MIN_VALUE_SETTINGS = Number.MIN_SAFE_INTEGER + 1e3;
 
-const МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ = Number.MAX_SAFE_INTEGER - 1e3;
+const MAX_VALUE_SETTINGS = Number.MAX_SAFE_INTEGER - 1e3;
 
-const АВТОНАСТРОЙКА = Number.MIN_SAFE_INTEGER;
+const AUTO_SETTING = Number.MIN_SAFE_INTEGER;
 
-const МИНИМАЛЬНАЯ_ГРОМКОСТЬ = 1;
+const MIN_VOLUME = 1;
 
-const МАКСИМАЛЬНАЯ_ГРОМКОСТЬ = 100;
+const MAX_VOLUME = 100;
 
-const ШАГ_ПОВЫШЕНИЯ_ГРОМКОСТИ_КЛАВОЙ = 4;
+const STEP_INCREASE_VOLUME_KEYBOARD = 4;
 
-const ШАГ_ПОНИЖЕНИЯ_ГРОМКОСТИ_КЛАВОЙ = 2;
+const STEP_DECREASE_VOLUME_KEYBOARD = 2;
 
-const ЧАТ_ВЫГРУЖЕН = 0;
+const CHAT_UNLOADED = 0;
 
-const ЧАТ_СКРЫТ = 1;
+const CHAT_HIDDEN = 1;
 
-const ЧАТ_ПАНЕЛЬ = 2;
+const CHAT_PANEL = 2;
 
-const ВЕРХНЯЯ_СТОРОНА = 1;
+const TOP_SIDE = 1;
 
-const ПРАВАЯ_СТОРОНА = 2;
+const RIGHT_SIDE = 2;
 
-const НИЖНЯЯ_СТОРОНА = 3;
+const BOTTOM_SIDE = 3;
 
-const ЛЕВАЯ_СТОРОНА = 4;
+const LEFT_SIDE = 4;
 
-const МИН_ДЛИТЕЛЬНОСТЬ_ПОВТОРА = 30;
+const MIN_DURATION_REPLAY = 30;
 
-const МАКС_ДЛИТЕЛЬНОСТЬ_ПОВТОРА = 300;
+const MAX_DURATION_REPLAY = 300;
 
-const МИН_РАЗМЕР_БУФЕРА = 1.5;
+const MIN_SIZE_BUFFER = 1.5;
 
-const МАКС_РАЗМЕР_БУФЕРА = 30;
+const MAX_SIZE_BUFFER = 30;
 
-const МИН_РАСТЯГИВАНИЕ_БУФЕРА = 9;
+const MIN_STRETCH_BUFFER = 9;
 
-const МАКС_РАСТЯГИВАНИЕ_БУФЕРА = 30;
+const MAX_STRETCH_BUFFER = 30;
 
-const ПЕРЕПОЛНЕНИЕ_БУФЕРА = МАКС_РАЗМЕР_БУФЕРА + МАКС_РАСТЯГИВАНИЕ_БУФЕРА;
+const OVERFLOW_BUFFER = MAX_SIZE_BUFFER + MAX_STRETCH_BUFFER;
 
-let г_лРаботаЗавершена = false;
+let g_bWorkFinished = false;
 
 if (!NodeList.prototype[Symbol.iterator]) {
 	NodeList.prototype[Symbol.iterator] = Array.prototype[Symbol.iterator];
@@ -72,171 +72,171 @@ if (!HTMLCollection.prototype[Symbol.iterator]) {
 	HTMLCollection.prototype[Symbol.iterator] = Array.prototype[Symbol.iterator];
 }
 
-if (!ЭТО_CONTENT_SCRIPT && !window.PointerEvent) {
-	const узСкрипт = document.createElement('script');
-	узСкрипт.src = 'pointerevent.js';
-	document.currentScript.parentNode.appendChild(узСкрипт);
+if (!IS_CONTENT_SCRIPT && !window.PointerEvent) {
+	const elScript = document.createElement('script');
+	elScript.src = 'pointerevent.js';
+	document.currentScript.parentNode.appendChild(elScript);
 }
 
-const ЗАГЛУШКА = () => {};
+const STUB = () => {};
 
-function Проверить(пУсловие) {
-	if (!пУсловие) {
+function Check(vCondition) {
+	if (!vCondition) {
 		throw new Error('Проверка не пройдена');
 	}
 }
 
-function ДобавитьОбработчикИсключений(фФункция) {
+function AddHandlerExceptions(fnFunction) {
 	return function() {
-		if (г_лРаботаЗавершена) {
+		if (g_bWorkFinished) {
 			return;
 		}
 		try {
-			return фФункция.apply(this, arguments);
-		} catch (пИсключение) {
-			м_Отладка.ПойманоИсключение(пИсключение);
+			return fnFunction.apply(this, arguments);
+		} catch (vException) {
+			m_Debug.CaughtException(vException);
 		}
 	};
 }
 
-function ПеревестиИсключениеВСтроку(пИсключение) {
-	return пИсключение instanceof Error ? `${пИсключение}\n${пИсключение.stack}` : `[typeof ${typeof пИсключение}] ${пИсключение}\n${new Error().stack}`;
+function TranslateExceptionInString(vException) {
+	return vException instanceof Error ? `${vException}\n${vException.stack}` : `[typeof ${typeof vException}] ${vException}\n${new Error().stack}`;
 }
 
-function Тип(пЗначение) {
-	return пЗначение === null ? 'null' : typeof пЗначение;
+function Type(vValue) {
+	return vValue === null ? 'null' : typeof vValue;
 }
 
-function ЭтоЧисло(пЗначение) {
-	return typeof пЗначение == 'number' && пЗначение == пЗначение;
+function IsNum(vValue) {
+	return typeof vValue == 'number' && vValue == vValue;
 }
 
-function ЭтоОбъект(пЗначение) {
-	return typeof пЗначение == 'object' && пЗначение !== null;
+function IsObject(vValue) {
+	return typeof vValue == 'object' && vValue !== null;
 }
 
-function ЭтоНепустаяСтрока(пЗначение) {
-	return typeof пЗначение == 'string' && пЗначение !== '';
+function IsNonEmptyString(vValue) {
+	return typeof vValue == 'string' && vValue !== '';
 }
 
-function ОграничитьДлинуСтроки(сСтрока, чМаксимальнаяДлина) {
-	return сСтрока.length <= чМаксимальнаяДлина ? сСтрока : `${сСтрока.slice(0, чМаксимальнаяДлина)}---8<---${сСтрока.length - чМаксимальнаяДлина}`;
+function LimitLengthString(sString, nMaxLength) {
+	return sString.length <= nMaxLength ? sString : `${sString.slice(0, nMaxLength)}---8<---${sString.length - nMaxLength}`;
 }
 
-function получитьВерсиюБраузера() {
-	if (!получитьВерсиюБраузера._чРезультат) {
-		получитьВерсиюБраузера._чРезультат = Number(/Firefox\/(\d+)/.exec(navigator.userAgent)[1]);
+function getVersionBrowser() {
+	if (!getVersionBrowser._nResult) {
+		getVersionBrowser._nResult = Number(/Firefox\/(\d+)/.exec(navigator.userAgent)[1]);
 	}
-	return получитьВерсиюБраузера._чРезультат;
+	return getVersionBrowser._nResult;
 }
 
-function этоМобильноеУстройство() {
-	if (!этоМобильноеУстройство.hasOwnProperty('_лРезультат')) {
-		этоМобильноеУстройство._лРезультат = navigator.userAgentData ? navigator.userAgentData.mobile : navigator.userAgent.includes('Android');
+function isMobileDevice() {
+	if (!isMobileDevice.hasOwnProperty('_bResult')) {
+		isMobileDevice._bResult = navigator.userAgentData ? navigator.userAgentData.mobile : navigator.userAgent.includes('Android');
 	}
-	return этоМобильноеУстройство._лРезультат;
+	return isMobileDevice._bResult;
 }
 
-function Узел(пЭлемент) {
-	const элЭлемент = typeof пЭлемент == 'string' ? document.getElementById(пЭлемент) : пЭлемент;
-	Проверить(элЭлемент.nodeType === 1);
-	return элЭлемент;
+function NodeById(vElement) {
+	const elemElement = typeof vElement == 'string' ? document.getElementById(vElement) : vElement;
+	Check(elemElement.nodeType === 1);
+	return elemElement;
 }
 
-function создатьТелоЗапросаGql(сЗапрос, оПеременные) {
-	Проверить(ЭтоНепустаяСтрока(сЗапрос) && ЭтоОбъект(оПеременные));
-	return `{"query":${JSON.stringify(сЗапрос)},"variables":${JSON.stringify(оПеременные)}}`;
+function createBodyRequestGql(sRequest, oVariables) {
+	Check(IsNonEmptyString(sRequest) && IsObject(oVariables));
+	return `{"query":${JSON.stringify(sRequest)},"variables":${JSON.stringify(oVariables)}}`;
 }
 
-function объединитьЗапросыGql(мсТелаЗапросов) {
-	Проверить(мсТелаЗапросов[0][0] === '{');
-	return `[${мсТелаЗапросов.join(',')}]`;
+function mergeRequestsGql(asBodyRequests) {
+	Check(asBodyRequests[0][0] === '{');
+	return `[${asBodyRequests.join(',')}]`;
 }
 
-function ПолучитьАдресНашегоПроигрывателя(сКодКанала) {
-	const сПараметры = '?channel=' + encodeURIComponent(сКодКанала);
-	if (ЭТО_CONTENT_SCRIPT) {
-		return сПараметры;
+function GetUrlOurPlayer(sCodeChannel) {
+	const sParams = '?channel=' + encodeURIComponent(sCodeChannel);
+	if (IS_CONTENT_SCRIPT) {
+		return sParams;
 	}
-	return chrome.runtime.getURL('player.html') + сПараметры;
+	return chrome.runtime.getURL('player.html') + sParams;
 }
 
-const м_Журнал = (() => {
-	const МАКС_ДЛИНА_ЗАПИСИ = 1500;
-	let _мсЖурнал = null;
-	let _чПоследняяЗапись = -1;
-	function Добавить(сВажность, сЗапись) {
-		if (_мсЖурнал) {
-			Проверить(typeof сВажность == 'string' && typeof сЗапись == 'string');
-			сЗапись = ОграничитьДлинуСтроки(`${сВажность} ${(performance.now() / 1e3).toFixed(3)} ${сЗапись}`, МАКС_ДЛИНА_ЗАПИСИ);
-			if (++_чПоследняяЗапись === _мсЖурнал.length) {
-				_чПоследняяЗапись = 0;
+const m_Log = (() => {
+	const MAX_LENGTH_RECORDS = 1500;
+	let _asLog = null;
+	let _nLastRecord = -1;
+	function Add(sSeverity, sRecord) {
+		if (_asLog) {
+			Check(typeof sSeverity == 'string' && typeof sRecord == 'string');
+			sRecord = LimitLengthString(`${sSeverity} ${(performance.now() / 1e3).toFixed(3)} ${sRecord}`, MAX_LENGTH_RECORDS);
+			if (++_nLastRecord === _asLog.length) {
+				_nLastRecord = 0;
 			}
-			_мсЖурнал[_чПоследняяЗапись] = сЗапись;
+			_asLog[_nLastRecord] = sRecord;
 		}
 	}
-	function ПолучитьДанныеДляОтчета() {
-		if (!_мсЖурнал) {
+	function GetDataForReport() {
+		if (!_asLog) {
 			return null;
 		}
-		const чСледующаяЗапись = _чПоследняяЗапись + 1;
-		if (чСледующаяЗапись === _мсЖурнал.length) {
-			return _мсЖурнал;
+		const nNextRecord = _nLastRecord + 1;
+		if (nNextRecord === _asLog.length) {
+			return _asLog;
 		}
-		if (_мсЖурнал[чСледующаяЗапись] === void 0) {
-			return _мсЖурнал.slice(0, чСледующаяЗапись);
+		if (_asLog[nNextRecord] === void 0) {
+			return _asLog.slice(0, nNextRecord);
 		}
-		return _мсЖурнал.slice(чСледующаяЗапись).concat(_мсЖурнал.slice(0, чСледующаяЗапись));
+		return _asLog.slice(nNextRecord).concat(_asLog.slice(0, nNextRecord));
 	}
-	function Вот(сЗапись) {
-		Проверить(arguments.length === 1);
-		Добавить(' ', сЗапись);
+	function Info(sRecord) {
+		Check(arguments.length === 1);
+		Add(' ', sRecord);
 	}
-	function Окак(сЗапись) {
-		Проверить(arguments.length === 1);
-		Добавить('~', сЗапись);
+	function Notice(sRecord) {
+		Check(arguments.length === 1);
+		Add('~', sRecord);
 	}
-	function Ой(сЗапись) {
-		Проверить(arguments.length === 1);
-		Добавить('@', сЗапись);
+	function Warn(sRecord) {
+		Check(arguments.length === 1);
+		Add('@', sRecord);
 	}
-	function O(пОбъект) {
-		switch (Тип(пОбъект)) {
+	function O(vObject) {
+		switch (Type(vObject)) {
 		  case 'object':
-			return JSON.stringify(пОбъект);
+			return JSON.stringify(vObject);
 
 		  case 'function':
-			return `[function ${пОбъект.name}]`;
+			return `[function ${vObject.name}]`;
 
 		  case 'symbol':
 			return '[symbol]';
 
 		  default:
-			return String(пОбъект);
+			return String(vObject);
 		}
 	}
-	function F(чТочность) {
-		return чЗначение => typeof чЗначение == 'number' ? чЗначение.toFixed(чТочность) : 'NaN';
+	function F(nPrecision) {
+		return nValue => typeof nValue == 'number' ? nValue.toFixed(nPrecision) : 'NaN';
 	}
-	if (!ЭТО_CONTENT_SCRIPT) {
-		_мсЖурнал = new Array(1500);
-		Вот(`[Журнал] Журнал запущен ${performance.now().toFixed()}мс`);
+	if (!IS_CONTENT_SCRIPT) {
+		_asLog = new Array(1500);
+		Info(`[Журнал] Журнал запущен ${performance.now().toFixed()}мс`);
 	}
 	return {
-		Вот,
-		Окак,
-		Ой,
+		Info,
+		Notice,
+		Warn,
 		O,
 		F0: F(0),
 		F1: F(1),
 		F2: F(2),
 		F3: F(3),
-		ПолучитьДанныеДляОтчета
+		GetDataForReport
 	};
 })();
 
-const м_i18n = (() => {
-	const НАЗВАНИЯ_ЯЗЫКОВ = {
+const m_i18n = (() => {
+	const TITLE_LANGUAGES = {
 		AR: 'العربية',
 		ASE: 'American Sign Language',
 		ASL: 'American Sign Language',
@@ -278,11 +278,11 @@ const м_i18n = (() => {
 		ZH_CN: '简体中文',
 		ZH_TW: '繁體中文'
 	};
-	const _амФорматироватьЧисло = new Map();
-	let _фФорматироватьДату = null;
+	const _mapFormatNum = new Map();
+	let _fnFormatDate = null;
 	function GetMessage(sMessageName, sSubstitution) {
-		Проверить(ЭтоНепустаяСтрока(sMessageName));
-		Проверить(sSubstitution === void 0 || typeof sSubstitution == 'string');
+		Check(IsNonEmptyString(sMessageName));
+		Check(sSubstitution === void 0 || typeof sSubstitution == 'string');
 		const sMessageText = chrome.i18n.getMessage(sMessageName, sSubstitution);
 		if (!sMessageText) {
 			throw new Error(`Не найден текст ${sMessageName}`);
@@ -295,7 +295,7 @@ const м_i18n = (() => {
 		elInsertTo.insertAdjacentHTML(sPosition, GetMessage(sMessageName));
 	}
 	function InsertAdjacentHtmlMessage(vInsertTo, sPosition, sMessageName) {
-		const elInsertTo = Узел(vInsertTo);
+		const elInsertTo = NodeById(vInsertTo);
 		if (sPosition === 'content') {
 			sPosition = 'beforeend';
 			elInsertTo.textContent = '';
@@ -303,9 +303,9 @@ const м_i18n = (() => {
 		FastInsertAdjacentHtmlMessage(elInsertTo, sPosition, sMessageName);
 		return elInsertTo;
 	}
-	function TranslateDocument(оДокумент) {
-		м_Журнал.Вот('[i18n] Перевод документа');
-		for (let elTranslate, celTranslate = оДокумент.querySelectorAll('*[data-i18n]'), i = 0; elTranslate = celTranslate[i]; ++i) {
+	function TranslateDocument(oDocument) {
+		m_Log.Info('[i18n] Перевод документа');
+		for (let elTranslate, celTranslate = oDocument.querySelectorAll('*[data-i18n]'), i = 0; elTranslate = celTranslate[i]; ++i) {
 			const sNames = elTranslate.getAttribute('data-i18n');
 			const sNamesDelimiter = sNames.indexOf('^');
 			if (sNamesDelimiter !== 0) {
@@ -316,499 +316,499 @@ const м_i18n = (() => {
 			}
 		}
 	}
-	function ФорматироватьЧисло(пЧисло, кДробныхРазрядов) {
-		Проверить(кДробныхРазрядов === void 0 || typeof кДробныхРазрядов == 'number' && кДробныхРазрядов >= 0);
-		let фФорматировать = _амФорматироватьЧисло.get(кДробныхРазрядов);
-		if (!фФорматировать) {
-			фФорматировать = new Intl.NumberFormat([], кДробныхРазрядов === void 0 ? void 0 : {
-				minimumFractionDigits: кДробныхРазрядов,
-				maximumFractionDigits: кДробныхРазрядов
+	function FormatNum(vNum, cFractionalDigits) {
+		Check(cFractionalDigits === void 0 || typeof cFractionalDigits == 'number' && cFractionalDigits >= 0);
+		let fnFormat = _mapFormatNum.get(cFractionalDigits);
+		if (!fnFormat) {
+			fnFormat = new Intl.NumberFormat([], cFractionalDigits === void 0 ? void 0 : {
+				minimumFractionDigits: cFractionalDigits,
+				maximumFractionDigits: cFractionalDigits
 			}).format;
-			_амФорматироватьЧисло.set(кДробныхРазрядов, фФорматировать);
+			_mapFormatNum.set(cFractionalDigits, fnFormat);
 		}
-		return фФорматировать(пЧисло);
+		return fnFormat(vNum);
 	}
-	function ФорматироватьДату(пДата) {
-		Проверить(Number.isFinite(пДата) || Number.isFinite(пДата.getTime()));
-		if (!_фФорматироватьДату) {
-			_фФорматироватьДату = new Intl.DateTimeFormat([], {
+	function FormatDate(vDate) {
+		Check(Number.isFinite(vDate) || Number.isFinite(vDate.getTime()));
+		if (!_fnFormatDate) {
+			_fnFormatDate = new Intl.DateTimeFormat([], {
 				timeZone: 'UTC'
 			}).format;
 		}
-		return _фФорматироватьДату(пДата);
+		return _fnFormatDate(vDate);
 	}
-	function ПеревестиСекундыВСтроку(кСекунды, лНужныСекунды) {
-		let ч = Math.floor(кСекунды / 60 % 60);
-		let с = Math.floor(кСекунды / 60 / 60) + (ч < 10 ? ' : 0' : ' : ') + ч;
-		if (лНужныСекунды) {
-			ч = Math.floor(кСекунды % 60);
-			с += (ч < 10 ? ' : 0' : ' : ') + ч;
+	function TranslateSecondsInString(cSeconds, bNeededSeconds) {
+		let num = Math.floor(cSeconds / 60 % 60);
+		let str = Math.floor(cSeconds / 60 / 60) + (num < 10 ? ' : 0' : ' : ') + num;
+		if (bNeededSeconds) {
+			num = Math.floor(cSeconds % 60);
+			str += (num < 10 ? ' : 0' : ' : ') + num;
 		}
-		return с;
+		return str;
 	}
-	function ПолучитьНазваниеЯзыка(сКодЯзыка) {
-		const сНазваниеЯзыка = НАЗВАНИЯ_ЯЗЫКОВ[сКодЯзыка.toUpperCase()];
-		if (!сНазваниеЯзыка) {
-			throw new Error(`Неизвестный код языка: ${сКодЯзыка}`);
+	function GetTitleLanguage(sCodeLanguage) {
+		const sTitleLanguage = TITLE_LANGUAGES[sCodeLanguage.toUpperCase()];
+		if (!sTitleLanguage) {
+			throw new Error(`Неизвестный код языка: ${sCodeLanguage}`);
 		}
-		return сНазваниеЯзыка;
+		return sTitleLanguage;
 	}
 	return {
 		GetMessage,
 		InsertAdjacentHtmlMessage,
 		TranslateDocument,
-		ФорматироватьЧисло,
-		ФорматироватьДату,
-		ПеревестиСекундыВСтроку,
-		ПолучитьНазваниеЯзыка
+		FormatNum,
+		FormatDate,
+		TranslateSecondsInString,
+		GetTitleLanguage
 	};
 })();
 
-const м_Настройки = (() => {
-	const ВЕРСИЯ_НАСТРОЕК = 2;
-	const _амПредустановкиБуферизации = new Map([ [ 'J0126', {
-		кОдновременныхЗагрузок: 1,
-		чНачалоВоспроизведения: 3,
-		чРазмерБуфера: 5,
-		чРастягиваниеБуфера: 15
+const m_Settings = (() => {
+	const VERSION_SETTINGS = 2;
+	const _mapPresetsBuffering = new Map([ [ 'J0126', {
+		cConcurrentDownloads: 1,
+		nStartPlayback: 3,
+		nSizeBuffer: 5,
+		nStretchBuffer: 15
 	} ], [ 'J0127', {
-		кОдновременныхЗагрузок: 2,
-		чНачалоВоспроизведения: 3,
-		чРазмерБуфера: 8.5,
-		чРастягиваниеБуфера: 20
+		cConcurrentDownloads: 2,
+		nStartPlayback: 3,
+		nSizeBuffer: 8.5,
+		nStretchBuffer: 20
 	} ], [ 'J0128', {
-		кОдновременныхЗагрузок: 2,
-		чНачалоВоспроизведения: 17,
-		чРазмерБуфера: 9.5,
-		чРастягиваниеБуфера: 30
+		cConcurrentDownloads: 2,
+		nStartPlayback: 17,
+		nSizeBuffer: 9.5,
+		nStretchBuffer: 30
 	} ] ]);
-	const _амПредустановкиОформления = new Map([ [ 'J0122', {
-		сЦветФона: '#282828',
-		сЦветГрадиента: '#d4d4d4',
-		сЦветКнопок: '#d3be96',
-		сЦветЗаголовка: '#cdbdec',
-		сЦветВыделения: '#ffd862',
-		чПрозрачность: 25
+	const _mapPresetsLook = new Map([ [ 'J0122', {
+		sColorBackground: '#282828',
+		sColorGradient: '#d4d4d4',
+		sColorButtons: '#d3be96',
+		sColorHeader: '#cdbdec',
+		sColorSelection: '#ffd862',
+		nTransparency: 25
 	} ], [ 'J0121', {
-		сЦветФона: '#405b77',
-		сЦветГрадиента: '#aaccf2',
-		сЦветКнопок: '#ffffff',
-		сЦветЗаголовка: '#c2e4ff',
-		сЦветВыделения: '#fef17c',
-		чПрозрачность: 30
+		sColorBackground: '#405b77',
+		sColorGradient: '#aaccf2',
+		sColorButtons: '#ffffff',
+		sColorHeader: '#c2e4ff',
+		sColorSelection: '#fef17c',
+		nTransparency: 30
 	} ], [ 'J0138', {
-		сЦветФона: '#4b4b4b',
-		сЦветГрадиента: '#aaaaaa',
-		сЦветКнопок: '#bad4f8',
-		сЦветЗаголовка: '#e2ebb4',
-		сЦветВыделения: '#75a9f0',
-		чПрозрачность: 5
+		sColorBackground: '#4b4b4b',
+		sColorGradient: '#aaaaaa',
+		sColorButtons: '#bad4f8',
+		sColorHeader: '#e2ebb4',
+		sColorSelection: '#75a9f0',
+		nTransparency: 5
 	} ], [ 'J0125', {
-		сЦветФона: '#161616',
-		сЦветГрадиента: '#a0a0a0',
-		сЦветКнопок: '#f0f0f0',
-		сЦветЗаголовка: '#baccda',
-		сЦветВыделения: '#6cb6ff',
-		чПрозрачность: 20
+		sColorBackground: '#161616',
+		sColorGradient: '#a0a0a0',
+		sColorButtons: '#f0f0f0',
+		sColorHeader: '#baccda',
+		sColorSelection: '#6cb6ff',
+		nTransparency: 20
 	} ] ]);
-	const _моМетаданныеПредустановок = [ {
-		амДанные: _амПредустановкиБуферизации,
-		сНастраиваемая: 'J0129',
-		сВыбрана: 'сПредустановкаВыбрана_буферизация',
-		сЗаполнена: 'лПредустановкаЗаполнена_буферизация',
-		сСписок: 'предустановка-буферизация',
-		сСобытие: 'настройки-измениласьпредустановка-буферизация'
+	const _aoMetadataPresets = [ {
+		mapData: _mapPresetsBuffering,
+		sCustom: 'J0129',
+		sSelected: 'sPresetSelected_Buffering',
+		sFilled: 'bPresetFilled_Buffering',
+		sList: 'preset-buffering',
+		sEvent: 'prefs-changedpreset-buffering'
 	}, {
-		амДанные: _амПредустановкиОформления,
-		сНастраиваемая: 'J0123',
-		сВыбрана: 'сПредустановкаВыбрана_оформление',
-		сЗаполнена: 'лПредустановкаЗаполнена_оформление',
-		сСписок: 'предустановка-оформление',
-		сСобытие: 'настройки-измениласьпредустановка-оформление'
+		mapData: _mapPresetsLook,
+		sCustom: 'J0123',
+		sSelected: 'sPresetSelected_Look',
+		sFilled: 'bPresetFilled_Look',
+		sList: 'preset-look',
+		sEvent: 'prefs-changedpreset-look'
 	} ];
-	const _мноПостоянныеНастройки = new Set([ 'чВерсияНастроек', 'чСлучайноеЧисло', 'сПредыдущаяВерсия', 'чПроверкаВерсии', 'лАвтоперенаправлениеЗамечено' ]);
-	const _мноНеСветить = new Set();
-	class Настройка {
-		constructor(пНачальное, мпПеречисление, чМинимальное, чМаксимальное, сАвтонастройка) {
-			this.пТекущее = void 0;
-			this.пНачальное = пНачальное;
-			this.мпПеречисление = мпПеречисление;
-			this.чМинимальное = чМинимальное;
-			this.чМаксимальное = чМаксимальное;
-			this.сАвтонастройка = сАвтонастройка;
+	const _setConstantSettings = new Set([ 'nVersionSettings', 'nRandomNum', 'sPreviousVersion', 'nCheckVersion', 'bAutoRedirectionNoticed' ]);
+	const _setNotGlow = new Set();
+	class Setting {
+		constructor(vInitial, avEnum, nMinValue, nMaxValue, sAutoSetting) {
+			this.vCurrent = void 0;
+			this.vInitial = vInitial;
+			this.avEnum = avEnum;
+			this.nMinValue = nMinValue;
+			this.nMaxValue = nMaxValue;
+			this.sAutoSetting = sAutoSetting;
 		}
-		static Создать(пНачальное) {
-			return new this(пНачальное, null, МИН_ЗНАЧЕНИЕ_НАСТРОЙКИ, МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ, '');
+		static Create(vInitial) {
+			return new this(vInitial, null, MIN_VALUE_SETTINGS, MAX_VALUE_SETTINGS, '');
 		}
-		static СоздатьПеречисление(пНачальное, мпПеречисление) {
-			return new this(пНачальное, мпПеречисление, МИН_ЗНАЧЕНИЕ_НАСТРОЙКИ, МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ, '');
+		static CreateEnum(vInitial, avEnum) {
+			return new this(vInitial, avEnum, MIN_VALUE_SETTINGS, MAX_VALUE_SETTINGS, '');
 		}
-		static СоздатьДиапазон(пНачальное, чМинимальное, чМаксимальное, сАвтонастройка = '') {
-			return new this(пНачальное, null, чМинимальное, чМаксимальное, сАвтонастройка);
+		static CreateRange(vInitial, nMinValue, nMaxValue, sAutoSetting = '') {
+			return new this(vInitial, null, nMinValue, nMaxValue, sAutoSetting);
 		}
-		static ПроверитьЗначение(пЗначение) {
-			Проверить(пЗначение == пЗначение && пЗначение !== Infinity && пЗначение !== -Infinity && пЗначение !== void 0 && typeof пЗначение != 'function' && typeof пЗначение != 'symbol' && typeof пЗначение != 'object');
+		static CheckValue(vValue) {
+			Check(vValue == vValue && vValue !== Infinity && vValue !== -Infinity && vValue !== void 0 && typeof vValue != 'function' && typeof vValue != 'symbol' && typeof vValue != 'object');
 		}
-		ИсправитьЗначение(пЗначение) {
-			Настройка.ПроверитьЗначение(пЗначение);
-			Проверить(typeof пЗначение == typeof this.пНачальное);
-			if (this.мпПеречисление) {
-				if (!this.мпПеречисление.includes(пЗначение)) {
-					пЗначение = this.пНачальное;
+		FixValue(vValue) {
+			Setting.CheckValue(vValue);
+			Check(typeof vValue == typeof this.vInitial);
+			if (this.avEnum) {
+				if (!this.avEnum.includes(vValue)) {
+					vValue = this.vInitial;
 				}
-			} else if (typeof пЗначение == 'number') {
-				if (пЗначение === АВТОНАСТРОЙКА) {
-					if (this.сАвтонастройка === '') {
-						пЗначение = this.пНачальное;
+			} else if (typeof vValue == 'number') {
+				if (vValue === AUTO_SETTING) {
+					if (this.sAutoSetting === '') {
+						vValue = this.vInitial;
 					}
-				} else if (пЗначение < this.чМинимальное) {
-					пЗначение = this.чМинимальное;
-				} else if (пЗначение > this.чМаксимальное) {
-					пЗначение = this.чМаксимальное;
+				} else if (vValue < this.nMinValue) {
+					vValue = this.nMinValue;
+				} else if (vValue > this.nMaxValue) {
+					vValue = this.nMaxValue;
 				}
 			}
-			return пЗначение;
+			return vValue;
 		}
 	}
-	const _оНастройки = {
-		чВерсияНастроек: Настройка.Создать(ВЕРСИЯ_НАСТРОЕК),
-		чСлучайноеЧисло: Настройка.Создать(Math.random()),
-		сПредыдущаяВерсия: Настройка.Создать('2000.1.1'),
-		чПроверкаВерсии: Настройка.Создать(0),
-		чГромкость2: Настройка.СоздатьДиапазон(МАКСИМАЛЬНАЯ_ГРОМКОСТЬ / 2, МИНИМАЛЬНАЯ_ГРОМКОСТЬ, МАКСИМАЛЬНАЯ_ГРОМКОСТЬ),
-		лПриглушить: Настройка.Создать(false),
-		сИдАудиоустройства: Настройка.Создать(''),
-		сНазваниеВарианта: Настройка.Создать('CoolCmd'),
-		чБитрейтВарианта: Настройка.Создать(МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ),
-		чДлительностьПовтора2: Настройка.СоздатьДиапазон(60, МИН_ДЛИТЕЛЬНОСТЬ_ПОВТОРА, МАКС_ДЛИТЕЛЬНОСТЬ_ПОВТОРА, 'J0124'),
-		лМасштабироватьИзображение: Настройка.Создать(true),
-		чСостояниеЧата: Настройка.СоздатьПеречисление(ЧАТ_ВЫГРУЖЕН, [ ЧАТ_ВЫГРУЖЕН, ЧАТ_СКРЫТ, ЧАТ_ПАНЕЛЬ ]),
-		чСостояниеЗакрытогоЧата: Настройка.СоздатьПеречисление(ЧАТ_ВЫГРУЖЕН, [ ЧАТ_ВЫГРУЖЕН, ЧАТ_СКРЫТ ]),
-		лАвтоПоложениеЧата: Настройка.Создать(этоМобильноеУстройство()),
-		чГоризонтальноеПоложениеЧата: Настройка.СоздатьПеречисление(ПРАВАЯ_СТОРОНА, [ ПРАВАЯ_СТОРОНА, ЛЕВАЯ_СТОРОНА ]),
-		чВертикальноеПоложениеЧата: Настройка.СоздатьПеречисление(НИЖНЯЯ_СТОРОНА, [ ВЕРХНЯЯ_СТОРОНА, НИЖНЯЯ_СТОРОНА ]),
-		чПоложениеПанелиЧата: Настройка.СоздатьПеречисление(ПРАВАЯ_СТОРОНА, [ ВЕРХНЯЯ_СТОРОНА, ПРАВАЯ_СТОРОНА, НИЖНЯЯ_СТОРОНА, ЛЕВАЯ_СТОРОНА ]),
-		чШиринаПанелиЧата: Настройка.СоздатьДиапазон(340, 100, МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ),
-		чВысотаПанелиЧата: Настройка.СоздатьДиапазон(250, 100, МАКС_ЗНАЧЕНИЕ_НАСТРОЙКИ),
-		лПолноценныйЧат: Настройка.Создать(true),
-		лЗатемнитьЧат: Настройка.Создать(false),
-		чРазмерИнтерфейса: Настройка.СоздатьДиапазон(этоМобильноеУстройство() ? 115 : 100, 50, 200),
-		чИнтервалАвтоскрытия: Настройка.СоздатьДиапазон(4, .5, 60),
-		лАнимацияИнтерфейса: Настройка.Создать(!этоМобильноеУстройство()),
-		лМенятьГромкостьКолесом: Настройка.Создать(true),
-		чШагИзмененияГромкостиКолесом: Настройка.СоздатьДиапазон(5, -10, 10),
-		лПоказатьСтатистику: Настройка.Создать(false),
-		сПредустановкаВыбрана_буферизация: Настройка.Создать('J0127'),
-		лПредустановкаЗаполнена_буферизация: Настройка.Создать(false),
-		кОдновременныхЗагрузок: Настройка.СоздатьДиапазон(0, 1, 3),
-		чНачалоВоспроизведения: Настройка.СоздатьДиапазон(0, МИН_РАЗМЕР_БУФЕРА, МАКС_РАЗМЕР_БУФЕРА),
-		чРазмерБуфера: Настройка.СоздатьДиапазон(0, МИН_РАЗМЕР_БУФЕРА, МАКС_РАЗМЕР_БУФЕРА),
-		чРастягиваниеБуфера: Настройка.СоздатьДиапазон(0, МИН_РАСТЯГИВАНИЕ_БУФЕРА, МАКС_РАСТЯГИВАНИЕ_БУФЕРА),
-		сПредустановкаВыбрана_оформление: Настройка.Создать('J0122'),
-		лПредустановкаЗаполнена_оформление: Настройка.Создать(false),
-		сЦветФона: Настройка.Создать(''),
-		сЦветГрадиента: Настройка.Создать('#ffffff'),
-		сЦветКнопок: Настройка.Создать(''),
-		сЦветЗаголовка: Настройка.Создать(''),
-		сЦветВыделения: Настройка.Создать(''),
-		чПрозрачность: Настройка.СоздатьДиапазон(0, 0, 80),
-		лАвтоперенаправлениеРазрешено: Настройка.Создать(true),
-		лАвтоперенаправлениеЗамечено: Настройка.Создать(false)
+	const _oSettings = {
+		nVersionSettings: Setting.Create(VERSION_SETTINGS),
+		nRandomNum: Setting.Create(Math.random()),
+		sPreviousVersion: Setting.Create('2000.1.1'),
+		nCheckVersion: Setting.Create(0),
+		nVolume2: Setting.CreateRange(MAX_VOLUME / 2, MIN_VOLUME, MAX_VOLUME),
+		bMute: Setting.Create(false),
+		sIdAudioDevice: Setting.Create(''),
+		sTitleVariant: Setting.Create('CoolCmd'),
+		nBitrateVariant: Setting.Create(MAX_VALUE_SETTINGS),
+		nDurationReplay2: Setting.CreateRange(60, MIN_DURATION_REPLAY, MAX_DURATION_REPLAY, 'J0124'),
+		bScaleImage: Setting.Create(true),
+		nStateChat: Setting.CreateEnum(CHAT_UNLOADED, [ CHAT_UNLOADED, CHAT_HIDDEN, CHAT_PANEL ]),
+		nStateClosedChat: Setting.CreateEnum(CHAT_UNLOADED, [ CHAT_UNLOADED, CHAT_HIDDEN ]),
+		bAutoPlacementChat: Setting.Create(isMobileDevice()),
+		nHorizontalPlacementChat: Setting.CreateEnum(RIGHT_SIDE, [ RIGHT_SIDE, LEFT_SIDE ]),
+		nVerticalPlacementChat: Setting.CreateEnum(BOTTOM_SIDE, [ TOP_SIDE, BOTTOM_SIDE ]),
+		nPlacementPanelChat: Setting.CreateEnum(RIGHT_SIDE, [ TOP_SIDE, RIGHT_SIDE, BOTTOM_SIDE, LEFT_SIDE ]),
+		nWidthPanelChat: Setting.CreateRange(340, 100, MAX_VALUE_SETTINGS),
+		nHeightPanelChat: Setting.CreateRange(250, 100, MAX_VALUE_SETTINGS),
+		bFullFeaturedChat: Setting.Create(true),
+		bDimChat: Setting.Create(false),
+		nSizeInterface: Setting.CreateRange(isMobileDevice() ? 115 : 100, 50, 200),
+		nIntervalAutoHide: Setting.CreateRange(4, .5, 60),
+		bAnimationInterface: Setting.Create(!isMobileDevice()),
+		bChangeVolumeWheel: Setting.Create(true),
+		nStepChangeVolumeWheel: Setting.CreateRange(5, -10, 10),
+		bShowStats: Setting.Create(false),
+		sPresetSelected_Buffering: Setting.Create('J0127'),
+		bPresetFilled_Buffering: Setting.Create(false),
+		cConcurrentDownloads: Setting.CreateRange(0, 1, 3),
+		nStartPlayback: Setting.CreateRange(0, MIN_SIZE_BUFFER, MAX_SIZE_BUFFER),
+		nSizeBuffer: Setting.CreateRange(0, MIN_SIZE_BUFFER, MAX_SIZE_BUFFER),
+		nStretchBuffer: Setting.CreateRange(0, MIN_STRETCH_BUFFER, MAX_STRETCH_BUFFER),
+		sPresetSelected_Look: Setting.Create('J0122'),
+		bPresetFilled_Look: Setting.Create(false),
+		sColorBackground: Setting.Create(''),
+		sColorGradient: Setting.Create('#ffffff'),
+		sColorButtons: Setting.Create(''),
+		sColorHeader: Setting.Create(''),
+		sColorSelection: Setting.Create(''),
+		nTransparency: Setting.CreateRange(0, 0, 80),
+		bAutoRedirectionAllowed: Setting.Create(true),
+		bAutoRedirectionNoticed: Setting.Create(false)
 	};
-	const ОТКЛАДЫВАТЬ_СОХРАНЕНИЕ_НА = ЭТО_CONTENT_SCRIPT ? 50 : 500;
-	let _чТаймерОтложенногоСохранения = 0;
-	let _оОтложенноеСохранение = null;
-	let _лОтложенноеУдаление = false;
-	function Восстановить() {
-		м_Журнал.Вот('[Настройки] Восстанавливаю настройки');
-		return new Promise((фВыполнить, фОтказаться) => {
-			chrome.storage.local.get(null, оВосстановленныеНастройки => {
-				if (г_лРаботаЗавершена) {
+	const POSTPONE_SAVING_BY = IS_CONTENT_SCRIPT ? 50 : 500;
+	let _nTimerDeferredSaving = 0;
+	let _oDeferredSaving = null;
+	let _bDeferredRemoval = false;
+	function Restore() {
+		m_Log.Info('[Настройки] Восстанавливаю настройки');
+		return new Promise((fnResolve, fnReject) => {
+			chrome.storage.local.get(null, oRestoredSettings => {
+				if (g_bWorkFinished) {
 					return;
 				}
 				try {
 					if (chrome.runtime.lastError) {
 						console.error('storage.local.get', chrome.runtime.lastError.message);
-						м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+						m_Debug.FinishWorkAndShowMessage('J0221');
 					}
-					м_Журнал.Вот(`[Настройки] Настройки прочитаны из хранилища: ${м_Журнал.O(оВосстановленныеНастройки)}`);
-					ЗавершитьВосстановление(оВосстановленныеНастройки);
-					фВыполнить();
-				} catch (пИсключение) {
-					фОтказаться(пИсключение);
+					m_Log.Info(`[Настройки] Настройки прочитаны из хранилища: ${m_Log.O(oRestoredSettings)}`);
+					FinishRestoring(oRestoredSettings);
+					fnResolve();
+				} catch (vException) {
+					fnReject(vException);
 				}
 			});
 		});
 	}
-	function ЗавершитьВосстановление(оВосстановленныеНастройки) {
-		Проверить(ЭтоОбъект(оВосстановленныеНастройки));
-		Проверить(!_оНастройки.чВерсияНастроек.пТекущее);
-		const оСохранить = {};
-		const лОстальноеУдалить = ПроверитьВерсиюНастроек(оВосстановленныеНастройки, оСохранить);
-		for (let сИмя of Object.keys(_оНастройки)) {
-			if (оВосстановленныеНастройки.hasOwnProperty(сИмя)) {
-				const пЗначение = _оНастройки[сИмя].ИсправитьЗначение(оВосстановленныеНастройки[сИмя]);
-				if (пЗначение !== оВосстановленныеНастройки[сИмя]) {
-					оСохранить[сИмя] = пЗначение;
+	function FinishRestoring(oRestoredSettings) {
+		Check(IsObject(oRestoredSettings));
+		Check(!_oSettings.nVersionSettings.vCurrent);
+		const oSave = {};
+		const bRestRemove = CheckVersionSettings(oRestoredSettings, oSave);
+		for (let sName of Object.keys(_oSettings)) {
+			if (oRestoredSettings.hasOwnProperty(sName)) {
+				const vValue = _oSettings[sName].FixValue(oRestoredSettings[sName]);
+				if (vValue !== oRestoredSettings[sName]) {
+					oSave[sName] = vValue;
 				}
-				_оНастройки[сИмя].пТекущее = пЗначение;
+				_oSettings[sName].vCurrent = vValue;
 			} else {
-				if (_мноПостоянныеНастройки.has(сИмя)) {
-					оСохранить[сИмя] = _оНастройки[сИмя].пНачальное;
+				if (_setConstantSettings.has(sName)) {
+					oSave[sName] = _oSettings[sName].vInitial;
 				}
-				_оНастройки[сИмя].пТекущее = _оНастройки[сИмя].пНачальное;
+				_oSettings[sName].vCurrent = _oSettings[sName].vInitial;
 			}
 		}
-		НачатьСохранение(оСохранить, лОстальноеУдалить);
+		BeginSaving(oSave, bRestRemove);
 	}
-	function ПроверитьВерсиюНастроек(оНастройки, оСохранить) {
-		if (!Number.isInteger(оНастройки.чВерсияНастроек) || оНастройки.чВерсияНастроек < 1 || оНастройки.чВерсияНастроек > ВЕРСИЯ_НАСТРОЕК) {
-			for (let сИмя of Object.keys(оНастройки)) {
-				delete оНастройки[сИмя];
+	function CheckVersionSettings(oSettings, oSave) {
+		if (!Number.isInteger(oSettings.nVersionSettings) || oSettings.nVersionSettings < 1 || oSettings.nVersionSettings > VERSION_SETTINGS) {
+			for (let sName of Object.keys(oSettings)) {
+				delete oSettings[sName];
 			}
 			return true;
 		}
-		for (let оМетаданные of _моМетаданныеПредустановок) {
-			let сИмя = оНастройки[оМетаданные.сВыбрана];
-			if (сИмя !== void 0 && сИмя !== оМетаданные.сНастраиваемая) {
-				for (let сИмяПредустановки of оМетаданные.амДанные.keys()) {
-					if (сИмя === сИмяПредустановки) {
-						сИмя = void 0;
+		for (let oMetadata of _aoMetadataPresets) {
+			let sName = oSettings[oMetadata.sSelected];
+			if (sName !== void 0 && sName !== oMetadata.sCustom) {
+				for (let sNamePresets of oMetadata.mapData.keys()) {
+					if (sName === sNamePresets) {
+						sName = void 0;
 						break;
 					}
 				}
-				if (сИмя !== void 0) {
-					оСохранить[оМетаданные.сВыбрана] = оНастройки[оМетаданные.сВыбрана] = _оНастройки[оМетаданные.сВыбрана].пНачальное;
+				if (sName !== void 0) {
+					oSave[oMetadata.sSelected] = oSettings[oMetadata.sSelected] = _oSettings[oMetadata.sSelected].vInitial;
 				}
 			}
 		}
-		if (оНастройки.чСостояниеЗакрытогоЧата !== оНастройки.чСостояниеЧата && (оНастройки.чСостояниеЧата === ЧАТ_ВЫГРУЖЕН || оНастройки.чСостояниеЧата === ЧАТ_СКРЫТ)) {
-			оСохранить.чСостояниеЗакрытогоЧата = оНастройки.чСостояниеЗакрытогоЧата = оНастройки.чСостояниеЧата;
+		if (oSettings.nStateClosedChat !== oSettings.nStateChat && (oSettings.nStateChat === CHAT_UNLOADED || oSettings.nStateChat === CHAT_HIDDEN)) {
+			oSave.nStateClosedChat = oSettings.nStateClosedChat = oSettings.nStateChat;
 		}
-		if (оНастройки.чВерсияНастроек === ВЕРСИЯ_НАСТРОЕК) {
+		if (oSettings.nVersionSettings === VERSION_SETTINGS) {
 			return false;
 		}
-		оСохранить.чВерсияНастроек = оНастройки.чВерсияНастроек = ВЕРСИЯ_НАСТРОЕК;
+		oSave.nVersionSettings = oSettings.nVersionSettings = VERSION_SETTINGS;
 		return false;
 	}
-	function НачатьСохранение(оСохранить, лОстальноеУдалить) {
-		Проверить(ЭтоОбъект(оСохранить));
-		if (Object.keys(оСохранить).length !== 0 || лОстальноеУдалить) {
-			if (_чТаймерОтложенногоСохранения === 0) {
-				м_Журнал.Вот(`[Настройки] Откладываю сохранение настроек на ${ОТКЛАДЫВАТЬ_СОХРАНЕНИЕ_НА}мс`);
-				_оОтложенноеСохранение = оСохранить;
-				_лОтложенноеУдаление = лОстальноеУдалить;
-				_чТаймерОтложенногоСохранения = setTimeout(ДобавитьОбработчикИсключений(ЗавершитьСохранение), ОТКЛАДЫВАТЬ_СОХРАНЕНИЕ_НА);
-			} else if (лОстальноеУдалить) {
-				_оОтложенноеСохранение = оСохранить;
-				_лОтложенноеУдаление = лОстальноеУдалить;
+	function BeginSaving(oSave, bRestRemove) {
+		Check(IsObject(oSave));
+		if (Object.keys(oSave).length !== 0 || bRestRemove) {
+			if (_nTimerDeferredSaving === 0) {
+				m_Log.Info(`[Настройки] Откладываю сохранение настроек на ${POSTPONE_SAVING_BY}мс`);
+				_oDeferredSaving = oSave;
+				_bDeferredRemoval = bRestRemove;
+				_nTimerDeferredSaving = setTimeout(AddHandlerExceptions(FinishSaving), POSTPONE_SAVING_BY);
+			} else if (bRestRemove) {
+				_oDeferredSaving = oSave;
+				_bDeferredRemoval = bRestRemove;
 			} else {
-				Object.assign(_оОтложенноеСохранение, оСохранить);
+				Object.assign(_oDeferredSaving, oSave);
 			}
 		}
 	}
-	function ЗавершитьСохранение() {
-		м_Журнал.Вот('[Настройки] Завершаю отложенное сохранение');
-		Проверить(_чТаймерОтложенногоСохранения !== 0);
-		_чТаймерОтложенногоСохранения = 0;
-		Проверить(ЭтоОбъект(_оОтложенноеСохранение));
-		Сохранить(_оОтложенноеСохранение, _лОтложенноеУдаление);
-		_оОтложенноеСохранение = null;
+	function FinishSaving() {
+		m_Log.Info('[Настройки] Завершаю отложенное сохранение');
+		Check(_nTimerDeferredSaving !== 0);
+		_nTimerDeferredSaving = 0;
+		Check(IsObject(_oDeferredSaving));
+		Save(_oDeferredSaving, _bDeferredRemoval);
+		_oDeferredSaving = null;
 	}
-	function Сохранить(оСохранить, лОстальноеУдалить) {
-		if (лОстальноеУдалить) {
-			chrome.storage.local.clear(ПроверитьРезультатСохранения);
-			м_Журнал.Вот('[Настройки] Все настройки удалены из хранилища');
+	function Save(oSave, bRestRemove) {
+		if (bRestRemove) {
+			chrome.storage.local.clear(CheckResultSaving);
+			m_Log.Info('[Настройки] Все настройки удалены из хранилища');
 		}
-		chrome.storage.local.set(оСохранить, ПроверитьРезультатСохранения);
-		м_Журнал.Вот(`[Настройки] Настройки записаны в хранилище: ${м_Журнал.O(оСохранить)}`);
+		chrome.storage.local.set(oSave, CheckResultSaving);
+		m_Log.Info(`[Настройки] Настройки записаны в хранилище: ${m_Log.O(oSave)}`);
 	}
-	function ПроверитьРезультатСохранения() {
+	function CheckResultSaving() {
 		if (chrome.runtime.lastError) {
 			console.error('storage.local.set', chrome.runtime.lastError.message);
-			м_Отладка.ЗавершитьРаботуИПоказатьСообщение('J0221');
+			m_Debug.FinishWorkAndShowMessage('J0221');
 		}
 	}
-	function Сбросить() {
-		м_Журнал.Окак('[Настройки] Сбрасываю настройки');
-		Проверить(_оНастройки.чВерсияНастроек.пТекущее);
-		const оСохранить = {};
-		for (let сИмя of _мноПостоянныеНастройки) {
-			оСохранить[сИмя] = _оНастройки[сИмя].пТекущее;
+	function Reset() {
+		m_Log.Notice('[Настройки] Сбрасываю настройки');
+		Check(_oSettings.nVersionSettings.vCurrent);
+		const oSave = {};
+		for (let sName of _setConstantSettings) {
+			oSave[sName] = _oSettings[sName].vCurrent;
 		}
-		НачатьСохранение(оСохранить, true);
+		BeginSaving(oSave, true);
 		window.location.reload(true);
 	}
-	function Экспорт() {
-		м_Журнал.Окак('[Настройки] Экспортирую настройки');
-		Проверить(_оНастройки.чВерсияНастроек.пТекущее);
-		const оЭкспорт = {
-			чВерсияНастроек: ВЕРСИЯ_НАСТРОЕК
+	function Export() {
+		m_Log.Notice('[Настройки] Экспортирую настройки');
+		Check(_oSettings.nVersionSettings.vCurrent);
+		const oExport = {
+			nVersionSettings: VERSION_SETTINGS
 		};
-		for (let сИмя of Object.keys(_оНастройки)) {
-			if (!_мноПостоянныеНастройки.has(сИмя) && !_мноНеСветить.has(сИмя)) {
-				оЭкспорт[сИмя] = _оНастройки[сИмя].пТекущее;
+		for (let sName of Object.keys(_oSettings)) {
+			if (!_setConstantSettings.has(sName) && !_setNotGlow.has(sName)) {
+				oExport[sName] = _oSettings[sName].vCurrent;
 			}
 		}
-		м_Журнал.Вот(`[Настройки] Отобраны настройки для экспорта: ${м_Журнал.O(оЭкспорт)}`);
-		ЗаписатьТекстВЛокальныйФайл(JSON.stringify(оЭкспорт), 'application/json', Текст('J0133'));
+		m_Log.Info(`[Настройки] Отобраны настройки для экспорта: ${m_Log.O(oExport)}`);
+		WriteTextInLocalFile(JSON.stringify(oExport), 'application/json', Text('J0133'));
 	}
-	function Импорт(оИзФайла) {
-		м_Журнал.Окак(`[Настройки] Импортирую настройки из файла ${оИзФайла.name}`);
-		Проверить(_оНастройки.чВерсияНастроек.пТекущее);
-		if (оИзФайла.size === 0 || оИзФайла.size > 1e4) {
-			м_Журнал.Ой(`[Настройки] Размер файла: ${оИзФайла.size}`);
-			м_Уведомление.ПоказатьЖопу();
+	function Import(oFromFile) {
+		m_Log.Notice(`[Настройки] Импортирую настройки из файла ${oFromFile.name}`);
+		Check(_oSettings.nVersionSettings.vCurrent);
+		if (oFromFile.size === 0 || oFromFile.size > 1e4) {
+			m_Log.Warn(`[Настройки] Размер файла: ${oFromFile.size}`);
+			m_Notification.ShowRear();
 			return;
 		}
-		const оЧиталка = new FileReader();
-		оЧиталка.addEventListener('loadend', ДобавитьОбработчикИсключений(() => {
-			if (!ЭтоНепустаяСтрока(оЧиталка.result)) {
-				м_Журнал.Ой(`[Настройки] Результат чтения файла: ${оЧиталка.result}`);
-				м_Уведомление.ПоказатьЖопу();
+		const oReader = new FileReader();
+		oReader.addEventListener('loadend', AddHandlerExceptions(() => {
+			if (!IsNonEmptyString(oReader.result)) {
+				m_Log.Warn(`[Настройки] Результат чтения файла: ${oReader.result}`);
+				m_Notification.ShowRear();
 				return;
 			}
-			м_Журнал.Вот(`[Настройки] Настройки прочитаны из файла: ${оЧиталка.result}`);
-			let оСохранить;
+			m_Log.Info(`[Настройки] Настройки прочитаны из файла: ${oReader.result}`);
+			let oSave;
 			try {
-				оСохранить = JSON.parse(оЧиталка.result);
-				if (!ЭтоОбъект(оСохранить)) {
+				oSave = JSON.parse(oReader.result);
+				if (!IsObject(oSave)) {
 					throw 1;
 				}
-				if (ПроверитьВерсиюНастроек(оСохранить, оСохранить)) {
+				if (CheckVersionSettings(oSave, oSave)) {
 					throw 2;
 				}
-				for (let сИмя of Object.keys(оСохранить)) {
-					if (!_оНастройки.hasOwnProperty(сИмя) || _мноНеСветить.has(сИмя)) {
-						delete оСохранить[сИмя];
+				for (let sName of Object.keys(oSave)) {
+					if (!_oSettings.hasOwnProperty(sName) || _setNotGlow.has(sName)) {
+						delete oSave[sName];
 					} else {
-						оСохранить[сИмя] = _оНастройки[сИмя].ИсправитьЗначение(оСохранить[сИмя]);
-						if (оСохранить[сИмя] === _оНастройки[сИмя].пНачальное) {
-							delete оСохранить[сИмя];
+						oSave[sName] = _oSettings[sName].FixValue(oSave[sName]);
+						if (oSave[sName] === _oSettings[sName].vInitial) {
+							delete oSave[sName];
 						}
 					}
 				}
-			} catch (пИсключение) {
-				м_Журнал.Ой(`[Настройки] Поймано исключение во время разбора настроек: ${пИсключение}`);
-				м_Уведомление.ПоказатьЖопу();
+			} catch (vException) {
+				m_Log.Warn(`[Настройки] Поймано исключение во время разбора настроек: ${vException}`);
+				m_Notification.ShowRear();
 				return;
 			}
-			for (let сИмя of _мноПостоянныеНастройки) {
-				оСохранить[сИмя] = _оНастройки[сИмя].пТекущее;
+			for (let sName of _setConstantSettings) {
+				oSave[sName] = _oSettings[sName].vCurrent;
 			}
-			НачатьСохранение(оСохранить, true);
+			BeginSaving(oSave, true);
 			window.location.reload(true);
 		}));
-		оЧиталка.readAsText(оИзФайла);
+		oReader.readAsText(oFromFile);
 	}
-	function Получить2(сИмя) {
-		Проверить(typeof сИмя == 'string');
-		Проверить(_оНастройки.hasOwnProperty(сИмя));
-		Проверить(_оНастройки.чВерсияНастроек.пТекущее);
-		for (let оМетаданные of _моМетаданныеПредустановок) {
-			const оПредустановка = оМетаданные.амДанные.get(_оНастройки[оМетаданные.сВыбрана].пТекущее);
-			if (оПредустановка) {
-				const пЗначение = оПредустановка[сИмя];
-				if (пЗначение !== void 0) {
-					return пЗначение;
+	function Get2(sName) {
+		Check(typeof sName == 'string');
+		Check(_oSettings.hasOwnProperty(sName));
+		Check(_oSettings.nVersionSettings.vCurrent);
+		for (let oMetadata of _aoMetadataPresets) {
+			const oPreset = oMetadata.mapData.get(_oSettings[oMetadata.sSelected].vCurrent);
+			if (oPreset) {
+				const vValue = oPreset[sName];
+				if (vValue !== void 0) {
+					return vValue;
 				}
 			}
 		}
-		return _оНастройки[сИмя].пТекущее;
+		return _oSettings[sName].vCurrent;
 	}
-	function Получить(сИмя) {
-		if (сИмя === 'чМаксРазмерБуфера') {
-			return Math.max(Получить2('чНачалоВоспроизведения'), Получить2('чРазмерБуфера'));
+	function Get(sName) {
+		if (sName === 'nMaxSizeBuffer') {
+			return Math.max(Get2('nStartPlayback'), Get2('nSizeBuffer'));
 		}
-		return Получить2(сИмя);
+		return Get2(sName);
 	}
-	function Изменить(сИмя, пЗначение, лНеСохранять = false) {
-		Проверить(typeof сИмя == 'string');
-		Проверить(_оНастройки[сИмя].ИсправитьЗначение(пЗначение) === пЗначение);
-		const оСохранить = {};
-		for (let оМетаданные of _моМетаданныеПредустановок) {
-			const оПредустановка = оМетаданные.амДанные.get(_оНастройки[оМетаданные.сВыбрана].пТекущее);
-			if (оПредустановка && оПредустановка.hasOwnProperty(сИмя)) {
-				if (пЗначение === оПредустановка[сИмя]) {
+	function Change(sName, vValue, bNotPersist = false) {
+		Check(typeof sName == 'string');
+		Check(_oSettings[sName].FixValue(vValue) === vValue);
+		const oSave = {};
+		for (let oMetadata of _aoMetadataPresets) {
+			const oPreset = oMetadata.mapData.get(_oSettings[oMetadata.sSelected].vCurrent);
+			if (oPreset && oPreset.hasOwnProperty(sName)) {
+				if (vValue === oPreset[sName]) {
 					return;
 				}
-				Проверить(!лНеСохранять);
-				оСохранить[оМетаданные.сВыбрана] = _оНастройки[оМетаданные.сВыбрана].пТекущее = оМетаданные.сНастраиваемая;
-				оСохранить[оМетаданные.сЗаполнена] = _оНастройки[оМетаданные.сЗаполнена].пТекущее = true;
-				for (let сИмяПредустановки of Object.keys(оПредустановка)) {
-					оСохранить[сИмяПредустановки] = _оНастройки[сИмяПредустановки].пТекущее = оПредустановка[сИмяПредустановки];
+				Check(!bNotPersist);
+				oSave[oMetadata.sSelected] = _oSettings[oMetadata.sSelected].vCurrent = oMetadata.sCustom;
+				oSave[oMetadata.sFilled] = _oSettings[oMetadata.sFilled].vCurrent = true;
+				for (let sNamePresets of Object.keys(oPreset)) {
+					oSave[sNamePresets] = _oSettings[sNamePresets].vCurrent = oPreset[sNamePresets];
 				}
-				ОбновитьСписокПредустановок(оМетаданные);
+				UpdateListPresets(oMetadata);
 				break;
 			}
 		}
-		if (_оНастройки[сИмя].пТекущее !== пЗначение) {
-			оСохранить[сИмя] = _оНастройки[сИмя].пТекущее = пЗначение;
+		if (_oSettings[sName].vCurrent !== vValue) {
+			oSave[sName] = _oSettings[sName].vCurrent = vValue;
 		}
-		if (!лНеСохранять) {
-			НачатьСохранение(оСохранить, false);
+		if (!bNotPersist) {
+			BeginSaving(oSave, false);
 		}
 	}
-	function ОбновитьСписокПредустановок(оМетаданные) {
-		const узСписок = Узел(оМетаданные.сСписок);
-		узСписок.length = 0;
-		const сВыбрать = _оНастройки[оМетаданные.сВыбрана].пТекущее;
-		for (let сИмя of оМетаданные.амДанные.keys()) {
-			узСписок.add(new Option(Текст(сИмя), сИмя, сИмя === сВыбрать, сИмя === сВыбрать));
+	function UpdateListPresets(oMetadata) {
+		const elList = NodeById(oMetadata.sList);
+		elList.length = 0;
+		const sSelect = _oSettings[oMetadata.sSelected].vCurrent;
+		for (let sName of oMetadata.mapData.keys()) {
+			elList.add(new Option(Text(sName), sName, sName === sSelect, sName === sSelect));
 		}
-		if (_оНастройки[оМетаданные.сЗаполнена].пТекущее) {
-			узСписок.add(new Option(Текст(оМетаданные.сНастраиваемая), оМетаданные.сНастраиваемая, оМетаданные.сНастраиваемая === сВыбрать, оМетаданные.сНастраиваемая === сВыбрать));
+		if (_oSettings[oMetadata.sFilled].vCurrent) {
+			elList.add(new Option(Text(oMetadata.sCustom), oMetadata.sCustom, oMetadata.sCustom === sSelect, oMetadata.sCustom === sSelect));
 		}
-		Проверить(узСписок.value);
-		return узСписок;
+		Check(elList.value);
+		return elList;
 	}
-	const ОбработатьИзменениеПредустановки = ДобавитьОбработчикИсключений(оСобытие => {
-		for (let оМетаданные of _моМетаданныеПредустановок) {
-			if (оМетаданные.сСписок === оСобытие.target.id) {
-				Проверить(оСобытие.target.value);
-				Изменить(оМетаданные.сВыбрана, оСобытие.target.value);
-				м_События.ПослатьСобытие(оМетаданные.сСобытие);
+	const HandleChangePresets = AddHandlerExceptions(oEvent => {
+		for (let oMetadata of _aoMetadataPresets) {
+			if (oMetadata.sList === oEvent.target.id) {
+				Check(oEvent.target.value);
+				Change(oMetadata.sSelected, oEvent.target.value);
+				m_Event.PostEvent(oMetadata.sEvent);
 				return;
 			}
 		}
-		Проверить(false);
+		Check(false);
 	});
-	function НастроитьСпискиПредустановок() {
-		for (let оМетаданные of _моМетаданныеПредустановок) {
-			ОбновитьСписокПредустановок(оМетаданные).addEventListener('change', ОбработатьИзменениеПредустановки);
+	function ConfigureListsPresets() {
+		for (let oMetadata of _aoMetadataPresets) {
+			UpdateListPresets(oMetadata).addEventListener('change', HandleChangePresets);
 		}
 	}
-	function ПолучитьПараметрыНастройки(сИмя) {
-		Проверить(typeof сИмя == 'string');
-		Проверить(_оНастройки.hasOwnProperty(сИмя));
-		return _оНастройки[сИмя];
+	function GetParamsSettings(sName) {
+		Check(typeof sName == 'string');
+		Check(_oSettings.hasOwnProperty(sName));
+		return _oSettings[sName];
 	}
-	function ПолучитьДанныеДляОтчета() {
-		const оОтчет = {};
-		for (let сИмя of Object.keys(_оНастройки)) {
-			if (!_мноНеСветить.has(сИмя) && (_мноПостоянныеНастройки.has(сИмя) || _оНастройки[сИмя].пТекущее !== _оНастройки[сИмя].пНачальное)) {
-				оОтчет[сИмя] = _оНастройки[сИмя].пТекущее;
+	function GetDataForReport() {
+		const oReport = {};
+		for (let sName of Object.keys(_oSettings)) {
+			if (!_setNotGlow.has(sName) && (_setConstantSettings.has(sName) || _oSettings[sName].vCurrent !== _oSettings[sName].vInitial)) {
+				oReport[sName] = _oSettings[sName].vCurrent;
 			}
 		}
-		return оОтчет;
+		return oReport;
 	}
-	function СохранитьИзменения() {
-		if (_чТаймерОтложенногоСохранения !== 0) {
-			clearTimeout(_чТаймерОтложенногоСохранения);
-			ЗавершитьСохранение();
+	function SaveChange() {
+		if (_nTimerDeferredSaving !== 0) {
+			clearTimeout(_nTimerDeferredSaving);
+			FinishSaving();
 		}
 	}
-	window.addEventListener('beforeunload', СохранитьИзменения);
+	window.addEventListener('beforeunload', SaveChange);
 	return {
-		Восстановить,
-		Сбросить,
-		Экспорт,
-		Импорт,
-		Получить,
-		Изменить,
-		СохранитьИзменения,
-		ПолучитьПараметрыНастройки,
-		НастроитьСпискиПредустановок,
-		ПолучитьДанныеДляОтчета
+		Restore,
+		Reset,
+		Export,
+		Import,
+		Get,
+		Change,
+		SaveChange,
+		GetParamsSettings,
+		ConfigureListsPresets,
+		GetDataForReport
 	};
 })();

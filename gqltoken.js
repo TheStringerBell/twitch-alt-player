@@ -1,34 +1,34 @@
 'use strict';
 
 {
-	function перехватитьФункцию() {
-		const оригинальнаяФункция = window.fetch;
-		window.fetch = function(адрес, параметры) {
-			const обещание = оригинальнаяФункция(адрес, параметры);
-			if (адрес === 'https://gql.twitch.tv/integrity' && параметры && параметры.method && параметры.method.toUpperCase() === 'POST' && параметры.headers && параметры.headers.Authorization) {
-				обещание.then(ответ => {
-					if (ответ.ok && ответ.status === 200) {
-						return ответ.clone().json().then(({token: сТокен, expiration: чПротухнетПосле}) => {
-							if (typeof сТокен == 'string' && сТокен && Number.isSafeInteger(чПротухнетПосле)) {
-								const текущееВремя = Date.now();
-								чПротухнетПосле = Math.min(Math.max(чПротухнетПосле - 3 * 60 * 1e3, текущееВремя + 1 * 60 * 60 * 1e3), текущееВремя + 24 * 60 * 60 * 1e3);
+	function interceptFunction() {
+		const originalFunction = window.fetch;
+		window.fetch = function(address, params) {
+			const promise = originalFunction(address, params);
+			if (address === 'https://gql.twitch.tv/integrity' && params && params.method && params.method.toUpperCase() === 'POST' && params.headers && params.headers.Authorization) {
+				promise.then(answer => {
+					if (answer.ok && answer.status === 200) {
+						return answer.clone().json().then(({token: sToken, expiration: nExpiresAfter}) => {
+							if (typeof sToken == 'string' && sToken && Number.isSafeInteger(nExpiresAfter)) {
+								const nowTime = Date.now();
+								nExpiresAfter = Math.min(Math.max(nExpiresAfter - 3 * 60 * 1e3, nowTime + 1 * 60 * 60 * 1e3), nowTime + 24 * 60 * 60 * 1e3);
 								document.cookie = `tw5~gqltoken=${encodeURIComponent(JSON.stringify({
-									сТокен,
-									чПротухнетПосле
+									sToken,
+									nExpiresAfter
 								}))}; path=/tw5~storage/; samesite=none; secure; max-age=86400`;
 							}
 						});
 					}
-				}).catch(причина => {});
+				}).catch(reason => {});
 			}
-			return обещание;
+			return promise;
 		};
 	}
-	function вставитьНаСтраницу(функция) {
-		const скрипт = document.createElement('script');
-		скрипт.textContent = `\n\t\t'use strict';\n\t\t(${функция})();\n\t`;
-		(document.head || document.documentElement).appendChild(скрипт);
-		скрипт.remove();
+	function insertByPage(callback) {
+		const script = document.createElement('script');
+		script.textContent = `\n\t\t'use strict';\n\t\t(${callback})();\n\t`;
+		(document.head || document.documentElement).appendChild(script);
+		script.remove();
 	}
-	вставитьНаСтраницу(перехватитьФункцию);
+	insertByPage(interceptFunction);
 }

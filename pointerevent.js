@@ -1,6 +1,6 @@
 (() => {
 	'use strict';
-	const _оСвойства = {
+	const _oProperty = {
 		pointerId: 0,
 		width: 1,
 		height: 1,
@@ -13,192 +13,192 @@
 		isPrimary: false
 	};
 	class PointerEvent extends MouseEvent {
-		constructor(сТипСобытия, оПараметры = {}) {
-			super(сТипСобытия, оПараметры);
-			const оОпределениеСвойства = {
+		constructor(sTypeEvent, oParams = {}) {
+			super(sTypeEvent, oParams);
+			const oDefinitionProperty = {
 				enumerable: true,
 				configurable: true
 			};
-			for (const сИмя of Object.keys(_оСвойства)) {
-				if (сИмя in оПараметры) {
-					if (typeof оПараметры[сИмя] != typeof _оСвойства[сИмя] || Number.isNaN(оПараметры[сИмя])) {
-						throw new TypeError(`В конструктор PointerEvent передан параметр ${сИмя} недопустимого типа`);
+			for (const sName of Object.keys(_oProperty)) {
+				if (sName in oParams) {
+					if (typeof oParams[sName] != typeof _oProperty[sName] || Number.isNaN(oParams[sName])) {
+						throw new TypeError(`В конструктор PointerEvent передан параметр ${sName} недопустимого типа`);
 					}
-					оОпределениеСвойства.value = оПараметры[сИмя];
+					oDefinitionProperty.value = oParams[sName];
 				} else {
-					оОпределениеСвойства.value = _оСвойства[сИмя];
+					oDefinitionProperty.value = _oProperty[sName];
 				}
-				Object.defineProperty(this, сИмя, оОпределениеСвойства);
+				Object.defineProperty(this, sName, oDefinitionProperty);
 			}
 		}
 	}
-	function добавитьОбработчикСобытияВвода(фВызвать) {
-		return ДобавитьОбработчикИсключений(оСобытие => {
+	function addHandlerEventEntry(fnCall) {
+		return AddHandlerExceptions(oEvent => {
 			try {
-				оСобытие.bubbles;
+				oEvent.bubbles;
 			} catch (_) {
 				return;
 			}
-			фВызвать(оСобытие);
+			fnCall(oEvent);
 		});
 	}
-	let _лЗадерживатьСообщенияМыши = false;
-	function СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, сТипСобытия, button) {
-		const оПараметры = {};
-		оПараметры.bubbles = оСобытиеМыши.bubbles;
-		оПараметры.cancelable = оСобытиеМыши.cancelable;
-		оПараметры.composed = true;
-		оПараметры.view = оСобытиеМыши.view;
-		оПараметры.ctrlKey = оСобытиеМыши.ctrlKey;
-		оПараметры.shiftKey = оСобытиеМыши.shiftKey;
-		оПараметры.altKey = оСобытиеМыши.altKey;
-		оПараметры.metaKey = оСобытиеМыши.metaKey;
-		оПараметры.modifierAltGraph = оСобытиеМыши.getModifierState('AltGraph');
-		оПараметры.modifierCapsLock = оСобытиеМыши.getModifierState('CapsLock');
-		оПараметры.modifierNumLock = оСобытиеМыши.getModifierState('NumLock');
-		оПараметры.modifierScrollLock = оСобытиеМыши.getModifierState('ScrollLock');
-		оПараметры.screenX = оСобытиеМыши.screenX;
-		оПараметры.screenY = оСобытиеМыши.screenY;
-		оПараметры.clientX = оСобытиеМыши.clientX;
-		оПараметры.clientY = оСобытиеМыши.clientY;
-		оПараметры.button = button;
-		оПараметры.buttons = оСобытиеМыши.buttons;
-		оПараметры.relatedTarget = оСобытиеМыши.relatedTarget;
-		оПараметры.pressure = оПараметры.buttons === 0 ? 0 : .5;
-		оПараметры.pointerType = 'mouse';
-		оПараметры.isPrimary = true;
-		const оСобытиеУказателя = new PointerEvent(сТипСобытия, оПараметры);
-		Object.defineProperty(оСобытиеУказателя, 'timeStamp', {
+	let _bDelayMessageMouse = false;
+	function CreateAndPostEventPointerForMouse(oEventMouse, sTypeEvent, button) {
+		const oParams = {};
+		oParams.bubbles = oEventMouse.bubbles;
+		oParams.cancelable = oEventMouse.cancelable;
+		oParams.composed = true;
+		oParams.view = oEventMouse.view;
+		oParams.ctrlKey = oEventMouse.ctrlKey;
+		oParams.shiftKey = oEventMouse.shiftKey;
+		oParams.altKey = oEventMouse.altKey;
+		oParams.metaKey = oEventMouse.metaKey;
+		oParams.modifierAltGraph = oEventMouse.getModifierState('AltGraph');
+		oParams.modifierCapsLock = oEventMouse.getModifierState('CapsLock');
+		oParams.modifierNumLock = oEventMouse.getModifierState('NumLock');
+		oParams.modifierScrollLock = oEventMouse.getModifierState('ScrollLock');
+		oParams.screenX = oEventMouse.screenX;
+		oParams.screenY = oEventMouse.screenY;
+		oParams.clientX = oEventMouse.clientX;
+		oParams.clientY = oEventMouse.clientY;
+		oParams.button = button;
+		oParams.buttons = oEventMouse.buttons;
+		oParams.relatedTarget = oEventMouse.relatedTarget;
+		oParams.pressure = oParams.buttons === 0 ? 0 : .5;
+		oParams.pointerType = 'mouse';
+		oParams.isPrimary = true;
+		const oEventPointer = new PointerEvent(sTypeEvent, oParams);
+		Object.defineProperty(oEventPointer, 'timeStamp', {
 			enumerable: true,
 			configurable: true,
-			value: оСобытиеМыши.timeStamp
+			value: oEventMouse.timeStamp
 		});
-		const лОтменено = !оСобытиеМыши.target.dispatchEvent(оСобытиеУказателя);
-		if (лОтменено) {
-			оСобытиеМыши.preventDefault();
+		const bCancelled = !oEventMouse.target.dispatchEvent(oEventPointer);
+		if (bCancelled) {
+			oEventMouse.preventDefault();
 		}
-		return лОтменено;
+		return bCancelled;
 	}
-	const ОбработатьMouseDown = добавитьОбработчикСобытияВвода(оСобытиеМыши => {
-		if ((оСобытиеМыши.buttons & оСобытиеМыши.buttons - 1) == 0) {
-			_лЗадерживатьСообщенияМыши = СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointerdown', оСобытиеМыши.button);
+	const HandleMouseDown = addHandlerEventEntry(oEventMouse => {
+		if ((oEventMouse.buttons & oEventMouse.buttons - 1) == 0) {
+			_bDelayMessageMouse = CreateAndPostEventPointerForMouse(oEventMouse, 'pointerdown', oEventMouse.button);
 		} else {
-			СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointermove', оСобытиеМыши.button);
+			CreateAndPostEventPointerForMouse(oEventMouse, 'pointermove', oEventMouse.button);
 		}
-		if (_лЗадерживатьСообщенияМыши) {
-			оСобытиеМыши.stopImmediatePropagation();
-		}
-	});
-	const ОбработатьMouseMove = добавитьОбработчикСобытияВвода(оСобытиеМыши => {
-		СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointermove', -1);
-		if (_лЗадерживатьСообщенияМыши) {
-			оСобытиеМыши.stopImmediatePropagation();
+		if (_bDelayMessageMouse) {
+			oEventMouse.stopImmediatePropagation();
 		}
 	});
-	const ОбработатьMouseUp = добавитьОбработчикСобытияВвода(оСобытиеМыши => {
-		if (оСобытиеМыши.buttons === 0) {
-			СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointerup', оСобытиеМыши.button);
+	const HandleMouseMove = addHandlerEventEntry(oEventMouse => {
+		CreateAndPostEventPointerForMouse(oEventMouse, 'pointermove', -1);
+		if (_bDelayMessageMouse) {
+			oEventMouse.stopImmediatePropagation();
+		}
+	});
+	const HandleMouseUp = addHandlerEventEntry(oEventMouse => {
+		if (oEventMouse.buttons === 0) {
+			CreateAndPostEventPointerForMouse(oEventMouse, 'pointerup', oEventMouse.button);
 		} else {
-			СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointermove', оСобытиеМыши.button);
+			CreateAndPostEventPointerForMouse(oEventMouse, 'pointermove', oEventMouse.button);
 		}
-		if (_лЗадерживатьСообщенияМыши) {
-			оСобытиеМыши.stopImmediatePropagation();
+		if (_bDelayMessageMouse) {
+			oEventMouse.stopImmediatePropagation();
 		}
-		if (оСобытиеМыши.buttons === 0) {
-			_лЗадерживатьСообщенияМыши = false;
+		if (oEventMouse.buttons === 0) {
+			_bDelayMessageMouse = false;
 		}
 	});
-	const ОбработатьMouseOver = добавитьОбработчикСобытияВвода(оСобытиеМыши => {
-		СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointerover', -1);
+	const HandleMouseOver = addHandlerEventEntry(oEventMouse => {
+		CreateAndPostEventPointerForMouse(oEventMouse, 'pointerover', -1);
 	});
-	const ОбработатьMouseOut = добавитьОбработчикСобытияВвода(оСобытиеМыши => {
-		СоздатьИПослатьСобытиеУказателяДляМыши(оСобытиеМыши, 'pointerout', -1);
+	const HandleMouseOut = addHandlerEventEntry(oEventMouse => {
+		CreateAndPostEventPointerForMouse(oEventMouse, 'pointerout', -1);
 	});
-	let _чИдОсновногоУказателя = NaN;
-	function СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, сТипСобытия, bubbles, cancelable, button, buttons, target = оКасание.target) {
-		const оПараметры = {};
-		оПараметры.bubbles = bubbles;
-		оПараметры.cancelable = cancelable;
-		оПараметры.composed = true;
-		оПараметры.view = оСобытиеКасания.view;
-		оПараметры.ctrlKey = оСобытиеКасания.ctrlKey;
-		оПараметры.shiftKey = оСобытиеКасания.shiftKey;
-		оПараметры.altKey = оСобытиеКасания.altKey;
-		оПараметры.metaKey = оСобытиеКасания.metaKey;
-		оПараметры.screenX = оКасание.screenX;
-		оПараметры.screenY = оКасание.screenY;
-		оПараметры.clientX = оКасание.clientX;
-		оПараметры.clientY = оКасание.clientY;
-		оПараметры.button = button;
-		оПараметры.buttons = buttons;
-		оПараметры.pointerId = оКасание.identifier;
-		оПараметры.width = оКасание.radiusX * 2;
-		оПараметры.height = оКасание.radiusY * 2;
-		оПараметры.pressure = оКасание.force;
-		оПараметры.pointerType = 'touch';
-		оПараметры.isPrimary = оКасание.identifier === _чИдОсновногоУказателя;
-		const оСобытиеУказателя = new PointerEvent(сТипСобытия, оПараметры);
-		Object.defineProperty(оСобытиеУказателя, 'timeStamp', {
+	let _nIdPrimaryPointer = NaN;
+	function CreateAndPostEventPointerForTouch(oEventTouch, oTouch, sTypeEvent, bubbles, cancelable, button, buttons, target = oTouch.target) {
+		const oParams = {};
+		oParams.bubbles = bubbles;
+		oParams.cancelable = cancelable;
+		oParams.composed = true;
+		oParams.view = oEventTouch.view;
+		oParams.ctrlKey = oEventTouch.ctrlKey;
+		oParams.shiftKey = oEventTouch.shiftKey;
+		oParams.altKey = oEventTouch.altKey;
+		oParams.metaKey = oEventTouch.metaKey;
+		oParams.screenX = oTouch.screenX;
+		oParams.screenY = oTouch.screenY;
+		oParams.clientX = oTouch.clientX;
+		oParams.clientY = oTouch.clientY;
+		oParams.button = button;
+		oParams.buttons = buttons;
+		oParams.pointerId = oTouch.identifier;
+		oParams.width = oTouch.radiusX * 2;
+		oParams.height = oTouch.radiusY * 2;
+		oParams.pressure = oTouch.force;
+		oParams.pointerType = 'touch';
+		oParams.isPrimary = oTouch.identifier === _nIdPrimaryPointer;
+		const oEventPointer = new PointerEvent(sTypeEvent, oParams);
+		Object.defineProperty(oEventPointer, 'timeStamp', {
 			enumerable: true,
 			configurable: true,
-			value: оСобытиеКасания.timeStamp
+			value: oEventTouch.timeStamp
 		});
-		target.dispatchEvent(оСобытиеУказателя);
+		target.dispatchEvent(oEventPointer);
 	}
-	function дляКаждогоИзмененногоКасания(оСобытиеКасания, фВызвать) {
-		for (let ы = 0; ы < оСобытиеКасания.changedTouches.length; ++ы) {
-			const оКасание = оСобытиеКасания.changedTouches.item(ы);
-			if (оКасание.target === оСобытиеКасания.target) {
-				фВызвать(оКасание);
+	function forEachChangedTouch(oEventTouch, fnCall) {
+		for (let ix = 0; ix < oEventTouch.changedTouches.length; ++ix) {
+			const oTouch = oEventTouch.changedTouches.item(ix);
+			if (oTouch.target === oEventTouch.target) {
+				fnCall(oTouch);
 			}
 		}
 	}
-	const ОбработатьTouchStart = добавитьОбработчикСобытияВвода(оСобытиеКасания => {
-		if (оСобытиеКасания.target.closest('[data-тащилка]')) {
-			оСобытиеКасания.preventDefault();
+	const HandleTouchStart = addHandlerEventEntry(oEventTouch => {
+		if (oEventTouch.target.closest('[data-dragger]')) {
+			oEventTouch.preventDefault();
 		}
-		if (оСобытиеКасания.changedTouches.length === оСобытиеКасания.touches.length) {
-			_чИдОсновногоУказателя = оСобытиеКасания.changedTouches.item(0).identifier;
+		if (oEventTouch.changedTouches.length === oEventTouch.touches.length) {
+			_nIdPrimaryPointer = oEventTouch.changedTouches.item(0).identifier;
 		}
-		дляКаждогоИзмененногоКасания(оСобытиеКасания, оКасание => {
-			СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerover', true, true, 0, 1);
-			const моПолучатели = [ оКасание.target ];
-			for (let оПолучатель = оКасание.target; оПолучатель = оПолучатель.parentElement; ) {
-				моПолучатели.push(оПолучатель);
+		forEachChangedTouch(oEventTouch, oTouch => {
+			CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerover', true, true, 0, 1);
+			const aoReceivers = [ oTouch.target ];
+			for (let oReceiver = oTouch.target; oReceiver = oReceiver.parentElement; ) {
+				aoReceivers.push(oReceiver);
 			}
-			for (let ы = моПолучатели.length; --ы >= 0; ) {
-				СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerenter', false, false, 0, 1, моПолучатели[ы]);
+			for (let ix = aoReceivers.length; --ix >= 0; ) {
+				CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerenter', false, false, 0, 1, aoReceivers[ix]);
 			}
-			СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerdown', true, true, 0, 1);
+			CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerdown', true, true, 0, 1);
 		});
 	});
-	const ОбработатьTouchMove = добавитьОбработчикСобытияВвода(оСобытиеКасания => {
-		дляКаждогоИзмененногоКасания(оСобытиеКасания, оКасание => {
-			СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointermove', true, true, -1, 1);
+	const HandleTouchMove = addHandlerEventEntry(oEventTouch => {
+		forEachChangedTouch(oEventTouch, oTouch => {
+			CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointermove', true, true, -1, 1);
 		});
 	});
-	const ОбработатьTouchEnd = добавитьОбработчикСобытияВвода(оСобытиеКасания => {
-		if (оСобытиеКасания.target.closest('[data-тащилка]')) {
-			оСобытиеКасания.preventDefault();
+	const HandleTouchEnd = addHandlerEventEntry(oEventTouch => {
+		if (oEventTouch.target.closest('[data-dragger]')) {
+			oEventTouch.preventDefault();
 		}
-		ОбработатьTouchEndИлиCancel(оСобытиеКасания, false);
+		HandleTouchEndOrCancel(oEventTouch, false);
 	});
-	const ОбработатьTouchCancel = добавитьОбработчикСобытияВвода(оСобытиеКасания => {
-		ОбработатьTouchEndИлиCancel(оСобытиеКасания, true);
+	const HandleTouchCancel = addHandlerEventEntry(oEventTouch => {
+		HandleTouchEndOrCancel(oEventTouch, true);
 	});
-	function ОбработатьTouchEndИлиCancel(оСобытиеКасания, лОтмена) {
-		дляКаждогоИзмененногоКасания(оСобытиеКасания, оКасание => {
-			if (лОтмена) {
-				СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointercancel', true, false, 0, 0);
+	function HandleTouchEndOrCancel(oEventTouch, bCancel) {
+		forEachChangedTouch(oEventTouch, oTouch => {
+			if (bCancel) {
+				CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointercancel', true, false, 0, 0);
 			} else {
-				СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerup', true, true, 0, 0);
+				CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerup', true, true, 0, 0);
 			}
-			СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerout', true, true, 0, 0);
-			for (let оПолучатель = оКасание.target; оПолучатель; оПолучатель = оПолучатель.parentElement) {
-				СоздатьИПослатьСобытиеУказателяДляКасания(оСобытиеКасания, оКасание, 'pointerleave', false, false, 0, 0, оПолучатель);
+			CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerout', true, true, 0, 0);
+			for (let oReceiver = oTouch.target; oReceiver; oReceiver = oReceiver.parentElement) {
+				CreateAndPostEventPointerForTouch(oEventTouch, oTouch, 'pointerleave', false, false, 0, 0, oReceiver);
 			}
-			if (оКасание.identifier === _чИдОсновногоУказателя) {
-				_чИдОсновногоУказателя = NaN;
+			if (oTouch.identifier === _nIdPrimaryPointer) {
+				_nIdPrimaryPointer = NaN;
 			}
 		});
 	}
@@ -208,25 +208,25 @@
 		value: PointerEvent
 	});
 	if (window.TouchEvent) {
-		м_Журнал.Ой('[PointerEvent] Использую события касания');
-		const оАктивный = {
+		m_Log.Warn('[PointerEvent] Использую события касания');
+		const oActive = {
 			capture: true,
 			passive: false
 		};
-		const оПассивный = {
+		const oPassive = {
 			capture: true,
 			passive: true
 		};
-		window.addEventListener('touchstart', ОбработатьTouchStart, оАктивный);
-		window.addEventListener('touchend', ОбработатьTouchEnd, оАктивный);
-		window.addEventListener('touchmove', ОбработатьTouchMove, оПассивный);
-		window.addEventListener('touchcancel', ОбработатьTouchCancel, оПассивный);
+		window.addEventListener('touchstart', HandleTouchStart, oActive);
+		window.addEventListener('touchend', HandleTouchEnd, oActive);
+		window.addEventListener('touchmove', HandleTouchMove, oPassive);
+		window.addEventListener('touchcancel', HandleTouchCancel, oPassive);
 	} else {
-		м_Журнал.Ой('[PointerEvent] Использую события мыши');
-		window.addEventListener('mousedown', ОбработатьMouseDown, true);
-		window.addEventListener('mousemove', ОбработатьMouseMove, true);
-		window.addEventListener('mouseup', ОбработатьMouseUp, true);
-		window.addEventListener('mouseover', ОбработатьMouseOver, true);
-		window.addEventListener('mouseout', ОбработатьMouseOut, true);
+		m_Log.Warn('[PointerEvent] Использую события мыши');
+		window.addEventListener('mousedown', HandleMouseDown, true);
+		window.addEventListener('mousemove', HandleMouseMove, true);
+		window.addEventListener('mouseup', HandleMouseUp, true);
+		window.addEventListener('mouseover', HandleMouseOver, true);
+		window.addEventListener('mouseout', HandleMouseOut, true);
 	}
 })();
