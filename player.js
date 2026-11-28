@@ -6156,13 +6156,8 @@ const m_Twitch = (() => {
 									id
 									viewersCount
 								}`;
-		function request(sRequest, oVariables) {
-			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, false, true, 'отслеживаемые каналы').catch(vReason => {
-				if (vReason !== 'DENIED_IN_ACCESS') {
-					throw vReason;
-				}
-				return sendRequestGql(oCancelPromise, sRequest, oVariables, true, true, true, 'отслеживаемые каналы');
-			}).then(oResult => {
+		function request(sRequest, oVariables, bIntegrity = true) {
+			return sendRequestGql(oCancelPromise, sRequest, oVariables, true, bIntegrity, true, 'отслеживаемые каналы').then(oResult => {
 				console.log('[Alt Player] followed channels response', oVariables, oResult);
 				return oResult;
 			});
@@ -6230,13 +6225,36 @@ const m_Twitch = (() => {
 			}
 			return loadPage(null, 0);
 		}
+		function diagnose() {
+			const aTests = [
+				[ 'me', '{ currentUser { id login } }', true ],
+				[ 'me-noint', '{ currentUser { id login } }', false ],
+				[ 'live-login', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', true ],
+				[ 'live-noint', '{ currentUser { followedLiveUsers(first: 5) { edges { node { login } } } } }', false ],
+				[ 'follows-login', '{ currentUser { follows(first: 5) { edges { node { login } } } } }', true ],
+				[ 'user-follows', `query($id: ID!) { user(id: $id) { follows(first: 5) { edges { node { login } } } } }`, true ]
+			];
+			const asResults = [];
+			return aTests.reduce((oPromise, [sName, sRequest, bIntegrity]) => oPromise.then(() => request(sRequest, sName === 'user-follows' ? {
+				id: _sIdViewer
+			} : {}, bIntegrity).then(oResult => {
+				asResults.push(`${sName}=${oResult.errors ? describeErrors(oResult) : 'OK'}`);
+			}, vReason => {
+				asResults.push(`${sName}=EXC ${String(vReason)}`);
+			})), Promise.resolve()).then(() => asResults.join(', '));
+		}
 		return viaFollowedLive().catch(vReason => {
 			if (typeof vReason != 'string' || vReason === 'DENIED_IN_ACCESS') {
 				throw vReason;
 			}
 			console.warn('[Alt Player] followedLiveUsers failed, falling back to follows:', vReason);
 			return viaFollows().catch(vReason2 => {
-				throw typeof vReason2 == 'string' ? `${vReason} | fallback: ${vReason2}` : vReason2;
+				if (typeof vReason2 != 'string') {
+					throw vReason2;
+				}
+				return diagnose().then(sDiagnosis => {
+					throw `${vReason} | fallback: ${vReason2} | diag: ${sDiagnosis}`;
+				});
 			});
 		}).then(aoNodes => aoNodes.filter(oNode => oNode && IsNonEmptyString(oNode.login) && oNode.stream).map(oNode => ({
 			sCode: oNode.login.toLowerCase(),
