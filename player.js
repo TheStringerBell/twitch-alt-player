@@ -6212,17 +6212,30 @@ const m_Twitch = (() => {
 })();
 
 const m_Followed = (() => {
-	let _oCancel = null;
-	function showMessage(sCode) {
+	const REFRESH_AFTER = 3e4;
+	const PREFETCH_AFTER_START = 6e3;
+	let _aoChannels = null;
+	let _nLoadedAt = 0;
+	let _oLoading = null;
+	let _sError = '';
+	function windowOpen() {
+		return document.body.getAttribute('data-wnd-opened') === 'followed';
+	}
+	function showMessage(sCode, sDetail) {
 		const elList = NodeById('followed-list');
 		elList.textContent = '';
-		const elMsg = document.createElement('div');
-		elMsg.className = 'followed-msg';
-		elMsg.textContent = Text(sCode);
-		elList.appendChild(elMsg);
+		for (const sText of [ Text(sCode), sDetail ]) {
+			if (sText) {
+				const elMsg = document.createElement('div');
+				elMsg.className = 'followed-msg';
+				elMsg.textContent = sText;
+				elList.appendChild(elMsg);
+			}
+		}
 	}
 	function render(aoChannels) {
 		const elList = NodeById('followed-list');
+		const nScroll = elList.scrollTop;
 		elList.textContent = '';
 		NodeById('followed-count').textContent = aoChannels.length ? m_i18n.FormatNum(aoChannels.length) : '';
 		if (!aoChannels.length) {
@@ -6239,7 +6252,6 @@ const m_Followed = (() => {
 			const elAvatar = document.createElement('img');
 			elAvatar.className = 'followed-avatar';
 			elAvatar.decoding = 'async';
-			elAvatar.loading = 'lazy';
 			elAvatar.src = sAvatar;
 			const elInfo = document.createElement('div');
 			elInfo.className = 'followed-info';
@@ -6257,49 +6269,69 @@ const m_Followed = (() => {
 			elFragment.appendChild(elItem);
 		}
 		elList.appendChild(elFragment);
+		elList.scrollTop = nScroll;
 	}
-	function cancel() {
-		if (_oCancel) {
-			_oCancel.Cancel();
-			_oCancel = null;
+	function show() {
+		if (_aoChannels) {
+			render(_aoChannels);
+		} else if (_sError) {
+			NodeById('followed-count').textContent = '';
+			if (_sError === 'NOT_LOGGED_IN') {
+				showMessage('F0735');
+			} else {
+				showMessage('F0737', _sError);
+			}
+		} else {
+			showMessage('F0734');
+		}
+	}
+	function load() {
+		if (_oLoading) {
+			return _oLoading;
+		}
+		_oLoading = m_Twitch.getFollowedLive(null).then(aoChannels => {
+			if (aoChannels === null) {
+				_aoChannels = null;
+				_sError = 'NOT_LOGGED_IN';
+			} else {
+				_aoChannels = aoChannels;
+				_sError = '';
+				_nLoadedAt = Date.now();
+			}
+		}, vReason => {
+			if (typeof vReason != 'string') {
+				m_Debug.CaughtException(vReason);
+			}
+			m_Log.Warn(`[Twitch] Не удалось загрузить отслеживаемые каналы. ${vReason}`);
+			console.warn('[Alt Player] followed channels failed:', vReason);
+			if (!_aoChannels) {
+				_sError = vReason;
+			}
+		}).then(() => {
+			_oLoading = null;
+			if (windowOpen()) {
+				show();
+			}
+		});
+		return _oLoading;
+	}
+	function loadIfStale() {
+		if (!g_bWorkFinished && Date.now() - _nLoadedAt > REFRESH_AFTER) {
+			load();
 		}
 	}
 	m_Event.AddHandler('wnd-opened-followed', () => {
-		cancel();
-		if (!NodeById('followed-list').firstChild) {
-			showMessage('F0734');
-		}
-		const oCancel = _oCancel = new CancelPromise();
-		m_Twitch.getFollowedLive(oCancel).then(aoChannels => {
-			if (oCancel !== _oCancel) {
-				return;
-			}
-			_oCancel = null;
-			if (aoChannels === null) {
-				NodeById('followed-count').textContent = '';
-				showMessage('F0735');
-			} else {
-				render(aoChannels);
-			}
-		}).catch(vReason => {
-			if (oCancel !== _oCancel) {
-				return;
-			}
-			_oCancel = null;
-			console.warn('[Alt Player] followed channels failed:', vReason);
-			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось загрузить отслеживаемые каналы. ${vReason}`);
-				showMessage('F0737');
-				const elDetail = document.createElement('div');
-				elDetail.className = 'followed-msg';
-				elDetail.textContent = vReason;
-				NodeById('followed-list').appendChild(elDetail);
-			} else if (vReason !== CancelPromise.REASON) {
-				m_Debug.CaughtException(vReason);
-			}
-		});
+		show();
+		loadIfStale();
 	});
-	m_Event.AddHandler('wnd-closed-followed', cancel);
+	NodeById('togglefollowed').addEventListener('mouseenter', AddHandlerExceptions(loadIfStale));
+	let bPrefetchScheduled = false;
+	m_Event.AddHandler('twitch-receivedmetadatachannel', () => {
+		if (!bPrefetchScheduled) {
+			bPrefetchScheduled = true;
+			setTimeout(AddHandlerExceptions(loadIfStale), PREFETCH_AFTER_START);
+		}
+	});
 	m_Event.AddHandler('control-leftclick', oEvent => {
 		if (oEvent.target.classList.contains('followed-item')) {
 			m_Window.doClose(false);

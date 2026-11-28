@@ -64,7 +64,7 @@ if (window.top !== window && location.search.includes('tw5followed')) {
 			walk(json, false, 0);
 			if (seenFollowed) {
 				clearTimeout(timer);
-				timer = setTimeout(post, 1200);
+				timer = setTimeout(post, 200);
 			}
 		}
 		const originalFetch = window.fetch;
