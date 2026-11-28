@@ -285,23 +285,23 @@ function insertOurButton() {
 	}
 	m_Log.Notice('[content.js] Вставляю нашу кнопку');
 	targetInsert.insertAdjacentHTML('afterend', `
-	<div class="tw5-автоперенаправление tw5-js-удалить">
-		<button type="button" id="tw5-автоперенаправление">
+	<div class="tw5-autoredirection tw5-js-remove">
+		<button type="button" id="tw5-autoredirection">
 			<svg viewBox="0 0 128 128">
 				<g>
 					<path d="M64 53h-19.688l-1.313-15.225h57l1.313-14.7h-74.55l3.937 44.888h51.712l-1.8 19.162-16.6 4.463l-16.8-4.463-1.1-11.813h-14.7l1.838 23.362 30.713 8.4l30.45-8.4 4.2-45.675z"/>
 				</g>
 			</svg>
 		</button>
-		<div class="tw5-подсказка"></div>
+		<div class="tw5-hint"></div>
 		<style>
-			.tw5-автоперенаправление
+			.tw5-autoredirection
 			{
 				flex: 0 0;
 				margin: 0 .5rem;
 				position: relative;
 			}
-			#tw5-автоперенаправление
+			#tw5-autoredirection
 			{
 				align-items: center;
 				background-color: var(--color-background-button-text-default);
@@ -312,25 +312,25 @@ function insertOurButton() {
 				justify-content: center;
 				width: var(--button-size-default);
 			}
-			#tw5-автоперенаправление:hover
+			#tw5-autoredirection:hover
 			{
 				background-color: var(--color-background-button-text-hover);
 				fill: var(--color-fill-button-icon-hover);
 			}
-			#tw5-автоперенаправление:active
+			#tw5-autoredirection:active
 			{
 				background-color: var(--color-background-button-text-active);
 				fill: var(--color-fill-button-icon-active);
 			}
-			#tw5-автоперенаправление > svg
+			#tw5-autoredirection > svg
 			{
 				width: 75%;
 			}
-			.tw5-запрещено > svg
+			.tw5-forbidden > svg
 			{
 				opacity: .4;
 			}
-			.tw5-подсказка
+			.tw5-hint
 			{
 				background-color: var(--color-background-tooltip);
 				border-radius: var(--border-radius-medium);
@@ -351,7 +351,7 @@ function insertOurButton() {
 				width: max-content;
 				z-index: var(--z-index-modal);
 			}
-			.tw5-подсказка::after
+			.tw5-hint::after
 			{
 				background-color: inherit;
 				border-radius: var(--border-radius-small) 0 0 0;
@@ -364,11 +364,11 @@ function insertOurButton() {
 				width: 6px;
 				z-index: var(--z-index-below);
 			}
-			.tw5-автоперенаправление:hover .tw5-подсказка
+			.tw5-autoredirection:hover .tw5-hint
 			{
 				display: block;
 			}
-			.tw5-справка .tw5-подсказка
+			.tw5-help .tw5-hint
 			{
 				background: #f00000;
 				color: #fff;

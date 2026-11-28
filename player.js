@@ -2133,7 +2133,7 @@ const m_News = (() => {
 	function addLinkForTranslation(addIn, translatableText) {
 		if (Text('M0010') !== 'ru') {
 			const anchor = addIn.appendChild(document.createElement('a'));
-			anchor.className = 'newsitem-translateText js-непереведено';
+			anchor.className = 'newsitem-translateText js-untranslated';
 			anchor.target = '_blank';
 			anchor.rel = 'noopener noreferrer';
 			anchor.title = Text('J0148');
