@@ -3454,6 +3454,10 @@ const m_Chat = (() => {
 		}
 	}
 	function Restore() {
+		// Fork: always open the chat panel when a stream is opened.
+		if (m_Settings.Get('nStateChat') !== CHAT_PANEL) {
+			m_Settings.Change('nStateChat', CHAT_PANEL);
+		}
 		ApplyStatePanel();
 		ApplyPlacementPanel();
 		m_Dragger.GetElementInterceptor().addEventListener('dblclick', handleDoubleClick);

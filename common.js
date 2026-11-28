@@ -482,7 +482,7 @@ const m_Settings = (() => {
 		nBitrateVariant: Setting.Create(MAX_VALUE_SETTINGS),
 		nDurationReplay2: Setting.CreateRange(60, MIN_DURATION_REPLAY, MAX_DURATION_REPLAY, 'J0124'),
 		bScaleImage: Setting.Create(true),
-		nStateChat: Setting.CreateEnum(CHAT_UNLOADED, [ CHAT_UNLOADED, CHAT_HIDDEN, CHAT_PANEL ]),
+		nStateChat: Setting.CreateEnum(CHAT_PANEL, [ CHAT_UNLOADED, CHAT_HIDDEN, CHAT_PANEL ]),
 		nStateClosedChat: Setting.CreateEnum(CHAT_UNLOADED, [ CHAT_UNLOADED, CHAT_HIDDEN ]),
 		bAutoPlacementChat: Setting.Create(isMobileDevice()),
 		nHorizontalPlacementChat: Setting.CreateEnum(RIGHT_SIDE, [ RIGHT_SIDE, LEFT_SIDE ]),
