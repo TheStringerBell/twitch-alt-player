@@ -392,8 +392,6 @@ const м_Отладка = (() => {
 						}));
 					}
 				}
-				//! This request sends a crash report or user feedback to the extension developer. The user can
-				//! view the contents of оОтчет and refuse to send it. See https://coolcmd.github.io/privacy.html
 				// Fork: never send reports to the original developer, they are about code they didn't write.
 				// Behave as if the report was sent (the player restarts).
 				console.warn('[Alt Player fork] Report not sent (reporting is disabled in this fork)');
@@ -2257,46 +2255,7 @@ const м_Новости = (() => {
 		});
 	}
 	function проверитьПоддержкуТекущейВерсииРасширения() {
-		// Fork: the original author's version.json describes the original extension, not this fork.
-		return;
-		const ИНТЕРВАЛ_ПРОВЕРКИ = 1e3 * 60 * 60 * 24 * 6;
-		let результатПроверки = м_Настройки.Получить('чПроверкаВерсии');
-		if (результатПроверки === -1 || результатПроверки === -2) {
-			уведомитьОНеобходимостиОбновитьРасширение(результатПроверки);
-			return;
-		}
-		const сейчас = Date.now();
-		if (Math.abs(сейчас - Math.abs(результатПроверки)) < ИНТЕРВАЛ_ПРОВЕРКИ) {
-			return;
-		}
-		Ждать(null, 900).then(() => м_Загрузчик.Загрузить(null, 'GET', `https://coolcmd.github.io/tw5/version.json?${сейчас}`, 9e4, null, null, 'версия расширения', false, 'json')).then(версии => {
-			let расширениеУстарело = false, браузерУстарел = false;
-			try {
-				const {оПоддерживаемаяВерсия: {оЛиса: {сВерсияРасширения, чВерсияБраузера}}} = версии;
-				Проверить(ЭтоНепустаяСтрока(сВерсияРасширения) && Number.isSafeInteger(чВерсияБраузера));
-				расширениеУстарело = ПеревестиВерсиюВМиллисекунды(ВЕРСИЯ_РАСШИРЕНИЯ) < ПеревестиВерсиюВМиллисекунды(сВерсияРасширения);
-				браузерУстарел = получитьВерсиюБраузера() < чВерсияБраузера;
-			} catch (исключение) {
-				throw String(исключение);
-			}
-			if (!расширениеУстарело) {
-				результатПроверки = сейчас;
-			} else if (результатПроверки >= 0) {
-				результатПроверки = -сейчас;
-			} else {
-				результатПроверки = +браузерУстарел - 2;
-				уведомитьОНеобходимостиОбновитьРасширение(результатПроверки);
-			}
-			м_Настройки.Изменить('чПроверкаВерсии', результатПроверки);
-			м_Настройки.СохранитьИзменения();
-		}).catch(ДобавитьОбработчикИсключений(причина => {
-			if (typeof причина == 'string') {
-				м_Журнал.Ой(`[Новости] Не удалось проверить версию расширения. ${причина}`);
-				м_Настройки.Изменить('чПроверкаВерсии', результатПроверки < 0 ? -сейчас : сейчас);
-			} else {
-				throw причина;
-			}
-		}));
+		// Fork: no update check (the original author's version.json describes the original extension).
 	}
 	function Запустить() {
 		const {пТекущее: сПредыдущаяВерсия, пНачальное: сНачальнаяВерсия} = м_Настройки.ПолучитьПараметрыНастройки('сПредыдущаяВерсия');
@@ -5465,9 +5424,6 @@ const м_Twitch = (() => {
 		return `https://www.twitch.tv/team/${encodeURIComponent(сИмяКоманды)}`;
 	}
 	function проверитьДоступностьАдреса(сАдрес) {
-		if (сАдрес.startsWith('https://coolcmd.github.io/')) {
-			return;
-		}
 		if (!/^https?:\/\/(?:[^/]+\.)?(?:twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|live-video\.net|akamaized\.net|cloudfront\.net)\//.test(сАдрес)) {
 			throw new Error(`Неизвестный адрес: ${сАдрес}`);
 		}

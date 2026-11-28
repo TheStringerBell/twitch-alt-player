@@ -195,7 +195,7 @@
 	},
 	"J0204":
 	{
-		"message": "This version of the “Twitch Alt Player (fMP4 fork)” extension does not work in your browser. Please remove the extension from your browser and install the correct version.\n\nVersion for Google Chrome:\nhttps://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf\n\nVersion for Mozilla Firefox:\nhttps://addons.mozilla.org/firefox/addon/twitch_5/\n\nVersion for Microsoft Edge:\nhttps://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk"
+		"message": "This version of the “Twitch Alt Player (fMP4 fork)” extension does not work in your browser. Please remove the extension from your browser and install the correct version."
 	},
 	"J0206":
 	{
@@ -1039,7 +1039,7 @@
 	},
 	"F0723":
 	{
-		"message": "In case of incorrect or missing English translation, please write the correct variant below. You can also <a href='https://coolcmd.github.io/tw5/translate.html' target='_blank' rel='noopener noreferrer'>do it yourself</a>, without the help of extension developer."
+		"message": "In case of incorrect or missing English translation, please write the correct variant below. You can also do it yourself, without the help of extension developer."
 	},
 	"F0729":
 	{
@@ -1055,7 +1055,7 @@
 	},
 	"F1000":
 	{
-		"message": "<p><svg><use href='#svg-donate'/></svg>The $FULL_EXTENSION_NAME$ browser extension was created by independent developer $EXTENSION_AUTHOR$, and this takes a lot of free time. The extension is free. If you liked it, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development.</p><p>To make a donation, click <a href='https://coolcmd.github.io/tw5/donate.html'>this link</a>.</p>",
+		"message": "<p><svg><use href='#svg-donate'/></svg>The $FULL_EXTENSION_NAME$ browser extension was created by independent developer $EXTENSION_AUTHOR$, and this takes a lot of free time. The extension is free. If you liked it, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development.</p><p>To make a donation, click this link.</p>",
 		"placeholders":
 		{
 			"FULL_EXTENSION_NAME":
@@ -1099,7 +1099,7 @@
 	},
 	"F1017":
 	{
-		"message": "<p><a href='https://microsoftedge.microsoft.com/addons/detail/aojjiodaaogdbbcnbpjnojilccopgcbk' target='_blank' rel='noopener noreferrer'>Install</a>, rate and review. :)</p><p>Also, the “Black And White” color theme was added.</p>",
+		"message": "<p>Install, rate and review. :)</p><p>Also, the “Black And White” color theme was added.</p>",
 		"description": "Новость."
 	},
 	"F1018":
@@ -1158,7 +1158,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Twitch Alt Player (fMP4 fork)</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the <a href='https://chrome.google.com/webstore/detail/bhplkbgoehhhddaoolmakpocnenplmhf' target='_blank' rel='noopener noreferrer'>new address</a>.</p>",
+		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Twitch Alt Player (fMP4 fork)</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the new address.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1178,7 +1178,7 @@
 	},
 	"F1049":
 	{
-		"message": "<p>Added a full-featured chat, which is identical to the popout chat on the Twitch.tv website.</p><p>Now in chat (for example, attached to the bottom or top side of the window) there is room for much more <a href='https://coolcmd.github.io/img/tw5/messages.png' target='_blank' rel='noopener noreferrer'>messages</a> and <a href='https://coolcmd.github.io/img/tw5/emotes.png' target='_blank' rel='noopener noreferrer'>emotes</a>. This optimization is compatible with current versions of BetterTTV and FrankerFaceZ browser extensions.</p><p>Added “Incognito” player color theme. Added setting to select a chat version.</p>",
+		"message": "<p>Added a full-featured chat, which is identical to the popout chat on the Twitch.tv website.</p><p>Now in chat (for example, attached to the bottom or top side of the window) there is room for much more messages and emotes. This optimization is compatible with current versions of BetterTTV and FrankerFaceZ browser extensions.</p><p>Added “Incognito” player color theme. Added setting to select a chat version.</p>",
 		"description": "Новость."
 	},
 	"J1055":
@@ -1362,7 +1362,7 @@
 	},
 	"F1517":
 	{
-		"message": "<p>Player and chat can be broken by: browser extensions, ad blockers, firewalls, antiviruses, VPN. To diagnose a problem, try temporarily turning off all of the above. Here are the <a href='https://coolcmd.github.io/img/tw5/privacy%20badger%20options.png' target='_blank' rel='noopener noreferrer'>Privacy Badger extension settings</a>, which do not interfere with chat.</p>"
+		"message": "<p>Player and chat can be broken by: browser extensions, ad blockers, firewalls, antiviruses, VPN. To diagnose a problem, try temporarily turning off all of the above. Here are the Privacy Badger extension settings, which do not interfere with chat.</p>"
 	},
 	"F1570":
 	{
