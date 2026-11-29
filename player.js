@@ -2140,7 +2140,7 @@ const m_News = (() => {
 	const DISPLAY_ALWAYS = '2000.2.2';
 	const FULL_HELP = '2000.3.3';
 	const FOR_TABLET = '2000.4.4';
-	const _aNews = [ [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ FULL_HELP, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1515', 'F1584', 'F1574', 'F1504', 'F1507', 'F1516', 'F1511', 'F1514' ], [ FULL_HELP, 'J1513', 'F1570', 'F1581', 'F1517', 'F1506', 'F1510' ], [ SHOW_ONE_TIMES, 'F1500', 'F1501' ], [ FOR_TABLET, 'J1055', 'F1056' ], [ DISPLAY_ALWAYS, 'J1003', 'F1000' ] ];
+	const _aNews = [ [ '2026.6.21', 'J1010', 'F1079' ], [ '2026.6.21', 'F1500', 'F1573', 'F1515' ], [ '2026.6.21', 'J1513', 'F1080' ], [ '2025.5.28', 'J1010', 'F1078' ], [ '2024.7.3', 'J1010', 'F1076' ], [ '2024.6.14', 'J1010', 'F1077' ], [ '2024.6.5', 'J1010', 'F1074' ], [ '2024.5.31', 'F1072', 'F1073' ], [ '2021.12.17', 'J1066', 'F1070', 'F1514' ], [ '2021.12.17', 'J1010', 'F1069' ], [ '2021.3.7', 'J1010', 'F1584' ], [ '2020.10.30', 'J1066', 'F1067' ], [ '2020.10.5', 'J1010', 'F1065' ], [ '2019.10.9', 'J1010', 'F1064' ], [ '2019.3.17', 'J1010', 'F1063' ], [ '2018.10.28', 'J1010', 'F1062' ], [ '2018.8.17', 'J1010', 'F1060' ], [ '2018.7.30', 'J1010', 'F1059' ], [ '2018.6.27', 'J1010', 'F1058' ], [ '2018.6.12', 'J1010', 'F1057' ], [ '2018.5.18', 'J1010', 'F1049' ], [ '2018.4.6', 'J1010', 'F1047' ], [ '2018.3.5', 'J1041', 'F1042' ], [ '2018.2.17', 'J1010', 'F1044' ], [ '2018.1.7', 'J1010', 'F1043' ], [ '2017.11.8', 'J1039', 'F1040' ], [ '2017.11.6', 'J1010', 'F1037' ], [ '2017.10.22', 'J1010', 'F1023' ], [ '2017.10.14', 'J1010', 'F1020' ], [ '2017.9.11', 'J1010', 'F1018' ], [ '2017.8.8', 'J1035', 'F1017' ], [ '2017.6.23', 'J1010', 'F1014' ], [ '2017.5.29', 'J1010', 'F1013' ], [ '2017.3.31', 'J1031', 'F1012' ], [ '2017.2.26', 'J1030', 'F1011' ], [ FULL_HELP, 'F1500', 'F1503', 'F1502', 'F1509', 'F1573', 'F1515', 'F1584', 'F1574', 'F1504', 'F1507', 'F1516', 'F1511', 'F1514' ], [ FULL_HELP, 'J1513', 'F1570', 'F1581', 'F1517', 'F1506', 'F1510' ], [ FOR_TABLET, 'J1055', 'F1056' ] ];
 	function setUrlForTranslation(anchor, translatableText) {
 		Check(IsNonEmptyString(translatableText));
 		anchor.href = `https://translate.google.com/?op=translate&sl=en&text=${encodeURIComponent(translatableText.trim())}`;
@@ -2273,14 +2273,11 @@ const m_News = (() => {
 		// Fork: no update check (the original author's version.json describes the original extension).
 	}
 	function Start() {
-		const {vCurrent: sPreviousVersion, vInitial: sInitialVersion} = m_Settings.GetParamsSettings('sPreviousVersion');
+		const {vCurrent: sPreviousVersion} = m_Settings.GetParamsSettings('sPreviousVersion');
 		if (sPreviousVersion !== VERSION_EXTENSION) {
+			// Fork: no news / welcome / donation popup and no news button; just remember the version.
 			m_Log.Notice(`[News] Extension version changed from ${sPreviousVersion} to ${VERSION_EXTENSION}`);
-			if (sPreviousVersion === sInitialVersion || HasNewsWithVersionOlder(sPreviousVersion)) {
-				ShowElement('opennews', true).classList.add('unread');
-			} else {
-				m_Settings.Change('sPreviousVersion', VERSION_EXTENSION);
-			}
+			m_Settings.Change('sPreviousVersion', VERSION_EXTENSION);
 		}
 		checkSupportCurrentVersionExtension();
 	}
