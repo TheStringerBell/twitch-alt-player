@@ -6103,7 +6103,7 @@ const m_Twitch = (() => {
 				currentUser {
 					dropCurrentSession(channelID: $channelID) {
 						channel {
-							login
+							id
 						}
 						game {
 							displayName
