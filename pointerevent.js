@@ -22,7 +22,7 @@
 			for (const sName of Object.keys(_oProperty)) {
 				if (sName in oParams) {
 					if (typeof oParams[sName] != typeof _oProperty[sName] || Number.isNaN(oParams[sName])) {
-						throw new TypeError(`В конструктор PointerEvent передан параметр ${sName} недопустимого типа`);
+						throw new TypeError(`Parameter ${sName} of an invalid type was passed to the PointerEvent constructor`);
 					}
 					oDefinitionProperty.value = oParams[sName];
 				} else {
@@ -208,7 +208,7 @@
 		value: PointerEvent
 	});
 	if (window.TouchEvent) {
-		m_Log.Warn('[PointerEvent] Использую события касания');
+		m_Log.Warn('[PointerEvent] Using touch events');
 		const oActive = {
 			capture: true,
 			passive: false
@@ -222,7 +222,7 @@
 		window.addEventListener('touchmove', HandleTouchMove, oPassive);
 		window.addEventListener('touchcancel', HandleTouchCancel, oPassive);
 	} else {
-		m_Log.Warn('[PointerEvent] Использую события мыши');
+		m_Log.Warn('[PointerEvent] Using mouse events');
 		window.addEventListener('mousedown', HandleMouseDown, true);
 		window.addEventListener('mousemove', HandleMouseMove, true);
 		window.addEventListener('mouseup', HandleMouseUp, true);

@@ -6,7 +6,7 @@ var STATE_SWAP_VARIANT = 9;
 
 function Check(vCondition) {
 	if (!vCondition) {
-		throw new Error('Проверка не пройдена');
+		throw new Error('Check failed');
 	}
 }
 
@@ -559,7 +559,7 @@ var m_Log = (() => {
 			throw new Error('DISCARD');
 		}
 	}
-	function Ms(nTimeTs, sUnitsMeasure = 'мс') {
+	function Ms(nTimeTs, sUnitsMeasure = 'ms') {
 		return `${(nTimeTs / (TS_TIMESCALE / 1e3)).toFixed(2)}${sUnitsMeasure}`;
 	}
 	function SendResult(abufTransfer) {
@@ -570,7 +570,7 @@ var m_Log = (() => {
 		throw void 0;
 	}
 	function FinishWorkAndSendReport(vException) {
-		var sReasonFinishingWork = vException instanceof Error ? `Поймано исключение в рабочем потоке: ${vException}\n${vException.stack}` : `Поймано исключение в рабочем потоке: [typeof ${typeof vException}] ${vException}\n${new Error().stack}`;
+		var sReasonFinishingWork = vException instanceof Error ? `Exception caught in the worker: ${vException}\n${vException.stack}` : `Exception caught in the worker: [typeof ${typeof vException}] ${vException}\n${new Error().stack}`;
 		if (typeof _oRawSegment == 'object' && _oRawSegment !== null && typeof _oRawSegment.vData == 'object' && _oRawSegment.vData !== null && _oRawSegment.vData.byteLength) {
 			postMessage([ 3, sReasonFinishingWork, _oRawSegment.vData ], [ _oRawSegment.vData ]);
 		} else {
@@ -619,9 +619,9 @@ var m_Log = (() => {
 			if (_abWorkerHeap === null || _abWorkerHeap.length < pHighlight) {
 				var cbSizeHeap = cbConstantSize + cbVariableSize * STASH;
 				if (_abWorkerHeap === null) {
-					m_Log.Info(`Создаю кучу ${cbSizeHeap} байт`);
+					m_Log.Info(`Creating the heap ${cbSizeHeap} bytes`);
 				} else {
-					m_Log.Warn(`Увеличиваю кучу с ${_abWorkerHeap.length} до ${cbSizeHeap} байт`);
+					m_Log.Warn(`Growing the heap from ${_abWorkerHeap.length} to ${cbSizeHeap} bytes`);
 				}
 				var [bufHeap, oExport] = _oAssembler.HighlightMemory(cbSizeHeap);
 				_abWorkerHeap = new Uint8Array(bufHeap);
@@ -724,7 +724,7 @@ var m_Log = (() => {
 				continue;
 			}
 			if (trkHandle.nContinuityCounter !== (nHeaderTransportPacket & 15) && trkHandle.nContinuityCounter !== -1) {
-				m_Log.Warn(`continuity_counter равен ${nHeaderTransportPacket & 15} вместо ${trkHandle.nContinuityCounter} PID=${nPid} СмещениеПакета=${abTransportStream.length - pEndTransportStream + pTransportPacket}`);
+				m_Log.Warn(`continuity_counter is ${nHeaderTransportPacket & 15} instead of ${trkHandle.nContinuityCounter} PID=${nPid} PacketOffset=${abTransportStream.length - pEndTransportStream + pTransportPacket}`);
 				Discard(trkHandle.pEndStream === trkHandle.pStartStream);
 			}
 			trkHandle.nContinuityCounter = nHeaderTransportPacket + 1 & 15;
@@ -809,16 +809,16 @@ var m_Log = (() => {
 		Check(_trkAudio.pPesPacketEnd === _trkAudio.pEndStream || _trkAudio.pPesPacketEnd === -1);
 		Check(_trkMetadata.pPesPacketEnd === _trkMetadata.pEndStream || _trkMetadata.pPesPacketEnd === -1);
 		if (cPat !== 1 || cPmt !== 1) {
-			m_Log.Warn(`Количество таблиц в сегменте: PAT=${cPat} PMT=${cPmt}`);
+			m_Log.Warn(`Number of tables in the segment: PAT=${cPat} PMT=${cPmt}`);
 		}
 		if (cChangesDts !== 0) {
-			m_Log.Warn(`Количество видеосемплов с увеличенным ВД: ${cChangesDts}`);
+			m_Log.Warn(`Number of video samples with increased DTS: ${cChangesDts}`);
 		}
 		Check(nVideoPid !== -1 || nAudioPid !== -1);
 		_bLossVideo = nVideoPid !== -1 && _trkVideo.Empty();
 		_bLossSound = nAudioPid !== -1 && _trkAudio.Empty();
 		if (_bLossVideo || _bLossSound) {
-			m_Log.Warn(`Сегмент не годится для воспроизведения: нет видео ${_bLossVideo}, нет звука ${_bLossSound}`);
+			m_Log.Warn(`Segment is not playable: no video ${_bLossVideo}, no audio ${_bLossSound}`);
 			return false;
 		}
 		var sSeverity = _apStartMetadata.length > 1 ? 'Warn' : 'Info';
@@ -830,17 +830,17 @@ var m_Log = (() => {
 			if (cVideoSamples < 25) {
 				sSeverity = 'Warn';
 			}
-			sRecord += ` ВДПервВидСемпла=${(_trkVideo.nDtsStart / TS_TIMESCALE).toFixed(5)}` + ` ВДПослВидСемпла=${(_nDtsLastVideoSample / TS_TIMESCALE).toFixed(5)}` + ` ДлитВидСегмента>${Ms(_nDtsLastVideoSample - _trkVideo.nDtsStart)} ВидСемплов=${cVideoSamples}` + ` ДлитВидСемплов=${Ms(_nMinDurationVideoSample, '')}<${Ms(_nAvgDurationVideoSample, '')}<${Ms(_nMaxDurationVideoSample)}` + `(${(TS_TIMESCALE / _nMinDurationVideoSample).toFixed(2)}` + `<${(TS_TIMESCALE / _nAvgDurationVideoSample).toFixed(2)}` + `<${(TS_TIMESCALE / _nMaxDurationVideoSample).toFixed(2)}к/str)`;
+			sRecord += ` FirstVidSampleDts=${(_trkVideo.nDtsStart / TS_TIMESCALE).toFixed(5)}` + ` LastVidSampleDts=${(_nDtsLastVideoSample / TS_TIMESCALE).toFixed(5)}` + ` VidSegmentDur>${Ms(_nDtsLastVideoSample - _trkVideo.nDtsStart)} VidSamples=${cVideoSamples}` + ` VidSamplesDur=${Ms(_nMinDurationVideoSample, '')}<${Ms(_nAvgDurationVideoSample, '')}<${Ms(_nMaxDurationVideoSample)}` + `(${(TS_TIMESCALE / _nMinDurationVideoSample).toFixed(2)}` + `<${(TS_TIMESCALE / _nAvgDurationVideoSample).toFixed(2)}` + `<${(TS_TIMESCALE / _nMaxDurationVideoSample).toFixed(2)} fps)`;
 		}
 		if (!_trkAudio.Empty()) {
-			sRecord += ` ВДПервАудСемпла=${(_trkAudio.nDtsStart / TS_TIMESCALE).toFixed(5)}`;
+			sRecord += ` FirstAudSampleDts=${(_trkAudio.nDtsStart / TS_TIMESCALE).toFixed(5)}`;
 		}
 		if (!_trkVideo.Empty() && !_trkAudio.Empty()) {
 			var nOffsetSound = _trkAudio.nDtsStart - _trkVideo.nDtsStart;
 			if (nOffsetSound < -TS_TIMESCALE * .1 || nOffsetSound > TS_TIMESCALE * .2) {
 				sSeverity = 'Warn';
 			}
-			sRecord += ` СмещНачалаАудСегмента=${Ms(_trkAudio.nDtsStart - _trkVideo.nDtsStart)}`;
+			sRecord += ` AudSegmentStartOffset=${Ms(_trkAudio.nDtsStart - _trkVideo.nDtsStart)}`;
 		}
 		m_Log[sSeverity](sRecord);
 		_nPositionEncoding = (_trkAudio.nDtsStart !== -1 ? _trkAudio.nDtsStart : _trkVideo.nDtsStart) / TS_TIMESCALE;
@@ -898,7 +898,7 @@ var m_Log = (() => {
 				if (nVideoPid === -1) {
 					nVideoPid = nElementaryPid;
 				} else {
-					m_Log.Warn(`Найден дополнительный видеопоток PID=${nElementaryPid}`);
+					m_Log.Warn(`Found an additional video stream PID=${nElementaryPid}`);
 				}
 				break;
 
@@ -906,7 +906,7 @@ var m_Log = (() => {
 				if (nAudioPid === -1) {
 					nAudioPid = nElementaryPid;
 				} else {
-					m_Log.Warn(`Найден дополнительный аудиопоток PID=${nElementaryPid}`);
+					m_Log.Warn(`Found an additional audio stream PID=${nElementaryPid}`);
 				}
 				break;
 
@@ -915,7 +915,7 @@ var m_Log = (() => {
 					if (nMetadataPid === -1) {
 						nMetadataPid = nElementaryPid;
 					} else {
-						m_Log.Warn(`Найден дополнительный метапоток PID=${nElementaryPid} metadata_service_id=${_abWorkerHeap[pDescriptor + 13]}`);
+						m_Log.Warn(`Found an additional metadata stream PID=${nElementaryPid} metadata_service_id=${_abWorkerHeap[pDescriptor + 13]}`);
 					}
 				}
 			}
@@ -1080,23 +1080,23 @@ var m_Log = (() => {
 		}
 		_trkVideo.pStartStream = _trkVideo.pStartMemoryStream;
 		_trkVideo.pEndStream = pParsedStream;
-		m_Log.Info('NalUnits=' + cNalUnits + ' КлючКадров=' + cKeyFrames + ' ПервКлючКадр=' + _trkVideo.GetNumberSample(pSampleFirstKeyFrame) + ' ПослКлючКадр=' + _trkVideo.GetNumberSample(pSampleLastKeyFrame));
+		m_Log.Info('NalUnits=' + cNalUnits + ' Keyframes=' + cKeyFrames + ' FirstKeyframe=' + _trkVideo.GetNumberSample(pSampleFirstKeyFrame) + ' LastKeyframe=' + _trkVideo.GetNumberSample(pSampleLastKeyFrame));
 		if (cSamplesWithoutVCL !== 0) {
-			m_Log.Warn(`Видеосемплов без VCL NAL unit: ${cSamplesWithoutVCL}`);
+			m_Log.Warn(`Video samples without VCL NAL unit: ${cSamplesWithoutVCL}`);
 		}
 		if (cAccessUnits > 1) {
-			m_Log.Warn('Несколько access unit в одном видеосемпле');
+			m_Log.Warn('Several access units in one video sample');
 		}
 		if (_bDiscontinuity) {
 			if (pSampleFirstKeyFrame === -1 || _abSequenceParameterSet === null || _abPictureParameterSet === null) {
-				m_Log.Warn(`Сегмент не годится для воспроизведения: не найден IDR ${pSampleFirstKeyFrame === -1}, не найден SPS ${_abSequenceParameterSet === null}, не найден PPS ${_abPictureParameterSet === null}`);
+				m_Log.Warn(`Segment is not playable: not found IDR ${pSampleFirstKeyFrame === -1}, not found SPS ${_abSequenceParameterSet === null}, not found PPS ${_abPictureParameterSet === null}`);
 				return false;
 			}
 			var abCopy = _abSequenceParameterSet.slice();
 			var obj = RemoveEmulationPreventionBytesFromNalUnit(abCopy, 0, abCopy.length);
 			ParseSequenceParameterSet(abCopy, obj.pStartRBSP, obj.pEndRBSP);
 		} else if (DO_FIRST_FRAME_KEY && pSampleFirstKeyFrame !== _trkVideo.pStartSamples) {
-			m_Log.Warn('Делаю первый видеосемпл ключевым');
+			m_Log.Warn('Making the first video sample a keyframe');
 			_dvHeap.setUint32(_trkVideo.pStartSamples + FLAGS_VIDEO_SAMPLE, FLAGS_KEY_FRAME);
 		}
 		return true;
@@ -1314,7 +1314,7 @@ var m_Log = (() => {
 		var nDurationAudioSegment = _trkAudio.GetCountSamples() * nDurationAudioSample;
 		_nDtsEndAudioSegment = _trkAudio.nDtsStart + Math.round(nDurationAudioSegment * TS_TIMESCALE);
 		_nBitrateSound = _trkAudio.GetSizeStream() * 8 / 1e3 / nDurationAudioSegment;
-		m_Log.Info(`DtsEndAudSegment=${(_nDtsEndAudioSegment / TS_TIMESCALE).toFixed(5)}` + ` ДлитАудСегмента=${(nDurationAudioSegment * 1e3).toFixed(2)}мс` + ` ДлитАудСемпла=${(nDurationAudioSample * 1e3).toFixed(2)}мс`);
+		m_Log.Info(`DtsEndAudSegment=${(_nDtsEndAudioSegment / TS_TIMESCALE).toFixed(5)}` + ` AudSegmentDur=${(nDurationAudioSegment * 1e3).toFixed(2)}ms` + ` AudSampleDur=${(nDurationAudioSample * 1e3).toFixed(2)}ms`);
 		return true;
 	}
 	function ParseAdtsFixedHeader(nAdtsFixedHeader) {
@@ -1330,7 +1330,7 @@ var m_Log = (() => {
 		_nCountChannels = nAdtsFixedHeader >> 6 & 7;
 		Check(_nCountChannels !== 0);
 		_anDecoderSpecificInfo[1] |= _nCountChannels << 3;
-		m_Log[_nAudioObjectType !== 2 || _nSampleRate < 44100 || _nCountChannels > 2 ? 'Warn' : 'Info'](`AudioObjectType=${_nAudioObjectType} ЧастотаДискретизации=${_nSampleRate} КоличествоКаналов=${_nCountChannels}`);
+		m_Log[_nAudioObjectType !== 2 || _nSampleRate < 44100 || _nCountChannels > 2 ? 'Warn' : 'Info'](`AudioObjectType=${_nAudioObjectType} SampleRate=${_nSampleRate} ChannelCount=${_nCountChannels}`);
 	}
 	function GetTitleCodecs() {
 		var str = 'video/mp4;codecs="';
@@ -1591,7 +1591,7 @@ var m_Log = (() => {
 				abufTransfer.push(oData.abSegmentInit.buffer);
 			}
 			_oRawSegment.bDiscontinuity = _bDiscontinuity;
-			m_Log.Info(`Отправляю сегмент Разрыв=${_bDiscontinuity} Размер=${(oData.abMediaSegment.length / 1024 / 1024).toFixed(2)}bytes`);
+			m_Log.Info(`Sending segment Discontinuity=${_bDiscontinuity} Size=${(oData.abMediaSegment.length / 1024 / 1024).toFixed(2)}MB`);
 		}
 		_oRawSegment.vData = oData;
 		m_Log.Send();
@@ -1610,12 +1610,12 @@ var m_Log = (() => {
 			nDeviationDtsAudio = _trkAudio.nDtsStart - _nDtsEndPreviousAudioSegment;
 		}
 		if (nOverlapDtsVideo <= 0 || nDeviationDtsAudio < -TS_TIMESCALE * .1) {
-			m_Log.Warn(`Добавлен разрыв: ОтклонениеВДВидео=${Ms(nDeviationDtsVideo)} ПерекрытиеВДВидео=${Ms(nOverlapDtsVideo)} ОтклонениеВДАудио=${nDeviationDtsAudio}`);
+			m_Log.Warn(`Discontinuity added: VideoDtsDeviation=${Ms(nDeviationDtsVideo)} VideoDtsOverlap=${Ms(nOverlapDtsVideo)} AudioDtsDeviation=${nDeviationDtsAudio}`);
 			_bDiscontinuity = true;
 			return;
 		}
 		if (Math.abs(nDeviationDtsVideo) > TS_TIMESCALE * .002 || Math.abs(nDeviationDtsAudio) > 2) {
-			m_Log.Warn(`DeviationDtsVideo=${Ms(nDeviationDtsVideo)} ПерекрытиеВДВидео=${Ms(nOverlapDtsVideo)} ОтклонениеВДАудио=${nDeviationDtsAudio}`);
+			m_Log.Warn(`DeviationDtsVideo=${Ms(nDeviationDtsVideo)} VideoDtsOverlap=${Ms(nOverlapDtsVideo)} AudioDtsDeviation=${nDeviationDtsAudio}`);
 		}
 		if (nDeviationDtsVideo > TS_TIMESCALE * .01) {
 			_bLossVideo = true;
@@ -1646,7 +1646,7 @@ var m_Log = (() => {
 				}
 			}
 		}
-		m_Log[cVideoSamples === 1 ? 'Warn' : 'Info'](`Длительность последнего видеосемпла ${Ms(nDuration)}`);
+		m_Log[cVideoSamples === 1 ? 'Warn' : 'Info'](`Duration of the last video sample ${Ms(nDuration)}`);
 		_dvHeap.setUint32(_trkVideo.pEndSamples - SIZE_STRUCT_VIDEO_SAMPLE + DURATION_VIDEO_SAMPLE, nDuration);
 		_nDtsEndVideoSegment = _nDtsLastVideoSample + nDuration;
 	}
@@ -1832,13 +1832,13 @@ var m_Log = (() => {
 					oTrack.sCodec = obj.sCodec;
 					oTrack.sCompressionVideo = obj.sCompression;
 				} else {
-					m_Log.Warn(`fMP4: неподдерживаемое сжатие видео ${oTrack.sRecord}`);
+					m_Log.Warn(`fMP4: unsupported video compression ${oTrack.sRecord}`);
 					FinishWorkAndShowMessage('J0201');
 				}
 				oInit.oVideo = oTrack;
 			} else if (oTrack.sHandler === 'soun') {
 				if (oTrack.sRecord !== 'mp4a') {
-					m_Log.Warn(`fMP4: неподдерживаемое сжатие звука ${oTrack.sRecord}`);
+					m_Log.Warn(`fMP4: unsupported audio compression ${oTrack.sRecord}`);
 					FinishWorkAndShowMessage('J0201');
 				}
 				oTrack.nCountChannels = dv.getUint16(pDataRecords + 16);
@@ -1847,7 +1847,7 @@ var m_Log = (() => {
 				oTrack.nAudioObjectType = esds === null ? 2 : FindAudioObjectType(bytes, esds.pData + 4, esds.pEnd);
 				oInit.oAudio = oTrack;
 			} else {
-				m_Log.Warn(`fMP4: пропускаю дорожку ${oTrack.sHandler}`);
+				m_Log.Warn(`fMP4: skipping track ${oTrack.sHandler}`);
 			}
 			oInit.mapTrack.set(oTrack.nNumber, oTrack);
 		});
@@ -1865,7 +1865,7 @@ var m_Log = (() => {
 			asCodecs.push(`mp4a.40.${oInit.oAudio.nAudioObjectType}`);
 		}
 		oInit.sCodecs = `video/mp4;codecs="${asCodecs.join(',')}"`;
-		m_Log.Info(`fMP4: сегмент инициализации ${oInit.sCodecs}` + (oInit.oVideo ? ` ${oInit.oVideo.nWidth}x${oInit.oVideo.nHeight}` : '') + (oInit.oAudio ? ` ${oInit.oAudio.nSampleRate}Гц ${oInit.oAudio.nCountChannels}к` : ''));
+		m_Log.Info(`fMP4: init segment ${oInit.sCodecs}` + (oInit.oVideo ? ` ${oInit.oVideo.nWidth}x${oInit.oVideo.nHeight}` : '') + (oInit.oAudio ? ` ${oInit.oAudio.nSampleRate}Hz ${oInit.oAudio.nCountChannels}ch` : ''));
 		return oInit;
 	}
 	function ParseEmsgFMP4(bytes, pData, pEnd) {
@@ -1888,7 +1888,7 @@ var m_Log = (() => {
 				_nPositionBroadcast = oMetadata.stream_offset;
 			}
 		} catch (vException) {
-			m_Log.Warn(`fMP4: не удалось разобрать emsg ${vException}`);
+			m_Log.Warn(`fMP4: failed to parse emsg ${vException}`);
 		}
 	}
 	function ParseMoofFMP4(bytes, dv, pData, pEnd, oInit, mapSummaries) {
@@ -1986,7 +1986,7 @@ var m_Log = (() => {
 			if (!_bDiscontinuity && Number.isFinite(_nEndVideoFMP4)) {
 				var nDeviation = nStartVideo - _nEndVideoFMP4;
 				if (nDeviation < -.5 || nDeviation > 5) {
-					m_Log.Warn(`fMP4: добавлен разрыв ОтклонениеВидео=${(nDeviation * 1e3).toFixed(2)}мс`);
+					m_Log.Warn(`fMP4: discontinuity added VideoDeviation=${(nDeviation * 1e3).toFixed(2)}ms`);
 					_bDiscontinuity = true;
 				} else if (nDeviation > .01) {
 					_bLossVideo = true;
@@ -2006,7 +2006,7 @@ var m_Log = (() => {
 			if (!_bDiscontinuity && Number.isFinite(_nEndAudioFMP4)) {
 				var nDeviationA = nStartAudio - _nEndAudioFMP4;
 				if (nDeviationA < -.5 || nDeviationA > 5) {
-					m_Log.Warn(`fMP4: добавлен разрыв ОтклонениеЗвука=${(nDeviationA * 1e3).toFixed(2)}мс`);
+					m_Log.Warn(`fMP4: discontinuity added AudioDeviation=${(nDeviationA * 1e3).toFixed(2)}ms`);
 					_bDiscontinuity = true;
 				} else if (nDeviationA > .1) {
 					_bLossSound = true;
@@ -2040,13 +2040,13 @@ var m_Log = (() => {
 					_bDiscontinuity = true;
 				}
 			} else {
-				m_Log.Warn('fMP4: сегмент без #EXT-X-MAP');
+				m_Log.Warn('fMP4: segment without #EXT-X-MAP');
 			}
 			Discard(_oInitFMP4 !== null);
 			oResult = ParseMediaSegmentFMP4(abInput, _oInitFMP4);
 		} catch (vException) {
 			if (vException instanceof Error && vException.message === 'DISCARD') {
-				m_Log.Warn(`fMP4: сегмент забракован: ${vException.stack}`);
+				m_Log.Warn(`fMP4: segment rejected: ${vException.stack}`);
 				ClearStats();
 				_bRejected = true;
 				oResult = null;
@@ -2097,7 +2097,7 @@ var m_Log = (() => {
 				abufTransfer.push(oData.abSegmentInit.buffer);
 			}
 			_oRawSegment.bDiscontinuity = _bDiscontinuity;
-			m_Log.Info(`fMP4: отправляю сегмент Разрыв=${_bDiscontinuity} Размер=${(oData.abMediaSegment.length / 1024 / 1024).toFixed(2)}bytes`);
+			m_Log.Info(`fMP4: sending segment Discontinuity=${_bDiscontinuity} Size=${(oData.abMediaSegment.length / 1024 / 1024).toFixed(2)}MB`);
 		}
 		_oRawSegment.vData = oData;
 		m_Log.Send();
@@ -2107,7 +2107,7 @@ var m_Log = (() => {
 	function ConvertSegment() {
 		var nStart = performance.now();
 		_bDiscontinuity = _bDiscontinuity || _oRawSegment.bDiscontinuity;
-		m_Log.Info(`ПРЕОБРАЗУЮ СЕГМЕНТ ${_oRawSegment.nNumber} Разрыв=${_bDiscontinuity} Длительность=${_oRawSegment.nDuration} Размер=${(_oRawSegment.vData.byteLength / 1024 / 1024).toFixed(2)}bytes`);
+		m_Log.Info(`CONVERTING SEGMENT ${_oRawSegment.nNumber} Discontinuity=${_bDiscontinuity} Duration=${_oRawSegment.nDuration} Size=${(_oRawSegment.vData.byteLength / 1024 / 1024).toFixed(2)}MB`);
 		ClearStats();
 		var bSegmentConverted = false;
 		var abTransportStream = new Uint8Array(_oRawSegment.vData);
@@ -2128,7 +2128,7 @@ var m_Log = (() => {
 			}
 		} catch (vException) {
 			if (vException instanceof Error && vException.message === 'DISCARD') {
-				m_Log.Warn(`Сегмент забракован: ${vException.stack}`);
+				m_Log.Warn(`Segment rejected: ${vException.stack}`);
 				ClearStats();
 				_bRejected = true;
 			} else {
@@ -2149,7 +2149,7 @@ var m_Log = (() => {
 		_nConvertedIn = performance.now() - nStart;
 	}
 	function HandleSwapState() {
-		m_Log.Info(`ПРОПУСКАЮ СЕГМЕНТ ${_oRawSegment.nNumber} Состояние=${_oRawSegment.vData}`);
+		m_Log.Info(`SKIPPING SEGMENT ${_oRawSegment.nNumber} State=${_oRawSegment.vData}`);
 		if (_oRawSegment.vData !== STATE_SWAP_VARIANT) {
 			m_Memory.Free();
 		}
@@ -2177,7 +2177,7 @@ var m_Log = (() => {
 		try {
 			if (_aUnprocessedMessage !== null) {
 				_aUnprocessedMessage.push(oEvent.data);
-				m_Log.Warn('Обработка сообщения отложена: компиляция не завершена');
+				m_Log.Warn('Message processing postponed: compilation not finished');
 				m_Log.Send();
 			} else {
 				HandleMessage(oEvent.data);
@@ -2187,10 +2187,10 @@ var m_Log = (() => {
 		}
 	});
 	self.onmessageerror = (oEvent => {
-		throw new Error(`Произошло событие ${oEvent.type}`);
+		throw new Error(`Event occurred ${oEvent.type}`);
 	});
 	_oAssembler.Compile().then(() => {
-		m_Log.Info(`Компиляция завершена: ${performance.now().toFixed()}мс Необработанных сообщений: ${_aUnprocessedMessage.length}`);
+		m_Log.Info(`Compilation finished: ${performance.now().toFixed()}ms Unprocessed messages: ${_aUnprocessedMessage.length}`);
 		while (_aUnprocessedMessage.length !== 0) {
 			HandleMessage(_aUnprocessedMessage.shift());
 		}

@@ -82,7 +82,7 @@ const STUB = () => {};
 
 function Check(vCondition) {
 	if (!vCondition) {
-		throw new Error('Проверка не пройдена');
+		throw new Error('Check failed');
 	}
 }
 
@@ -220,7 +220,7 @@ const m_Log = (() => {
 	}
 	if (!IS_CONTENT_SCRIPT) {
 		_asLog = new Array(1500);
-		Info(`[Журнал] Журнал запущен ${performance.now().toFixed()}мс`);
+		Info(`[Log] Log started ${performance.now().toFixed()}ms`);
 	}
 	return {
 		Info,
@@ -285,7 +285,7 @@ const m_i18n = (() => {
 		Check(sSubstitution === void 0 || typeof sSubstitution == 'string');
 		const sMessageText = chrome.i18n.getMessage(sMessageName, sSubstitution);
 		if (!sMessageText) {
-			throw new Error(`Не найден текст ${sMessageName}`);
+			throw new Error(`Text not found ${sMessageName}`);
 		}
 		return sMessageText;
 	}
@@ -304,7 +304,7 @@ const m_i18n = (() => {
 		return elInsertTo;
 	}
 	function TranslateDocument(oDocument) {
-		m_Log.Info('[i18n] Перевод документа');
+		m_Log.Info('[i18n] Translating the document');
 		for (let elTranslate, celTranslate = oDocument.querySelectorAll('*[data-i18n]'), i = 0; elTranslate = celTranslate[i]; ++i) {
 			const sNames = elTranslate.getAttribute('data-i18n');
 			const sNamesDelimiter = sNames.indexOf('^');
@@ -349,7 +349,7 @@ const m_i18n = (() => {
 	function GetTitleLanguage(sCodeLanguage) {
 		const sTitleLanguage = TITLE_LANGUAGES[sCodeLanguage.toUpperCase()];
 		if (!sTitleLanguage) {
-			throw new Error(`Неизвестный код языка: ${sCodeLanguage}`);
+			throw new Error(`Unknown language code: ${sCodeLanguage}`);
 		}
 		return sTitleLanguage;
 	}
@@ -520,7 +520,7 @@ const m_Settings = (() => {
 	let _oDeferredSaving = null;
 	let _bDeferredRemoval = false;
 	function Restore() {
-		m_Log.Info('[Настройки] Восстанавливаю настройки');
+		m_Log.Info('[Settings] Restoring settings');
 		return new Promise((fnResolve, fnReject) => {
 			chrome.storage.local.get(null, oRestoredSettings => {
 				if (g_bWorkFinished) {
@@ -531,7 +531,7 @@ const m_Settings = (() => {
 						console.error('storage.local.get', chrome.runtime.lastError.message);
 						m_Debug.FinishWorkAndShowMessage('J0221');
 					}
-					m_Log.Info(`[Настройки] Настройки прочитаны из хранилища: ${m_Log.O(oRestoredSettings)}`);
+					m_Log.Info(`[Settings] Settings read from storage: ${m_Log.O(oRestoredSettings)}`);
 					FinishRestoring(oRestoredSettings);
 					fnResolve();
 				} catch (vException) {
@@ -595,7 +595,7 @@ const m_Settings = (() => {
 		Check(IsObject(oSave));
 		if (Object.keys(oSave).length !== 0 || bRestRemove) {
 			if (_nTimerDeferredSaving === 0) {
-				m_Log.Info(`[Настройки] Откладываю сохранение настроек на ${POSTPONE_SAVING_BY}мс`);
+				m_Log.Info(`[Settings] Postponing settings save by ${POSTPONE_SAVING_BY}ms`);
 				_oDeferredSaving = oSave;
 				_bDeferredRemoval = bRestRemove;
 				_nTimerDeferredSaving = setTimeout(AddHandlerExceptions(FinishSaving), POSTPONE_SAVING_BY);
@@ -608,7 +608,7 @@ const m_Settings = (() => {
 		}
 	}
 	function FinishSaving() {
-		m_Log.Info('[Настройки] Завершаю отложенное сохранение');
+		m_Log.Info('[Settings] Finishing the postponed save');
 		Check(_nTimerDeferredSaving !== 0);
 		_nTimerDeferredSaving = 0;
 		Check(IsObject(_oDeferredSaving));
@@ -618,10 +618,10 @@ const m_Settings = (() => {
 	function Save(oSave, bRestRemove) {
 		if (bRestRemove) {
 			chrome.storage.local.clear(CheckResultSaving);
-			m_Log.Info('[Настройки] Все настройки удалены из хранилища');
+			m_Log.Info('[Settings] All settings removed from storage');
 		}
 		chrome.storage.local.set(oSave, CheckResultSaving);
-		m_Log.Info(`[Настройки] Настройки записаны в хранилище: ${m_Log.O(oSave)}`);
+		m_Log.Info(`[Settings] Settings written to storage: ${m_Log.O(oSave)}`);
 	}
 	function CheckResultSaving() {
 		if (chrome.runtime.lastError) {
@@ -630,7 +630,7 @@ const m_Settings = (() => {
 		}
 	}
 	function Reset() {
-		m_Log.Notice('[Настройки] Сбрасываю настройки');
+		m_Log.Notice('[Settings] Resetting settings');
 		Check(_oSettings.nVersionSettings.vCurrent);
 		const oSave = {};
 		for (let sName of _setConstantSettings) {
@@ -640,7 +640,7 @@ const m_Settings = (() => {
 		window.location.reload(true);
 	}
 	function Export() {
-		m_Log.Notice('[Настройки] Экспортирую настройки');
+		m_Log.Notice('[Settings] Exporting settings');
 		Check(_oSettings.nVersionSettings.vCurrent);
 		const oExport = {
 			nVersionSettings: VERSION_SETTINGS
@@ -650,25 +650,25 @@ const m_Settings = (() => {
 				oExport[sName] = _oSettings[sName].vCurrent;
 			}
 		}
-		m_Log.Info(`[Настройки] Отобраны настройки для экспорта: ${m_Log.O(oExport)}`);
+		m_Log.Info(`[Settings] Settings selected for export: ${m_Log.O(oExport)}`);
 		WriteTextInLocalFile(JSON.stringify(oExport), 'application/json', Text('J0133'));
 	}
 	function Import(oFromFile) {
-		m_Log.Notice(`[Настройки] Импортирую настройки из файла ${oFromFile.name}`);
+		m_Log.Notice(`[Settings] Importing settings from file ${oFromFile.name}`);
 		Check(_oSettings.nVersionSettings.vCurrent);
 		if (oFromFile.size === 0 || oFromFile.size > 1e4) {
-			m_Log.Warn(`[Настройки] Размер файла: ${oFromFile.size}`);
+			m_Log.Warn(`[Settings] File size: ${oFromFile.size}`);
 			m_Notification.ShowRear();
 			return;
 		}
 		const oReader = new FileReader();
 		oReader.addEventListener('loadend', AddHandlerExceptions(() => {
 			if (!IsNonEmptyString(oReader.result)) {
-				m_Log.Warn(`[Настройки] Результат чтения файла: ${oReader.result}`);
+				m_Log.Warn(`[Settings] File read result: ${oReader.result}`);
 				m_Notification.ShowRear();
 				return;
 			}
-			m_Log.Info(`[Настройки] Настройки прочитаны из файла: ${oReader.result}`);
+			m_Log.Info(`[Settings] Settings read from file: ${oReader.result}`);
 			let oSave;
 			try {
 				oSave = JSON.parse(oReader.result);
@@ -689,7 +689,7 @@ const m_Settings = (() => {
 					}
 				}
 			} catch (vException) {
-				m_Log.Warn(`[Настройки] Поймано исключение во время разбора настроек: ${vException}`);
+				m_Log.Warn(`[Settings] Exception caught while parsing settings: ${vException}`);
 				m_Notification.ShowRear();
 				return;
 			}

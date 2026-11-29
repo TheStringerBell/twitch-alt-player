@@ -24,7 +24,7 @@ function finishWork(vExceptionOrCodeMessage) {
 		console.error(vExceptionOrCodeMessage);
 		try {
 			g_bWorkFinished = true;
-			m_Log.Notice('[content.js] Работа завершена');
+			m_Log.Notice('[content.js] Work finished');
 		} catch (_) {}
 	}
 	throw void 0;
@@ -80,7 +80,7 @@ function parseUrl(oUrl) {
 			sCodeChannel = decodeURIComponent(asParts[2]);
 		}
 	}
-	m_Log.Notice(`[content.js] Адрес разобран: Страница=${sPage} КодКанала=${sCodeChannel} МожноПеренаправлять=${bCanRedirect}`);
+	m_Log.Notice(`[content.js] Address parsed: Page=${sPage} ChannelCode=${sCodeChannel} CanRedirect=${bCanRedirect}`);
 	return {
 		bMobileVersion,
 		sPage,
@@ -132,13 +132,13 @@ function changedUrlPage(sWay) {
 
 function cancelRequest() {
 	if (g_oRequest) {
-		m_Log.Notice('[content.js] Отменяю незавершенный запрос');
+		m_Log.Notice('[content.js] Cancelling the unfinished request');
 		g_oRequest.abort();
 	}
 }
 
 function sendRequest() {
-	m_Log.Notice(`[content.js] Посылаю запрос для канала ${g_sCodeChannel}`);
+	m_Log.Notice(`[content.js] Sending request for channel ${g_sCodeChannel}`);
 	g_oRequest = new XMLHttpRequest();
 	g_oRequest.addEventListener('loadend', handleResponse);
 	g_oRequest.open('POST', 'https://gql.twitch.tv/gql#origin=twilight');
@@ -190,14 +190,14 @@ function handleResponse({target: oRequest}) {
 
 function startOurPlayer(sCodeChannel) {
 	const sUrlPlayer = GetUrlOurPlayer(sCodeChannel);
-	m_Log.Notice(`[content.js] Перехожу на страницу ${sUrlPlayer}`);
+	m_Log.Notice(`[content.js] Navigating to page ${sUrlPlayer}`);
 	forbidAutoRedirectionThisPage();
 	setUrlPage(sUrlPlayer);
 }
 
 function redirectByOurPlayer(sCodeChannel) {
 	const sUrlPlayer = GetUrlOurPlayer(sCodeChannel);
-	m_Log.Notice(`[content.js] Меняю адрес страницы с ${location.href} на ${sUrlPlayer}`);
+	m_Log.Notice(`[content.js] Changing page address from ${location.href} to ${sUrlPlayer}`);
 	document.documentElement.setAttribute('data-tw5-redirection', sUrlPlayer);
 	if (getVersionBrowser() >= 57 && !isMobileDevice()) {
 		setUrlPage(sUrlPlayer, true);
@@ -213,7 +213,7 @@ function handlePointerDownAndClick(oEvent) {
 	if (g_oParsedUrl) {
 		const elLink = oEvent.target.closest('a[href]');
 		if (elLink && oEvent.isPrimary !== false && oEvent.button === LEFT_BUTTON && !oEvent.shiftKey && !oEvent.ctrlKey && !oEvent.altKey && !oEvent.metaKey) {
-			m_Log.Notice(`[content.js] Произошло событие ${oEvent.type} у ссылки ${elLink.href}`);
+			m_Log.Notice(`[content.js] Event occurred ${oEvent.type} on link ${elLink.href}`);
 			requestStateChannel(parseUrl(elLink));
 		}
 	}
@@ -221,24 +221,24 @@ function handlePointerDownAndClick(oEvent) {
 
 function handlePopState(oEvent) {
 	if (g_oParsedUrl) {
-		m_Log.Notice(`[content.js] Произошло событие popstate ${location.href}`);
+		m_Log.Notice(`[content.js] Event occurred: popstate ${location.href}`);
 		document.title = 'Twitch';
 		if (document.documentElement.hasAttribute('data-tw5-redirection')) {
-			m_Log.Notice('[content.js] Завершаю перенаправление');
+			m_Log.Notice('[content.js] Finishing redirect');
 			oEvent.stopImmediatePropagation();
 			setUrlPage(document.documentElement.getAttribute('data-tw5-redirection'));
 			return;
 		}
 		changedUrlPage('POPSTATE');
 		if (document.documentElement.hasAttribute('data-tw5-redirection')) {
-			m_Log.Notice('[content.js] Скрываю событие popstate');
+			m_Log.Notice('[content.js] Hiding popstate event');
 			oEvent.stopImmediatePropagation();
 		}
 	}
 }
 
 function handlePushState(oEvent) {
-	m_Log.Notice(`[content.js] Произошло событие tw5-pushstate ${location.href}`);
+	m_Log.Notice(`[content.js] Event occurred: tw5-pushstate ${location.href}`);
 	changedUrlPage('PUSHSTATE');
 }
 
@@ -247,7 +247,7 @@ function handleStartOurPlayer(oEvent) {
 	if (oEvent.button === LEFT_BUTTON && g_oParsedUrl.sPage === 'POSSIBLE_LIVE_BROADCAST') {
 		startOurPlayer(g_oParsedUrl.sCodeChannel);
 	} else {
-		m_Log.Notice(`[content.js] Не запускать проигрыватель Кнопка=${oEvent.button} Страница=${g_oParsedUrl.sPage}`);
+		m_Log.Notice(`[content.js] Do not start the player Button=${oEvent.button} Page=${g_oParsedUrl.sPage}`);
 	}
 }
 
@@ -260,7 +260,7 @@ function handleSwitchAutoRedirection(oEvent) {
 function handleClosingHelp(oEvent) {
 	oEvent.preventDefault();
 	if (oEvent.type !== 'mouseover' || performance.now() > 3e3) {
-		m_Log.Notice('[content.js] Закрываю справку');
+		m_Log.Notice('[content.js] Closing help');
 		oEvent.currentTarget.classList.remove('tw5-help');
 		oEvent.currentTarget.removeEventListener('mouseover', handleClosingHelp);
 		oEvent.currentTarget.removeEventListener('touchstart', handleClosingHelp);
@@ -283,7 +283,7 @@ function insertOurButton() {
 	if (!targetInsert) {
 		return false;
 	}
-	m_Log.Notice('[content.js] Вставляю нашу кнопку');
+	m_Log.Notice('[content.js] Inserting our button');
 	targetInsert.insertAdjacentHTML('afterend', `
 	<div class="tw5-autoredirection tw5-js-remove">
 		<button type="button" id="tw5-autoredirection">
@@ -479,7 +479,7 @@ function changeBehaviorChat() {
 		if (!elLink) {
 			return;
 		}
-		m_Log.Notice(`[content.js] Открываю ссылку в новой вкладке: ${elLink.getAttribute('href')}`);
+		m_Log.Notice(`[content.js] Opening link in a new tab: ${elLink.getAttribute('href')}`);
 		elLink.target = '_blank';
 		oEvent.stopImmediatePropagation();
 	}, true);
@@ -488,14 +488,14 @@ function changeBehaviorChat() {
 function removeTailsOldVersion() {
 	const selRemove = document.getElementsByClassName('tw5-js-remove');
 	while (selRemove.length !== 0) {
-		m_Log.Notice(`[content.js] Удаляю ${selRemove[0].nodeName} старой версии`);
+		m_Log.Notice(`[content.js] Removing ${selRemove[0].nodeName} of the old version`);
 		selRemove[0].remove();
 	}
 	window.dispatchEvent(new CustomEvent('tw5-notintercept'));
 }
 
 AddHandlerExceptions(() => {
-	m_Log.Notice(`[content.js] Запущен ${performance.now().toFixed()}мс ${location.href}`);
+	m_Log.Notice(`[content.js] Started ${performance.now().toFixed()}ms ${location.href}`);
 	if (parseUrl(location).sPage === 'CHAT_CHANNEL') {
 		insertByPage(allowWorkChat);
 		if (window.top !== window) {

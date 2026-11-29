@@ -42,7 +42,7 @@ const SUBSCRIPTION_NOT_NOTIFY = 2;
 
 const SUBSCRIPTION_NOTIFY = 3;
 
-const CODE_RESPONSE = 'Сервер вернул код ';
+const CODE_RESPONSE = 'The server returned code ';
 
 let g_nExactTime = NaN;
 // Fork: 'left' or 'right' when this player runs as a pane of our split.html, otherwise ''.
@@ -161,7 +161,7 @@ function getCurrentTab() {
 			if (typeof oTab.cookieStoreId == 'string') {
 				getCurrentTab.cStorageCookies = oTab.cookieStoreId;
 			}
-			m_Log[getCurrentTab.cStorageCookies ? 'Info' : 'Warn'](`[API] Хранилище печенек: ${getCurrentTab.cStorageCookies}`);
+			m_Log[getCurrentTab.cStorageCookies ? 'Info' : 'Warn'](`[API] Cookie store: ${getCurrentTab.cStorageCookies}`);
 			fnResolve();
 		}));
 	});
@@ -179,7 +179,7 @@ function getAllCookies(sUrl) {
 			if (!chrome.runtime.lastError && Array.isArray(aoCookies)) {
 				const nCurrentTime = Date.now() / 1e3;
 				aoCookies = aoCookies.filter(({session, expirationDate}) => session || expirationDate > nCurrentTime);
-				m_Log.Info(`[API] Количество печенек: ${aoCookies.length}`);
+				m_Log.Info(`[API] Cookie count: ${aoCookies.length}`);
 				fnResolve(aoCookies);
 			} else if (chrome.runtime.lastError && chrome.runtime.lastError.message.includes('firstPartyDomain')) {
 				m_Debug.FinishWorkAndShowMessage('J0216');
@@ -358,7 +358,7 @@ const m_Debug = (() => {
 	function ShowAndSendReport(oReport, bufSend) {
 		ShowPage().then(oDocument => {
 			let elForm;
-			if (oReport.ReasonFinishingWork === 'ОТПРАВИТЬ ОТЗЫВ') {
+			if (oReport.ReasonFinishingWork === 'SEND FEEDBACK') {
 				elForm = oDocument.getElementById('debug-feedback');
 			} else {
 				elForm = oDocument.getElementById('debug-err');
@@ -562,7 +562,7 @@ const m_Debug = (() => {
 				FinishWorkAndShowMessage('J0200');
 			}
 			try {
-				m_Player.ShowState('Info', 'Завершаю работу');
+				m_Player.ShowState('Info', 'Finishing work');
 				g_aoQueue.ShowState();
 			} catch (_) {}
 			FinishWork(false);
@@ -575,7 +575,7 @@ const m_Debug = (() => {
 	}
 	function FinishWorkAndSendFeedback() {
 		try {
-			FinishWorkAndSendReport('ОТПРАВИТЬ ОТЗЫВ');
+			FinishWorkAndSendReport('SEND FEEDBACK');
 		} catch (_) {}
 	}
 	return {
@@ -669,7 +669,7 @@ class Segment {
 			Check(false);
 		}
 		if (typeof vData == 'number') {
-			m_Log.Notice(`[Очередь] Добавлен сегмент ${nNumber} Состояние=${vData} Обработка=${nProcessing}`);
+			m_Log.Notice(`[Queue] Segment added ${nNumber} State=${vData} Processing=${nProcessing}`);
 		}
 		this.nProcessing = nProcessing;
 		this.vData = vData;
@@ -682,7 +682,7 @@ class Segment {
 			return `${this.nNumber}-${this.nProcessing}-${this.vData}`;
 		}
 		if (this.bDiscontinuity) {
-			return `${this.nNumber}-${this.nProcessing}-Р`;
+			return `${this.nNumber}-${this.nProcessing}-R`;
 		}
 		return `${this.nNumber}-${this.nProcessing}`;
 	}
@@ -740,7 +740,7 @@ g_aoQueue.Remove = function(vElement, cCount = 1) {
 		switch (this[nIndex].nProcessing) {
 		  case PROCESSING_LOADING:
 			if (IsObject(this[nIndex].vData)) {
-				m_Log.Info(`[Очередь] Отменяю загрузку ${this[nIndex]}`);
+				m_Log.Info(`[Queue] Cancelling download ${this[nIndex]}`);
 				this[nIndex].vData.Cancel();
 			}
 			break;
@@ -755,7 +755,7 @@ g_aoQueue.Remove = function(vElement, cCount = 1) {
 				m_Trash.Dump(this[nIndex].vData.abMediaSegment);
 			}
 		}
-		m_Log.Info(`[Очередь] Удаляю ${this[nIndex]}`);
+		m_Log.Info(`[Queue] Removing ${this[nIndex]}`);
 		this.splice(nIndex, 1);
 	}
 };
@@ -765,7 +765,7 @@ g_aoQueue.Clear = function() {
 };
 
 g_aoQueue.ShowState = function() {
-	m_Log.Info(`[Очередь] ${this.join(' ')}`);
+	m_Log.Info(`[Queue] ${this.join(' ')}`);
 };
 
 class EntryNum {
@@ -851,7 +851,7 @@ const m_Event = (() => {
 	}
 	function PostEvent(sEvent, vData) {
 		Check(IsNonEmptyString(sEvent));
-		m_Log.Info(`[События] Произошло событие ${sEvent}`);
+		m_Log.Info(`[Events] Event occurred ${sEvent}`);
 		const setHandlersEvent = _mapHandlers.get(sEvent);
 		if (setHandlersEvent !== void 0) {
 			Check(setHandlersEvent.size !== 0);
@@ -887,7 +887,7 @@ const m_Trash = (() => {
 			if (IsObject(vJunk)) {
 				const bufJunk = vJunk.buffer ? vJunk.buffer : vJunk;
 				if (bufJunk.byteLength) {
-					m_Log.Info(`[Помойка] Выбрасываю ${bufJunk.byteLength} байтов`);
+					m_Log.Info(`[Trash] Discarding ${bufJunk.byteLength} bytes`);
 					if (this._oChannelMessages === null) {
 						this._oChannelMessages = new MessageChannel();
 						this._oChannelMessages.port2.close();
@@ -921,18 +921,18 @@ const m_Magician = (() => {
 		};
 	}
 	const HandleEvent = AddHandlerExceptions(oEvent => {
-		m_Log.Info(`[Фокусник] Событие ${oEvent.type}, старое состояние ${m_Log.O(_oState)}`);
+		m_Log.Info(`[Focus] Event ${oEvent.type}, old state ${m_Log.O(_oState)}`);
 		setTimeout(UpdateState);
 	});
 	const UpdateState = AddHandlerExceptions(() => {
 		const oNewState = GetNewState();
 		if (_oState.bShown !== oNewState.bShown || _oState.bActive !== oNewState.bActive) {
-			m_Log.Notice(`[Фокусник] Новое состояние ${m_Log.O(oNewState)}`);
+			m_Log.Notice(`[Focus] New state ${m_Log.O(oNewState)}`);
 			_oState = oNewState;
 			m_Event.PostEvent('magician-changedstate', oNewState);
 		}
 	});
-	m_Log.Info(`[Фокусник] Начальное состояние ${m_Log.O(_oState)}`);
+	m_Log.Info(`[Focus] Initial state ${m_Log.O(_oState)}`);
 	document.addEventListener('visibilitychange', HandleEvent);
 	window.addEventListener('focus', HandleEvent);
 	window.addEventListener('blur', HandleEvent);
@@ -956,7 +956,7 @@ const m_Pulse = (() => {
 		const nDeviationTime = nTime - _nTime - INTERVAL_CHECK;
 		const nDeviationDate = nDate - _nDate - (nTime - _nTime);
 		if (nDeviationTime < MIN_DEVIATION_TIME || nDeviationTime > MAX_DEVIATION_TIME || Math.abs(nDeviationDate) > MAX_DEVIATION_DATE) {
-			m_Log.Warn(`[Пульс] ${m_Log.F0(nDeviationTime)} ${m_Log.F0(nDeviationDate)}`);
+			m_Log.Warn(`[Pulse] ${m_Log.F0(nDeviationTime)} ${m_Log.F0(nDeviationDate)}`);
 		}
 		_nMaxDeviation = Math.max(_nMaxDeviation, nDeviationTime);
 		_nTime = nTime;
@@ -966,12 +966,12 @@ const m_Pulse = (() => {
 	function HandleChangeState(nState) {
 		if (nState === STATE_FINISHING_BROADCAST || nState === STATE_STOPPED || nState === STATE_REPLAY) {
 			if (_nTimer !== 0) {
-				m_Log.Info('[Пульс] Таймер остановлен');
+				m_Log.Info('[Pulse] Timer stopped');
 				clearTimeout(_nTimer);
 				_nTimer = 0;
 			}
 		} else if (_nTimer === 0) {
-			m_Log.Info('[Пульс] Таймер запущен');
+			m_Log.Info('[Pulse] Timer started');
 			_nTime = performance.now();
 			_nDate = Date.now();
 			_nTimer = setTimeout(CheckPulse, INTERVAL_CHECK);
@@ -1163,7 +1163,7 @@ const m_Stats = (() => {
 		  case 44:
 			return 'CAVLC 4:4:4 Intra';
 		}
-		m_Log.Warn(`[Статистика] Неизвестный профиль H.264 ProfileIndication=${nProfileIndication} ConstraintSetFlag=${nConstraintSetFlag}`);
+		m_Log.Warn(`[Stats] Unknown H.264 profile ProfileIndication=${nProfileIndication} ConstraintSetFlag=${nConstraintSetFlag}`);
 		return `P${nProfileIndication}C${nConstraintSetFlag}`;
 	}
 	function UpdateStats() {
@@ -1405,7 +1405,7 @@ const m_Stats = (() => {
 						sCompressionVideo += oData.nRange === 0 ? ' 16-235' : ' 0-255';
 					}
 					if (oData.bInterlaced) {
-						sCompressionVideo += ' чересстрочное';
+						sCompressionVideo += ' interlaced';
 					}
 					if (oData.nFrameRate !== 0) {
 						sCompressionVideo += ` ${oData.nFrameRate < 0 ? '≈' : ''}${Math.abs(oData.nFrameRate).toFixed(2)} ${Text('J0140')}`;
@@ -1431,7 +1431,7 @@ const m_Stats = (() => {
 				const nRelativeDeviation = oData.nAvgDurationVideoSample / oData.nMaxDurationVideoSample;
 				const nAbsoluteDeviation = oData.nMaxDurationVideoSample - oData.nAvgDurationVideoSample;
 				if (nRelativeDeviation <= HIGHLIGHT_LOSS_VIDEO_REL && nAbsoluteDeviation >= HIGHLIGHT_LOSS_VIDEO_ABS) {
-					m_Log.Warn(`[Статистика] Превышено отклонение длительности кадра в сегменте ${oSegment.nNumber}` + ` СредняяДлительностьКадра=${m_Log.F0(oData.nAvgDurationVideoSample)}мс` + ` АбсолютноеОтклонение=${m_Log.F0(nAbsoluteDeviation)}мс` + ` ОтносительноеОтклонение=${m_Log.F2(nRelativeDeviation)}`);
+					m_Log.Warn(`[Stats] Frame duration deviation exceeded in segment ${oSegment.nNumber}` + ` AvgFrameDuration=${m_Log.F0(oData.nAvgDurationVideoSample)}ms` + ` AbsoluteDeviation=${m_Log.F0(nAbsoluteDeviation)}ms` + ` RelativeDeviation=${m_Log.F2(nRelativeDeviation)}`);
 					oData.bLossVideo = true;
 				}
 				if (bWindowOpen) {
@@ -1673,7 +1673,7 @@ const m_FullscreenMode = (() => {
 	}
 	function Update() {
 		const bEnabled = Enabled();
-		m_Log.Notice(`[ПолноэкранныйРежим] Режим включен: ${bEnabled}`);
+		m_Log.Notice(`[Fullscreen] Mode enabled: ${bEnabled}`);
 		ChangeButton('togglefullscreen', bEnabled);
 		return bEnabled;
 	}
@@ -1681,7 +1681,7 @@ const m_FullscreenMode = (() => {
 		if (Enabled()) {
 			return false;
 		}
-		m_Log.Info('[ПолноэкранныйРежим] Включаю режим');
+		m_Log.Info('[Fullscreen] Enabling mode');
 		m_AutoHide.Hide(false);
 		m_PictureInPicture.turnoff();
 		GetElement()[_sRequestFullscreen]();
@@ -1691,7 +1691,7 @@ const m_FullscreenMode = (() => {
 		if (!Enabled()) {
 			return false;
 		}
-		m_Log.Info('[ПолноэкранныйРежим] Отключаю режим');
+		m_Log.Info('[Fullscreen] Disabling mode');
 		m_AutoHide.Hide(false);
 		document[_sExitFullscreen]();
 		return true;
@@ -1720,14 +1720,14 @@ const m_PictureInPicture = (() => {
 	}
 	function refresh() {
 		const bEnabled = enabled();
-		m_Log.Notice(`[КартинкаВКартинке] Режим включен: ${bEnabled}`);
+		m_Log.Notice(`[PictureInPicture] Mode enabled: ${bEnabled}`);
 		ChangeButton('togglepictureinpicture', bEnabled);
 	}
 	function enable() {
 		if (enabled()) {
 			return false;
 		}
-		m_Log.Info('[КартинкаВКартинке] Включаю режим');
+		m_Log.Info('[PictureInPicture] Enabling mode');
 		m_FullscreenMode.TurnOff();
 		_oMediaElement.requestPictureInPicture();
 		return true;
@@ -1736,7 +1736,7 @@ const m_PictureInPicture = (() => {
 		if (!enabled()) {
 			return false;
 		}
-		m_Log.Info('[КартинкаВКартинке] Отключаю режим');
+		m_Log.Info('[PictureInPicture] Disabling mode');
 		document.exitPictureInPicture();
 		return true;
 	}
@@ -1745,7 +1745,7 @@ const m_PictureInPicture = (() => {
 	}
 	function launch(oMediaElement) {
 		if (!document.pictureInPictureEnabled || oMediaElement.disablePictureInPicture) {
-			m_Log.Warn(`[КартинкаВКартинке] pictureInPictureEnabled=${document.pictureInPictureEnabled} disablePictureInPicture=${oMediaElement.disablePictureInPicture}`);
+			m_Log.Warn(`[PictureInPicture] pictureInPictureEnabled=${document.pictureInPictureEnabled} disablePictureInPicture=${oMediaElement.disablePictureInPicture}`);
 			return;
 		}
 		_oMediaElement = oMediaElement;
@@ -1792,7 +1792,7 @@ const m_Dragger = (() => {
 		_nTimeLastDrag = 0;
 		_nInitialX = _nLastX = oEvent.clientX;
 		_nInitialY = _nLastY = oEvent.clientY;
-		m_Log.Notice(`[Тащилка] Начинаю перетаскивать ${idDragging} X=${_nInitialX} Y=${_nInitialY} id=${_nIdPointer} type=${oEvent.pointerType} primary=${oEvent.isPrimary}`);
+		m_Log.Notice(`[Dragger] Starting to drag ${idDragging} X=${_nInitialX} Y=${_nInitialY} id=${_nIdPointer} type=${oEvent.pointerType} primary=${oEvent.isPrimary}`);
 		document.addEventListener('pointermove', HandlePointerMove, PASSIVE_HANDLER);
 		document.addEventListener('pointerup', HandlePointerUpAndPointerCancel, PASSIVE_HANDLER);
 		document.addEventListener('pointercancel', HandlePointerUpAndPointerCancel);
@@ -1807,7 +1807,7 @@ const m_Dragger = (() => {
 	const HandlePointerMove = AddHandlerExceptions(oEvent => {
 		if (_nIdPointer === oEvent.pointerId) {
 			if ((oEvent.buttons & PRESSED_LEFT_BUTTON) == 0) {
-				FinishDrag('кнопка отпущена');
+				FinishDrag('button released');
 			} else {
 				const nTime = performance.now();
 				if (nTime - _nTimeLastDrag >= MIN_INTERVAL_DRAG) {
@@ -1833,19 +1833,19 @@ const m_Dragger = (() => {
 	});
 	function HandleLeaveTab({bActive}) {
 		if (!bActive) {
-			FinishDrag('вкладка неактивна');
+			FinishDrag('tab is inactive');
 		}
 	}
 	function CancelDrag(sIdNode) {
 		Check(sIdNode === void 0 || IsNonEmptyString(sIdNode));
 		if (!Number.isNaN(_nIdPointer) && (sIdNode === void 0 || sIdNode === _oParams.elDragging.id)) {
 			_oParams.bCancel = true;
-			FinishDrag('операция отменена');
+			FinishDrag('operation cancelled');
 		}
 	}
 	function FinishDrag(sReason) {
 		if (_oParams.nStep !== 3) {
-			m_Log.Notice(`[Тащилка] Заканчиваю перетаскивание: ${sReason} X=${_nLastX} Y=${_nLastY}`);
+			m_Log.Notice(`[Dragger] Finishing drag: ${sReason} X=${_nLastX} Y=${_nLastY}`);
 			_oParams.nStep = 3;
 			m_Event.PostEvent(`dragger-drag-${_oParams.elDragging.id}`, _oParams);
 			const intercept = GetElementInterceptor();
@@ -2108,7 +2108,7 @@ const m_Seekbar = (() => {
 		const nEndSeekbar = Math.round(oBorder.right - Number.parseFloat(oStyle.paddingRight));
 		const nPointer = oEvent.clientX + 1;
 		const nSeekTo = LimitTime((nPointer - nStartSeekbar) / (nEndSeekbar - nStartSeekbar) * (_nEnd - _nStart) + _nStart);
-		m_Log.Notice(`[Шкала] Перематываю до ${nSeekTo}`);
+		m_Log.Notice(`[Seekbar] Seeking to ${nSeekTo}`);
 		m_Player.SeekReplayTo(nSeekTo);
 	});
 	function SetStartAndEnd(nStart, nEnd) {
@@ -2275,7 +2275,7 @@ const m_News = (() => {
 	function Start() {
 		const {vCurrent: sPreviousVersion, vInitial: sInitialVersion} = m_Settings.GetParamsSettings('sPreviousVersion');
 		if (sPreviousVersion !== VERSION_EXTENSION) {
-			m_Log.Notice(`[Новости] Версия расширения изменилась с ${sPreviousVersion} на ${VERSION_EXTENSION}`);
+			m_Log.Notice(`[News] Extension version changed from ${sPreviousVersion} to ${VERSION_EXTENSION}`);
 			if (sPreviousVersion === sInitialVersion || HasNewsWithVersionOlder(sPreviousVersion)) {
 				ShowElement('opennews', true).classList.add('unread');
 			} else {
@@ -2319,7 +2319,7 @@ const m_Control = (() => {
 	const handleRotationWheel = AddHandlerExceptions(oEvent => {
 		if (!(oEvent.shiftKey || oEvent.ctrlKey || oEvent.altKey || oEvent.metaKey || ElementInThisPointCanScroll(oEvent.clientX, oEvent.clientY))) {
 			oEvent.preventDefault();
-			m_Log.Info(`[Управление] Движение колеса deltaY=${oEvent.deltaY} deltaMode=${oEvent.deltaMode}`);
+			m_Log.Info(`[Control] Wheel movement deltaY=${oEvent.deltaY} deltaMode=${oEvent.deltaMode}`);
 			if (oEvent.deltaY !== 0) {
 				SaveAndApplyVolume(void 0, Limit(m_Settings.Get('nVolume2') - m_Settings.Get('nStepChangeVolumeWheel') * Math.sign(oEvent.deltaY), MIN_VOLUME, MAX_VOLUME));
 			}
@@ -2335,7 +2335,7 @@ const m_Control = (() => {
 		if (_nState === STATE_STOPPED || _nState === STATE_REPLAY) {
 			return false;
 		}
-		m_Log.Notice('[Управление] Останавливаю просмотр трансляции');
+		m_Log.Notice('[Control] Stopping watching the broadcast');
 		m_List.Stop();
 		m_Converter.Stop();
 		g_aoQueue.Clear();
@@ -2345,7 +2345,7 @@ const m_Control = (() => {
 	}
 	function ToggleViewBroadcast() {
 		if (!StopViewBroadcast()) {
-			m_Log.Notice('[Управление] Начинаю просмотр трансляции');
+			m_Log.Notice('[Control] Starting watching the broadcast');
 			g_aoQueue.Clear();
 			m_Player.Reload(STATE_START);
 			m_List.Start();
@@ -2373,10 +2373,10 @@ const m_Control = (() => {
 			return;
 		}
 		navigator.clipboard.writeText(sText).then(() => {
-			m_Log.Info('[Управление] Копирование в буфер обмена завершено');
+			m_Log.Info('[Control] Copying to the clipboard finished');
 			m_Notification.ShowHappiness();
 		}, vReason => {
-			m_Log.Warn(`[Управление] Ошибка при копировании в буфер обмена: ${vReason}`);
+			m_Log.Warn(`[Control] Error copying to the clipboard: ${vReason}`);
 			m_Notification.ShowRear();
 		}).catch(m_Debug.CaughtException);
 	}
@@ -2385,21 +2385,21 @@ const m_Control = (() => {
 			return;
 		}
 		CopyUrlBroadcastInClipboard.bInProgressExecution = true;
-		m_Log.Notice('[Управление] Получаю адрес трансляции для копирования');
+		m_Log.Notice('[Control] Getting the stream address to copy');
 		m_Twitch.GetAbsoluteUrlListVariants(null, true, false).then(sResult => {
-			m_Log.Info('[Управление] Копирую адрес трансляции в буфер обмена');
+			m_Log.Info('[Control] Copying the stream address to the clipboard');
 			return navigator.clipboard.writeText(sResult).then(() => {
 				CopyUrlBroadcastInClipboard.bInProgressExecution = false;
-				m_Log.Info('[Управление] Копирование в буфер обмена завершено');
+				m_Log.Info('[Control] Copying to the clipboard finished');
 				m_Control.StopViewBroadcast();
 				m_Notification.ShowHappiness();
 			}, vReason => {
-				throw `Ошибка при копировании в буфер обмена: ${vReason}`;
+				throw `Error copying to the clipboard: ${vReason}`;
 			});
 		}).catch(AddHandlerExceptions(vReason => {
 			CopyUrlBroadcastInClipboard.bInProgressExecution = false;
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Управление] Ошибка при копировании адреса трансляции в буфер обмена: ${vReason}`);
+				m_Log.Warn(`[Control] Error copying the stream address to the clipboard: ${vReason}`);
 				m_Notification.ShowRear();
 			} else {
 				throw vReason;
@@ -2582,7 +2582,7 @@ const m_Control = (() => {
 			break;
 
 		  case 'copyurlchannel':
-			m_Log.Info('[Управление] Копирую адрес канала в буфер обмена');
+			m_Log.Info('[Control] Copying the channel address to the clipboard');
 			CopyTextInClipboard(m_Twitch.GetUrlChannel(false));
 			break;
 
@@ -2725,7 +2725,7 @@ const m_Control = (() => {
 		  case 74:
 		  case 37:
 			if (bPress && _nState === STATE_REPLAY) {
-				m_Log.Notice(`[Управление] Перематываю на -${SEEKING_ARROWS_BY}str`);
+				m_Log.Notice(`[Control] Seeking by -${SEEKING_ARROWS_BY}s`);
 				m_Player.SeekReplayBy(false, -SEEKING_ARROWS_BY);
 				m_AutoHide.Show();
 			}
@@ -2734,7 +2734,7 @@ const m_Control = (() => {
 		  case 76:
 		  case 39:
 			if (bPress && _nState === STATE_REPLAY) {
-				m_Log.Notice(`[Управление] Перематываю на +${SEEKING_ARROWS_BY}str`);
+				m_Log.Notice(`[Control] Seeking by +${SEEKING_ARROWS_BY}s`);
 				m_Player.SeekReplayBy(false, SEEKING_ARROWS_BY);
 				m_AutoHide.Show();
 			}
@@ -2743,7 +2743,7 @@ const m_Control = (() => {
 		  case 74 + SHIFT_KEY:
 		  case 37 + SHIFT_KEY:
 			if (bPress && _nState === STATE_REPLAY) {
-				m_Log.Notice(`[Управление] Перематываю на -${SEEKING_BY_FRAMES_BY} кадров`);
+				m_Log.Notice(`[Control] Seeking by -${SEEKING_BY_FRAMES_BY} frames`);
 				m_Player.SeekReplayBy(true, -SEEKING_BY_FRAMES_BY);
 			}
 			break;
@@ -2751,7 +2751,7 @@ const m_Control = (() => {
 		  case 76 + SHIFT_KEY:
 		  case 39 + SHIFT_KEY:
 			if (bPress && _nState === STATE_REPLAY) {
-				m_Log.Notice(`[Управление] Перематываю на +1 кадр`);
+				m_Log.Notice(`[Control] Seeking by +1 frame`);
 				m_Player.SeekReplayBy(true, 1);
 			}
 			break;
@@ -2905,7 +2905,7 @@ const m_Control = (() => {
 	});
 	const HandleChangeVariantBroadcast = AddHandlerExceptions(({target: {selectedIndex}}) => {
 		if (selectedIndex !== -1) {
-			m_Log.Notice(`[Управление] Выбран вариант ${selectedIndex}`);
+			m_Log.Notice(`[Control] Variant selected ${selectedIndex}`);
 			m_List.ChangeVariantBroadcast(selectedIndex);
 		}
 	});
@@ -2919,7 +2919,7 @@ const m_Control = (() => {
 		startChangeVolumeWheel();
 	});
 	const HandleChangeUrlChat = AddHandlerExceptions(oEvent => {
-		m_Log.Notice(`[Управление] Выбран адрес чата ${oEvent.target.selectedIndex}`);
+		m_Log.Notice(`[Control] Chat address selected ${oEvent.target.selectedIndex}`);
 		switch (oEvent.target.selectedIndex) {
 		  case 0:
 			m_Settings.Change('bFullFeaturedChat', true);
@@ -3012,7 +3012,7 @@ const m_Control = (() => {
 		if (_nState === nNewState) {
 			return;
 		}
-		m_Log.Info(`[Управление] Состояние трансляции изменилось с ${_nState} на ${nNewState}`);
+		m_Log.Info(`[Control] Broadcast state changed from ${_nState} to ${nNewState}`);
 		_nState = nNewState;
 		document.body.setAttribute('data-stateval', nNewState);
 		ChangeButton('togglebroadcast', nNewState === STATE_STOPPED || nNewState === STATE_REPLAY);
@@ -3259,7 +3259,7 @@ const m_Chat = (() => {
 			return;
 		}
 		const sUrl = m_Twitch.openChat();
-		m_Log.Info(`[Чат] Вставляю iframe ${sUrl}`);
+		m_Log.Info(`[Chat] Inserting iframe ${sUrl}`);
 		_elChat = document.createElement('iframe');
 		_elChat.src = sUrl;
 		_elChat.id = 'chatbox';
@@ -3269,7 +3269,7 @@ const m_Chat = (() => {
 	}
 	function RemovePanel() {
 		if (_elChat) {
-			m_Log.Info(`[Чат] Удаляю iframe ${_elChat.src}`);
+			m_Log.Info(`[Chat] Removing iframe ${_elChat.src}`);
 			m_Twitch.closeChat();
 			_elChat.remove();
 			_elChat = null;
@@ -3277,14 +3277,14 @@ const m_Chat = (() => {
 	}
 	function ApplyUrl() {
 		if (_elChat) {
-			m_Log.Notice('[Чат] Меняю адрес iframe');
+			m_Log.Notice('[Chat] Changing iframe address');
 			RemovePanel();
 			InsertPanel();
 		}
 	}
 	function ApplyStatePanel() {
 		const nState = m_Settings.Get('nStateChat');
-		m_Log.Notice(`[Чат] Новое состояние панели: ${nState}`);
+		m_Log.Notice(`[Chat] New panel state: ${nState}`);
 		CancelDragPanel();
 		switch (nState) {
 		  case CHAT_UNLOADED:
@@ -3392,7 +3392,7 @@ const m_Chat = (() => {
 		if (evt.currentTarget === evt.target && evt.currentTarget.getAttribute('data-dragger-evententryfor') === 'sizechat') {
 			CancelDragPanel();
 			const placement = GetPlacementPanel();
-			m_Log.Info(`[Чат] Восстанавливаю размер стороны ${placement}`);
+			m_Log.Info(`[Chat] Restoring side size ${placement}`);
 			if (placement === RIGHT_SIDE || placement === LEFT_SIDE) {
 				const {vInitial} = m_Settings.GetParamsSettings('nWidthPanelChat');
 				m_Settings.Change('nWidthPanelChat', vInitial);
@@ -3410,7 +3410,7 @@ const m_Chat = (() => {
 		}
 		const nPlacement = GetPlacementPanel();
 		if (oParams.nStep !== 1 && oParams._nInitialPlacement !== nPlacement) {
-			m_Log.Warn(`[Чат] Положение перетаскиваемой панели изменилось с ${oParams._nInitialPlacement} на ${nPlacement}`);
+			m_Log.Warn(`[Chat] Dragged panel placement changed from ${oParams._nInitialPlacement} to ${nPlacement}`);
 			CancelDragPanel();
 			return;
 		}
@@ -3548,7 +3548,7 @@ const m_Player = (() => {
 
 				  case PLAYBACK_POSSIBLE:
 					Check(_oMediaSource.readyState === 'ended');
-					m_Log.Warn('Лишний waiting после endOfStream()');
+					m_Log.Warn('Extra waiting after endOfStream()');
 				}
 			}
 		},
@@ -3601,15 +3601,15 @@ const m_Player = (() => {
 					break;
 				}
 				if (bBeginInitially) {
-					ShowState('Warn', `Бесконечная перемотка Время=${nTime}`);
+					ShowState('Warn', `Endless seeking Time=${nTime}`);
 					return;
 				}
 				nSeekTo = m_Seekbar.GetStart();
-				sReasonSeek += 'Начинаю сначала. ';
+				sReasonSeek += 'Starting over. ';
 				bBeginInitially = true;
 			}
 			if (nSeekTo !== nCurrentTime) {
-				ShowState('Notice', `${sReasonSeek}Перематываю до ${nSeekTo}`);
+				ShowState('Notice', `${sReasonSeek}Seeking to ${nSeekTo}`);
 				_oMediaElement.currentTime = nSeekTo;
 			}
 		}
@@ -3626,7 +3626,7 @@ const m_Player = (() => {
 		if (_oMediaElement.error || !bAreaEqual) {
 			sSeverity = 'Warn';
 		}
-		m_Log[sSeverity](`${sRecord.charAt(0) === '[' ? '' : '[Проигрыватель] '}${sRecord} •••` + (oBuffer && oBuffer.updating ? ' [U]' : '') + (_oMediaElement.paused ? ' [P]' : '') + (_oMediaElement.seeking ? ' [S]' : '') + (_oMediaElement.ended ? ' [E]' : '') + (_oMediaElement.error ? ` error=${_oMediaElement.error.code}` : '') + (_oMediaElement.src.startsWith('blob:') || _oMediaElement.src.startsWith('mediasource:') ? '' : ` src=${_oMediaElement.src}`) + (_oMediaSource.readyState === 'open' ? '' : ` MSE.readyState=${_oMediaSource.readyState}`) + (_oMediaSource.sourceBuffers.length === 1 ? '' : ` MSE.buffers=${_oMediaSource.sourceBuffers.length}`) + (_oMediaElement.networkState === HTMLMediaElement.NETWORK_LOADING ? '' : ` networkState=${_oMediaElement.networkState}`) + ` readyState=${_oMediaElement.readyState}` + ` currentTime=${_oMediaElement.currentTime}` + (bAreaEqual ? ` buffered=${sArea}` : ` MSE.buffered=${sAreaBuffer} buffered=${sArea}`) + (_oMediaElement.duration === Infinity ? '' : ` duration=${_oMediaElement.duration}`) + ` seekable=${TranslateAreaInString(_oMediaElement.seekable)}` + ` played=${TranslateAreaInString(_oMediaElement.played)}`);
+		m_Log[sSeverity](`${sRecord.charAt(0) === '[' ? '' : '[Player] '}${sRecord} •••` + (oBuffer && oBuffer.updating ? ' [U]' : '') + (_oMediaElement.paused ? ' [P]' : '') + (_oMediaElement.seeking ? ' [S]' : '') + (_oMediaElement.ended ? ' [E]' : '') + (_oMediaElement.error ? ` error=${_oMediaElement.error.code}` : '') + (_oMediaElement.src.startsWith('blob:') || _oMediaElement.src.startsWith('mediasource:') ? '' : ` src=${_oMediaElement.src}`) + (_oMediaSource.readyState === 'open' ? '' : ` MSE.readyState=${_oMediaSource.readyState}`) + (_oMediaSource.sourceBuffers.length === 1 ? '' : ` MSE.buffers=${_oMediaSource.sourceBuffers.length}`) + (_oMediaElement.networkState === HTMLMediaElement.NETWORK_LOADING ? '' : ` networkState=${_oMediaElement.networkState}`) + ` readyState=${_oMediaElement.readyState}` + ` currentTime=${_oMediaElement.currentTime}` + (bAreaEqual ? ` buffered=${sArea}` : ` MSE.buffered=${sAreaBuffer} buffered=${sArea}`) + (_oMediaElement.duration === Infinity ? '' : ` duration=${_oMediaElement.duration}`) + ` seekable=${TranslateAreaInString(_oMediaElement.seekable)}` + ` played=${TranslateAreaInString(_oMediaElement.played)}`);
 	}
 	function TranslateAreaInString(oArea) {
 		let sResult = '';
@@ -3684,7 +3684,7 @@ const m_Player = (() => {
 	function CalcOffsetBroadcast(oSegment) {
 		if (Number.isFinite(oSegment.vData.nPositionEncoding) && Number.isFinite(oSegment.vData.nPositionBroadcast)) {
 			const nOffsetBroadcast = oSegment.vData.nPositionBroadcast - oSegment.vData.nPositionEncoding;
-			m_Log[Math.abs(nOffsetBroadcast - _nOffsetBroadcast) > 2 ? 'Warn' : 'Info'](`[Проигрыватель] Смещение трансляции: ${m_Log.F1(nOffsetBroadcast)}str`);
+			m_Log[Math.abs(nOffsetBroadcast - _nOffsetBroadcast) > 2 ? 'Warn' : 'Info'](`[Player] Broadcast offset: ${m_Log.F1(nOffsetBroadcast)}s`);
 			_nOffsetBroadcast = nOffsetBroadcast;
 		}
 	}
@@ -3693,7 +3693,7 @@ const m_Player = (() => {
 			const nReceiving = (performance.now() + g_nExactTime - oSegment.vData.nTimeEncoding) / 1e3;
 			const nPlayback = oSegment.vData.nPositionEncoding - _oMediaElement.currentTime;
 			const sDelay = `${nReceiving.toFixed(1)} + ${nPlayback.toFixed(1)} = ${(nReceiving + nPlayback).toFixed(1)}`;
-			m_Log[nReceiving > 0 && nPlayback > -.1 ? 'Info' : 'Warn'](`[Проигрыватель] Задержка трансляции: ${sDelay}str`);
+			m_Log[nReceiving > 0 && nPlayback > -.1 ? 'Info' : 'Warn'](`[Player] Broadcast delay: ${sDelay}s`);
 			NodeById('stats-delaybroadcast').textContent = sDelay;
 		}
 	}
@@ -3706,7 +3706,7 @@ const m_Player = (() => {
 		ReloadPlayer(nNewState);
 	}
 	function ReloadPlayer(nNewState) {
-		ShowState('Notice', 'Перезагрузка проигрывателя');
+		ShowState('Notice', 'Reloading the player');
 		m_Control.ChangeState(nNewState);
 		_oBehavior = _oLiveBroadcast;
 		_oMediaSourceBuffer = null;
@@ -3779,7 +3779,7 @@ const m_Player = (() => {
 			break;
 
 		  case 'timeupdate':
-			m_Log.Info(`${sRecord} readyState=${_oMediaElement.readyState} currentTime=${_oMediaElement.currentTime} НеПросмотрено=${m_Log.F2(GetFullnessBuffer().nNotWatched)}`);
+			m_Log.Info(`${sRecord} readyState=${_oMediaElement.readyState} currentTime=${_oMediaElement.currentTime} NotWatched=${m_Log.F2(GetFullnessBuffer().nNotWatched)}`);
 			_oBehavior.HandleTimeUpdate();
 			break;
 
@@ -3806,14 +3806,14 @@ const m_Player = (() => {
 			if (_nPlaybackBegan === 2) {
 				m_Event.PostEvent('playerbox-overflowedbuffer', nNotWatched - nSizeBuffer);
 			}
-			sReasonSeek += `Переполнен буфер проигрывателя ${nNotWatched.toFixed(2)}с > ${nOverflow}с. `;
+			sReasonSeek += `Player buffer overflow ${nNotWatched.toFixed(2)}s > ${nOverflow}s. `;
 			nSeekTo = oBuffer.end(nLastArea) - nSizeBuffer - .1;
 		}
 		if (nSourceCheck === CHECK_START_PLAYBACK && _nPlaybackBegan !== 2) {
 			_nPlaybackBegan = 2;
 			const nOverflow = m_Settings.Get('nMaxSizeBuffer') + m_Stats.GetTargetDuration() / 2;
 			if (nNotWatched > nOverflow) {
-				sReasonSeek += `Превышена задержка трансляции ${nNotWatched.toFixed(2)}с > ${nOverflow}с. `;
+				sReasonSeek += `Broadcast delay exceeded ${nNotWatched.toFixed(2)}s > ${nOverflow}s. `;
 				nSeekTo = oBuffer.end(nLastArea) - nOverflow;
 			}
 		}
@@ -3824,7 +3824,7 @@ const m_Player = (() => {
 		for (let nArea = 0; nArea <= nLastArea; ++nArea) {
 			if (nSeekTo < oBuffer.start(nArea)) {
 				nShouldForPlayback = MIN_SIZE_BUFFER;
-				sReasonSeek += 'Перепрыгиваю яму. ';
+				sReasonSeek += 'Jumping over a gap. ';
 				nSeekTo = oBuffer.start(nArea);
 			}
 			nToEndArea = oBuffer.end(nArea) - nSeekTo;
@@ -3837,7 +3837,7 @@ const m_Player = (() => {
 			BufferExhausted(nToEndArea, nNotWatched, nWillAdded);
 		}
 		if ((bPlaybackPossible || nSourceCheck === CHECK_ADDING_SEGMENT) && nSeekTo !== nCurrentTime) {
-			ShowState(sReasonSeek ? 'Warn' : 'Notice', `${sReasonSeek}Перематываю до ${nSeekTo}`);
+			ShowState(sReasonSeek ? 'Warn' : 'Notice', `${sReasonSeek}Seeking to ${nSeekTo}`);
 			_bSkipWaiting = !_oMediaElement.paused && _oMediaElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
 			_oMediaElement.currentTime = nSeekTo;
 			return PLAYBACK_POSSIBLE_AFTER_SEEK;
@@ -3852,21 +3852,21 @@ const m_Player = (() => {
 			const {nNotWatched} = GetFullnessBuffer();
 			const nSizeBuffer = m_Settings.Get(_sSizeBuffer);
 			if (nNotWatched < nSizeBuffer) {
-				m_Log.Info(`[Проигрыватель] В буфере не просмотрено ${m_Log.F3(nNotWatched)}с < ${nSizeBuffer}str`);
+				m_Log.Info(`[Player] Not watched in buffer ${m_Log.F3(nNotWatched)}s < ${nSizeBuffer}s`);
 				return;
 			}
-			m_Log.Notice(`[Проигрыватель] В буфере не просмотрено ${m_Log.F3(nNotWatched)}с >= ${nSizeBuffer}str`);
+			m_Log.Notice(`[Player] Not watched in buffer ${m_Log.F3(nNotWatched)}s >= ${nSizeBuffer}s`);
 		} else {
-			m_Log.Notice('[Проигрыватель] Не нужно ждать заполнения буфера');
+			m_Log.Notice('[Player] No need to wait for the buffer to fill');
 		}
 		switch (CheckPositionPlayback(CHECK_START_PLAYBACK)) {
 		  case PLAYBACK_IMPOSSIBLE:
-			ShowState('Warn', `Не найдена область >= ${MIN_SIZE_BUFFER}с для начала воспроизведения`);
+			ShowState('Warn', `No area found >= ${MIN_SIZE_BUFFER}s to start playback`);
 			_bWaitFillingBuffer = true;
 			break;
 
 		  case PLAYBACK_POSSIBLE:
-			ShowState('Notice', 'Начало воспроизведения');
+			ShowState('Notice', 'Playback start');
 			_bWaitFillingBuffer = true;
 			_bSkipWaiting = _oMediaElement.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
 			_oMediaElement.play();
@@ -3886,14 +3886,14 @@ const m_Player = (() => {
 		_sSizeBuffer = 'nMaxSizeBuffer';
 		const nSizeBuffer = m_Settings.Get(_sSizeBuffer);
 		if (nToEndLastArea + nWillAdded >= MIN_SIZE_BUFFER && nNotWatched + nWillAdded >= nSizeBuffer) {
-			ShowState(bEarly ? 'Warn' : 'Notice', `Буфер исчерпан, остановка не нужна БудетДобавлено=${m_Log.F3(nWillAdded)}с ДоКонцаПоследнейОбласти=${m_Log.F3(nToEndLastArea)}с НеПросмотрено=${m_Log.F3(nNotWatched)}с РазмерБуфера=${nSizeBuffer}str`);
+			ShowState(bEarly ? 'Warn' : 'Notice', `Buffer exhausted, no need to stop WillBeAdded=${m_Log.F3(nWillAdded)}s ToEndOfLastArea=${m_Log.F3(nToEndLastArea)}s NotWatched=${m_Log.F3(nNotWatched)}s BufferSize=${nSizeBuffer}s`);
 		} else {
-			ShowState(bEarly ? 'Warn' : 'Notice', `Приостанавливаю воспроизведение для заполнения буфера ДоКонцаПоследнейОбласти=${m_Log.F3(nToEndLastArea)}с НеПросмотрено=${m_Log.F3(nNotWatched)}с РазмерБуфера=${nSizeBuffer}str`);
+			ShowState(bEarly ? 'Warn' : 'Notice', `Pausing playback to fill the buffer ToEndOfLastArea=${m_Log.F3(nToEndLastArea)}s NotWatched=${m_Log.F3(nNotWatched)}s BufferSize=${nSizeBuffer}s`);
 			StopPlayback(STATE_DOWNLOAD);
 		}
 	}
 	function FinishStream(oSegment) {
-		ShowState('Notice', `Сегмент ${oSegment.nNumber} вызвал окончание потока`);
+		ShowState('Notice', `Segment ${oSegment.nNumber} caused end of stream`);
 		if (_oMediaElement.buffered.length === 0 || _oMediaElement.paused && GetFullnessBuffer().nNotWatched < UNDERRUN_BUFFER + .1) {
 			ReloadAndWaitFillingBuffer(STATE_DOWNLOAD);
 		} else {
@@ -3918,7 +3918,7 @@ const m_Player = (() => {
 		}
 		const nRemoveTo = _oMediaElement.currentTime - nDurationReplay;
 		return new Promise((fnResolve, fnReject) => {
-			ShowState('Info', `Удаляю просмотренное видео Просмотрено=${m_Log.F3(nWatched)}с УдалитьДо=${m_Log.F3(nRemoveTo)}str`);
+			ShowState('Info', `Removing watched video Watched=${m_Log.F3(nWatched)}s RemoveTo=${m_Log.F3(nRemoveTo)}s`);
 			_oMediaSourceBuffer.addEventListener('updateend', Removed);
 			let nElapsedTime = -performance.now();
 			_oMediaSourceBuffer.remove(0, nRemoveTo);
@@ -3930,7 +3930,7 @@ const m_Player = (() => {
 						nElapsedTime += performance.now();
 						_oMediaSourceBuffer.removeEventListener('updateend', Removed);
 						const {nWatched} = GetFullnessBuffer(_oMediaSourceBuffer.buffered);
-						ShowState(nElapsedTime > 100 || nWatched < MIN_SIZE_BUFFER ? 'Warn' : 'Info', `Просмотренное видео удалено за ${m_Log.F0(nElapsedTime)}мс Просмотрено=${m_Log.F0(nWatched)}str`);
+						ShowState(nElapsedTime > 100 || nWatched < MIN_SIZE_BUFFER ? 'Warn' : 'Info', `Watched video removed in ${m_Log.F0(nElapsedTime)}ms Watched=${m_Log.F0(nWatched)}s`);
 						fnResolve(oSegment);
 					}
 				} catch (vException) {
@@ -3943,7 +3943,7 @@ const m_Player = (() => {
 		// Switching quality can switch codecs (e.g. 1440p HEVC/AV1 <-> 720p H.264).
 		const sCodecs = oSegment.vData.sCodecs;
 		if (sCodecs && sCodecs !== _sCodecsBuffer) {
-			m_Log.Notice(`[Проигрыватель] Меняю кодеки ${_sCodecsBuffer} ==> ${sCodecs}`);
+			m_Log.Notice(`[Player] Changing codecs ${_sCodecsBuffer} ==> ${sCodecs}`);
 			try {
 				_oMediaSourceBuffer.changeType(sCodecs);
 			} catch (vException) {
@@ -3954,7 +3954,7 @@ const m_Player = (() => {
 			}
 			_sCodecsBuffer = sCodecs;
 		}
-		return AddSegment(oSegment, oSegment.vData.abSegmentInit, 'сегмент инициализации');
+		return AddSegment(oSegment, oSegment.vData.abSegmentInit, 'init segment');
 	}
 	function AddMediaSegment(oSegment) {
 		return AddSegment(oSegment, oSegment.vData.abMediaSegment, 'mediasegment');
@@ -3962,7 +3962,7 @@ const m_Player = (() => {
 	function AddSegment(oSegment, abAdd, sAdd) {
 		WatchInErrors();
 		return new Promise((fnResolve, fnReject) => {
-			ShowState('Info', `Добавляю ${sAdd} ${oSegment.nNumber}`);
+			ShowState('Info', `Adding ${sAdd} ${oSegment.nNumber}`);
 			_oMediaSourceBuffer.addEventListener('updateend', Added);
 			let nElapsedTime = -performance.now();
 			try {
@@ -3971,15 +3971,15 @@ const m_Player = (() => {
 				if (!IsObject(vException) || vException.name !== 'QuotaExceededError') {
 					throw vException;
 				}
-				ShowState('Warn', 'Ошибка QuotaExceededError');
+				ShowState('Warn', 'Error QuotaExceededError');
 				setTimeout(oMediaSourceBuffer => {
 					try {
 						if (oMediaSourceBuffer === _oMediaSourceBuffer) {
-							ShowState('Warn', 'Повторяю добавление');
+							ShowState('Warn', 'Retrying add');
 							WatchInErrors();
 							_oMediaSourceBuffer.appendBuffer(abAdd);
 						} else {
-							ShowState('Warn', 'После QuotaExceededError проигрыватель был перезагружен');
+							ShowState('Warn', 'After QuotaExceededError the player was reloaded');
 							_oMediaSourceBuffer.removeEventListener('updateend', Added);
 							fnReject(CancelPromise.REASON);
 						}
@@ -3998,7 +3998,7 @@ const m_Player = (() => {
 					} else {
 						nElapsedTime += performance.now();
 						_oMediaSourceBuffer.removeEventListener('updateend', Added);
-						ShowState(nElapsedTime > 100 ? 'Warn' : 'Info', `Добавлен ${sAdd} ${oSegment.nNumber} за ${m_Log.F0(nElapsedTime)}мс`);
+						ShowState(nElapsedTime > 100 ? 'Warn' : 'Info', `Added ${sAdd} ${oSegment.nNumber} in ${m_Log.F0(nElapsedTime)}ms`);
 						fnResolve(oSegment);
 					}
 				} catch (vException) {
@@ -4012,8 +4012,8 @@ const m_Player = (() => {
 		if (!_oMediaElement.seeking && !_oMediaElement.paused && !_oMediaElement.ended && _oMediaElement.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
 			const nThreshold = m_Stats.GetDurationFrameInSeconds().nMax * 25 + .05;
 			if (nNotWatched < nThreshold) {
-				m_Log.Warn(`[Проигрыватель] Перед добавлением сегмента не просмотрено ${m_Log.F3(nNotWatched)}с < ${m_Log.F3(nThreshold)}с. Добавление отложено.`);
-				throw 'ДОБАВЛЕНИЕ СЕГМЕНТА ОТЛОЖЕНО';
+				m_Log.Warn(`[Player] Before adding the segment, not watched ${m_Log.F3(nNotWatched)}s < ${m_Log.F3(nThreshold)}s. Adding postponed.`);
+				throw 'SEGMENT ADDING POSTPONED';
 			}
 		}
 		if (_oMediaElement.played.length !== 0) {
@@ -4036,11 +4036,11 @@ const m_Player = (() => {
 	}
 	const SegmentNotWasAdded = AddHandlerExceptions(vReason => {
 		_bAsyncOperation = false;
-		if (vReason === 'ДОБАВЛЕНИЕ СЕГМЕНТА ОТЛОЖЕНО') {
+		if (vReason === 'SEGMENT ADDING POSTPONED') {
 			return;
 		}
 		if (vReason === CancelPromise.REASON) {
-			m_Log.Info('[Проигрыватель] Отменено добавление сегмента');
+			m_Log.Info('[Player] Segment adding cancelled');
 		} else {
 			throw vReason;
 		}
@@ -4048,7 +4048,7 @@ const m_Player = (() => {
 	function PreventOverflowQueue() {
 		const {nDuration} = g_aoQueue.TallyConvertedSegments();
 		if (nDuration >= OVERFLOW_BUFFER) {
-			m_Log.Warn(`[Проигрыватель] MediaSource закрыт слишком долго ${nDuration}с >= ${OVERFLOW_BUFFER}str`);
+			m_Log.Warn(`[Player] MediaSource closed for too long ${nDuration}s >= ${OVERFLOW_BUFFER}s`);
 			Check(m_Control.GetState() === STATE_START || m_Control.GetState() === STATE_START_BROADCAST);
 			m_Control.StopViewBroadcast();
 		}
@@ -4096,7 +4096,7 @@ const m_Player = (() => {
 		}
 		const sReadiness = _oMediaSource.readyState;
 		if (sReadiness !== 'open') {
-			m_Log.Info(`[Проигрыватель] Добавление сегмента ${oSegment.nNumber} отложено MediaSource.readyState=${sReadiness} MediaElement.src=${_oMediaElement.src}`);
+			m_Log.Info(`[Player] Adding segment ${oSegment.nNumber} postponed MediaSource.readyState=${sReadiness} MediaElement.src=${_oMediaElement.src}`);
 			if (sReadiness === 'closed' && _nPlaybackBegan === 0) {
 				PreventOverflowQueue();
 			}
@@ -4141,10 +4141,10 @@ const m_Player = (() => {
 	function TogglePause() {
 		Check(m_Control.GetState() === STATE_REPLAY);
 		if (_oReplay.bPause = !_oReplay.bPause) {
-			m_Log.Notice('[Проигрыватель] Ставлю повтор на паузу');
+			m_Log.Notice('[Player] Pausing the replay');
 			_oMediaElement.pause();
 		} else {
-			m_Log.Notice('[Проигрыватель] Снимаю повтор с паузы');
+			m_Log.Notice('[Player] Resuming the replay');
 			_oReplay.CheckPositionPlayback(CHECK_START_PLAYBACK);
 			_oMediaElement.play();
 		}
@@ -4153,7 +4153,7 @@ const m_Player = (() => {
 	function SetSpeedReplay(nSpeed) {
 		Check(nSpeed > 0);
 		Check(m_Control.GetState() === STATE_REPLAY);
-		m_Log.Notice(`[Проигрыватель] Задана скорость ${nSpeed}`);
+		m_Log.Notice(`[Player] Speed set ${nSpeed}`);
 		_oMediaElement.playbackRate = nSpeed;
 	}
 	function StartReplay() {
@@ -4164,11 +4164,11 @@ const m_Player = (() => {
 			_oMediaSource.endOfStream();
 		}
 		if (_oMediaElement.played.length === 0 || GetFullnessBuffer().nWatched < REPLAY_AVAILABLE_IF_WATCHED) {
-			ShowState('Notice', 'Повторять нечего');
+			ShowState('Notice', 'Nothing to replay');
 			m_Control.ChangeState(STATE_STOPPED);
 			return;
 		}
-		ShowState('Notice', 'Запуск повтора');
+		ShowState('Notice', 'Starting replay');
 		m_Event.PostEvent('playerbox-pause', _oReplay.bPause);
 		m_Seekbar.SetStartAndEnd(_oMediaElement.buffered.start(0), _oMediaElement.buffered.end(_oMediaElement.buffered.length - 1));
 		m_Seekbar.SetWatched(_oMediaElement.currentTime);
@@ -4176,7 +4176,7 @@ const m_Player = (() => {
 		SetSpeedReplay(m_Control.getSpeedReplay());
 	}
 	function AddBuffers(oSegment) {
-		m_Log.Notice(`[Проигрыватель] Добавляю буфер ${oSegment.vData.sCodecs}`);
+		m_Log.Notice(`[Player] Adding buffer ${oSegment.vData.sCodecs}`);
 		Check(oSegment.bDiscontinuity && oSegment.vData.sCodecs);
 		try {
 			_oMediaSourceBuffer = _oMediaSource.addSourceBuffer(oSegment.vData.sCodecs);
@@ -4233,7 +4233,7 @@ const m_Player = (() => {
 			connectMediaSourceToMediaElement();
 			return false;
 		}
-		ShowState('Notice', 'Воспроизведение заблокировано до перехода на вкладку');
+		ShowState('Notice', 'Playback blocked until the tab is activated');
 		_oMediaElement.pause();
 		m_Event.AddHandler('magician-changedstate', function HandleTransitionByTab({bShown}, sEvent) {
 			if (bShown) {
@@ -4241,7 +4241,7 @@ const m_Player = (() => {
 				Check(_oMediaElement.paused);
 				_oMediaElement.play();
 				if (!_oMediaElement.paused) {
-					ShowState('Notice', 'Воспроизведение разблокировано');
+					ShowState('Notice', 'Playback unblocked');
 					_oMediaElement.pause();
 					connectMediaSourceToMediaElement();
 				} else {
@@ -4299,7 +4299,7 @@ const m_List = (() => {
 		}
 		halt() {
 			if (this._oCancelPromise) {
-				m_Log.Info(`[Список] Останавливаю обновление списков ${+this._bNoAds}`);
+				m_Log.Info(`[List] Stopping list updates ${+this._bNoAds}`);
 				this._oCancelPromise.Cancel();
 				this._oCancelPromise = null;
 			}
@@ -4322,15 +4322,15 @@ const m_List = (() => {
 					}
 				}
 			}
-			m_Log.Info(`[Список] Для списка ${+this._bNoAds} выбран вариант трансляции ${oSelectedVariant.sIdentifier}/${oSelectedVariant.nBitrate}. Сохраненный ${sSavedId}/${nSavedBitrate}`);
+			m_Log.Info(`[List] For list ${+this._bNoAds} selected broadcast variant ${oSelectedVariant.sIdentifier}/${oSelectedVariant.nBitrate}. Saved ${sSavedId}/${nSavedBitrate}`);
 			return oSelectedVariant;
 		}
 		_update(oCancelPromise, nVia) {
 			Check(IsNum(nVia));
 			if (nVia >= MIN_INTERVAL_UPDATE_LISTS || nVia === -Infinity) {
-				m_Log.Info(`[Список] Обновление списков ${+this._bNoAds} начнется через ${m_Log.F0(nVia)}мс`);
+				m_Log.Info(`[List] List update ${+this._bNoAds} starts in ${m_Log.F0(nVia)}ms`);
 			} else {
-				m_Log.Warn(`[Список] Обновление списков ${+this._bNoAds} начнется через ${MIN_INTERVAL_UPDATE_LISTS}мс вместо ${m_Log.F0(nVia)}мс`);
+				m_Log.Warn(`[List] List update ${+this._bNoAds} starts in ${MIN_INTERVAL_UPDATE_LISTS}ms instead of ${m_Log.F0(nVia)}ms`);
 				nVia = MIN_INTERVAL_UPDATE_LISTS;
 			}
 			let oPromise = Wait(oCancelPromise, nVia);
@@ -4339,12 +4339,12 @@ const m_List = (() => {
 				let sAbsoluteUrlListVariants;
 				oPromise = oPromise.then(() => m_Twitch.GetAbsoluteUrlListVariants(oCancelPromise, false, this._bNoAds)).then(sResult => {
 					sAbsoluteUrlListVariants = sResult;
-					return m_Loader.Load(oCancelPromise, 'GET', sAbsoluteUrlListVariants, LOAD_LIST_VARIANTS_NOT_LONGER, null, null, `список вариантов ${+this._bNoAds}`, false, 'text');
+					return m_Loader.Load(oCancelPromise, 'GET', sAbsoluteUrlListVariants, LOAD_LIST_VARIANTS_NOT_LONGER, null, null, `variant list ${+this._bNoAds}`, false, 'text');
 				}).then(sResult => {
 					m_Debug.SaveListVariants(sResult);
 					oListVariants = ParseList(true, sAbsoluteUrlListVariants, sResult);
 					if (oListVariants.aoVariants.length === 0) {
-						throw `Список вариантов пуст`;
+						throw `Variant list is empty`;
 					}
 				});
 			}
@@ -4354,7 +4354,7 @@ const m_List = (() => {
 					oSelectedVariant = this.selectVariantBroadcast(oListVariants.aoVariants);
 				}
 				nStartUpdate = performance.now();
-				return m_Loader.Load(oCancelPromise, 'GET', oSelectedVariant.sAbsoluteUrlListSegments, LOAD_LIST_SEGMENTS_NOT_LONGER, null, null, `список сегментов ${+this._bNoAds}`, false, 'text');
+				return m_Loader.Load(oCancelPromise, 'GET', oSelectedVariant.sAbsoluteUrlListSegments, LOAD_LIST_SEGMENTS_NOT_LONGER, null, null, `segment list ${+this._bNoAds}`, false, 'text');
 			}).then(sResult => {
 				m_Debug.SaveListSegments(sResult);
 				const oListSegments = ParseList(false, oSelectedVariant.sAbsoluteUrlListSegments, sResult);
@@ -4379,7 +4379,7 @@ const m_List = (() => {
 					this._listNotUpdated(oCancelPromise, vReason);
 					m_Loader.LoadNextSegment();
 				} else if (vReason === CancelPromise.REASON) {
-					m_Log.Info(`[Список] Отменено обновление списков ${+this._bNoAds}`);
+					m_Log.Info(`[List] List update cancelled ${+this._bNoAds}`);
 				} else {
 					throw vReason;
 				}
@@ -4389,7 +4389,7 @@ const m_List = (() => {
 			const THRESHOLD_SWAP_SESSION = 5;
 			Check(this.oListVariants === null == (this.oListSegments === null));
 			if (oListSegments.aoSegments.length === 0) {
-				m_Log.Warn(`[Список] Список сегментов ${+this._bNoAds} пуст`);
+				m_Log.Warn(`[List] Segment list ${+this._bNoAds} empty`);
 				return true;
 			}
 			if (this.oListSegments === null) {
@@ -4397,7 +4397,7 @@ const m_List = (() => {
 			}
 			Check(!(this.oListVariants.sIdBroadcast !== oListVariants.sIdBroadcast && this.oListVariants.nIdSession === oListVariants.nIdSession));
 			if (this.oListSegments.nTargetDuration !== oListSegments.nTargetDuration) {
-				m_Log.Warn(`[Список] В списке ${+this._bNoAds} изменился target duration ${this.oListSegments.nTargetDuration} ==> ${oListSegments.nTargetDuration}`);
+				m_Log.Warn(`[List] In list ${+this._bNoAds} changed target duration ${this.oListSegments.nTargetDuration} ==> ${oListSegments.nTargetDuration}`);
 			}
 			if (this.oSelectedVariant !== null) {
 				const nDifference = oListSegments.nSequenceNumber - this.oListSegments.nSequenceNumber;
@@ -4405,7 +4405,7 @@ const m_List = (() => {
 				const nEnd = Math.min(this.oListSegments.aoSegments.length - nDifference, oListSegments.aoSegments.length);
 				for (let nNew = nStart, nOld = nStart + nDifference; nNew < nEnd; nNew++, nOld++) {
 					if (oListSegments.aoSegments[nNew].sUrl !== this.oListSegments.aoSegments[nOld].sUrl) {
-						m_Log.Warn(`[Список] В списке ${+this._bNoAds} у сегмента ${oListSegments.nSequenceNumber + nNew} изменился адрес ${LimitLengthString(this.oListSegments.aoSegments[nOld].sUrl, 100)} ==> ${LimitLengthString(oListSegments.aoSegments[nNew].sUrl, 100)}`);
+						m_Log.Warn(`[List] In list ${+this._bNoAds} segment ${oListSegments.nSequenceNumber + nNew} address changed ${LimitLengthString(this.oListSegments.aoSegments[nOld].sUrl, 100)} ==> ${LimitLengthString(oListSegments.aoSegments[nNew].sUrl, 100)}`);
 						oListSegments.bChaos = true;
 						break;
 					}
@@ -4414,19 +4414,19 @@ const m_List = (() => {
 			const nDifference = this.oListSegments.nSequenceNumber + this.oListSegments.aoSegments.length - oListSegments.nSequenceNumber - oListSegments.aoSegments.length;
 			if (nDifference > 0) {
 				if (this.oSelectedVariant === null && nDifference <= THRESHOLD_SWAP_SESSION) {
-					m_Log.Warn(`[Список] При переключении варианта в списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
+					m_Log.Warn(`[List] While switching variant, in list ${+this._bNoAds} sequence number decreased ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
 					return false;
 				}
 				if (oListSegments.nSequenceNumber === 0 || nDifference > THRESHOLD_SWAP_SESSION) {
-					m_Log.Warn(`[Список] Меняю ИдСессии: в списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
+					m_Log.Warn(`[List] Changing SessionId: in list ${+this._bNoAds} sequence number decreased ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
 					oListVariants.nIdSession = _nIdSession++;
 					return false;
 				}
-				m_Log.Warn(`[Список] Получен протухший список ${+this._bNoAds}: порядковый номер ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
+				m_Log.Warn(`[List] Got a stale list ${+this._bNoAds}: sequence number ${this.oListSegments.nSequenceNumber} + ${this.oListSegments.aoSegments.length} ==> ${oListSegments.nSequenceNumber} + ${oListSegments.aoSegments.length}`);
 				return true;
 			}
 			if (this.oListSegments.nSequenceNumber > oListSegments.nSequenceNumber) {
-				m_Log.Warn(`[Список] В списке ${+this._bNoAds} уменьшился порядковый номер ${this.oListSegments.nSequenceNumber} ==> ${oListSegments.nSequenceNumber}`);
+				m_Log.Warn(`[List] In list ${+this._bNoAds} sequence number decreased ${this.oListSegments.nSequenceNumber} ==> ${oListSegments.nSequenceNumber}`);
 			}
 			return false;
 		}
@@ -4452,7 +4452,7 @@ const m_List = (() => {
 				m_Control.StopViewBroadcast();
 				m_Notification.ShowRear();
 			} else {
-				m_Log[sReason === 'END_LIST' ? 'Notice' : 'Warn'](`[Список] Трансляция завершена. ${sReason}`);
+				m_Log[sReason === 'END_LIST' ? 'Notice' : 'Warn'](`[List] Broadcast finished. ${sReason}`);
 				FinishBroadcast();
 				this._update(oCancelPromise, getIntervalUpdateListVariants());
 			}
@@ -4468,7 +4468,7 @@ const m_List = (() => {
 		}
 		_updatedListSegments(bShortenedInterval) {
 			if (thisListEndingAds(this.oListSegments)) {
-				throw 'Найдена реклама';
+				throw 'Found ads';
 			}
 			bShortenedInterval = AddSegmentsInQueue(this.oListVariants, this.oListSegments, this.oSelectedVariant) || bShortenedInterval;
 			if (this.oListSegments.bEndList) {
@@ -4477,7 +4477,7 @@ const m_List = (() => {
 			return getIntervalUpdateListSegments(this.oListSegments, bShortenedInterval);
 		}
 		_listNotUpdated(oCancelPromise, sReason) {
-			m_Log.Warn(`[Список] Список 1 не обновлен. ${sReason}`);
+			m_Log.Warn(`[List] List 1 not updated. ${sReason}`);
 			this.halt();
 		}
 	}
@@ -4493,7 +4493,7 @@ const m_List = (() => {
 			m_Debug.FinishWorkAndShowMessage('J0220');
 		}
 		if (!sParsingList.startsWith('#EXTM3U')) {
-			throw `Вместо списка загружена какая-то фигня длиною ${sParsingList.length}\n${sParsingList}`;
+			throw `Instead of a playlist got some garbage of length ${sParsingList.length}\n${sParsingList}`;
 		}
 		let nVersion = 1;
 		let mapRenditionGroups, aoVariants, oNewVariant, sIdBroadcast;
@@ -4555,11 +4555,11 @@ const m_List = (() => {
 						oNewSegment.nTime = nTime;
 						nTime++;
 						if (oNewSegment.nDuration < 0) {
-							m_Log.Warn(`[Список] У сегмента ${nSequenceNumber + aoSegments.length} отрицательная длительность ${sValueTag}`);
+							m_Log.Warn(`[List] Segment ${nSequenceNumber + aoSegments.length} negative duration ${sValueTag}`);
 							oNewSegment.nDuration = 0;
 						}
 						if (Math.round(oNewSegment.nDuration) > nTargetDuration) {
-							m_Log.Warn(`[Список] Длительность сегмента ${nSequenceNumber + aoSegments.length} больше target duration на ${oNewSegment.nDuration - nTargetDuration}str`);
+							m_Log.Warn(`[List] Segment duration ${nSequenceNumber + aoSegments.length} exceeds target duration by ${oNewSegment.nDuration - nTargetDuration}s`);
 							if (oNewSegment.nDuration > nTargetDuration * 3) {
 								oNewSegment.nDuration = 0;
 							}
@@ -4658,7 +4658,7 @@ const m_List = (() => {
 							}
 						} catch (vException) {
 							sTypeAds = '';
-							m_Log.Warn(`[Список] Ошибка разбора рекламы: ${sValueTag}`);
+							m_Log.Warn(`[List] Error parsing ads: ${sValueTag}`);
 						}
 						break;
 					}
@@ -4677,7 +4677,7 @@ const m_List = (() => {
 							Check(!mapRenditionGroups.has(sGroup));
 							mapRenditionGroups.set(sGroup, sName);
 						} else {
-							m_Log.Warn(`[Список] Найден #EXT-X-MEDIA TYPE=${sType}`);
+							m_Log.Warn(`[List] Found #EXT-X-MEDIA TYPE=${sType}`);
 						}
 						break;
 					}
@@ -4711,7 +4711,7 @@ const m_List = (() => {
 						sIdBroadcast = mapAttributes.get('BROADCAST-ID');
 						Check(sIdBroadcast);
 						const nDesyncTime = nMilliseconds - Date.now();
-						m_Log[Math.abs(nDesyncTime) > 5e3 ? 'Warn' : 'Notice'](`[Список] РассинхронизацияВремени=${nDesyncTime}мс ИдТрансляции=${sIdBroadcast}`);
+						m_Log[Math.abs(nDesyncTime) > 5e3 ? 'Warn' : 'Notice'](`[List] TimeDesync=${nDesyncTime}ms BroadcastId=${sIdBroadcast}`);
 						break;
 					}
 
@@ -4722,7 +4722,7 @@ const m_List = (() => {
 					break;
 
 				  case '-X-START':
-					m_Log.Warn(`[Список] Найден #EXT-X-START=${sValueTag}`);
+					m_Log.Warn(`[List] Found #EXT-X-START=${sValueTag}`);
 					break;
 
 				  case 'M3U':
@@ -4731,7 +4731,7 @@ const m_List = (() => {
 				}
 			} catch (vException) {
 				if (vException instanceof Error && vException.message === 'DISCARD') {
-					throw `Ошибка разбора строки списка:\n${TranslateExceptionInString(vException)}\n${sUrl}`;
+					throw `Error parsing playlist line:\n${TranslateExceptionInString(vException)}\n${sUrl}`;
 				}
 			}
 		}
@@ -4746,7 +4746,7 @@ const m_List = (() => {
 					oVariant.sTitle = `${m_i18n.FormatNum(oVariant.nBitrate / 1e6, 1)} ${Text('J0114')}`;
 				}
 			}
-			m_Log.Info(`[Список] Количество вариантов в списке: ${aoVariants.length}`);
+			m_Log.Info(`[List] Number of variants in the list: ${aoVariants.length}`);
 			return m_Twitch.sortListVariants({
 				sIdBroadcast,
 				nIdSession: _nIdSession++,
@@ -4774,9 +4774,9 @@ const m_List = (() => {
 				sIdRoll6,
 				aoSegments
 			};
-			m_Log.Info(`[Список] Разобран список сегментов TargetDuration=${nTargetDuration} ПорядковыйНомер=${nSequenceNumber} КонецСписка=${bEndList} КоличествоСегментов=${aoSegments.length} РекламныхСегментов=${cAdsSegments}`);
+			m_Log.Info(`[List] Parsed segment list TargetDuration=${nTargetDuration} SequenceNumber=${nSequenceNumber} EndList=${bEndList} SegmentCount=${aoSegments.length} AdSegments=${cAdsSegments}`);
 			if (sTypeAds) {
-				m_Log.Notice(`[Список] Найдена реклама ТипРекламы=${sTypeAds} ТокенРекламы=${sTokenAds.slice(-10)} Роликов=${cRolls} НомерРолика=${nNumberRoll} ПродолжительностьРолика=${nSpanRoll} НомерКвартеля=${nNumberQuartile} ЗаканчиваетсяРекламой=${thisListEndingAds(oListSegments)}`);
+				m_Log.Notice(`[List] Found ads AdType=${sTypeAds} AdsToken=${sTokenAds.slice(-10)} Rolls=${cRolls} RollNumber=${nNumberRoll} RollDuration=${nSpanRoll} QuartileNumber=${nNumberQuartile} EndsWithAds=${thisListEndingAds(oListSegments)}`);
 			}
 			m_Stats.ParsedListSegments(oListSegments);
 			return oListSegments;
@@ -4879,14 +4879,14 @@ const m_List = (() => {
 			}
 		}
 		if (_sAddedIdBroadcast !== oNewVariants.sIdBroadcast) {
-			m_Log.Notice(`[Список] Изменился ИдТрансляции ${_sAddedIdBroadcast} ==> ${oNewVariants.sIdBroadcast}`);
+			m_Log.Notice(`[List] BroadcastId changed ${_sAddedIdBroadcast} ==> ${oNewVariants.sIdBroadcast}`);
 			_nAddedTime = -1;
 			_bAddDiscontinuity = true;
 			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
 				addSegmentInQueue(oToAddSegment, oNewSegments.nSequenceNumber + nIndexToAddSegment);
 			}
 		} else if (_nAddedIdSession !== oNewVariants.nIdSession) {
-			m_Log.Notice(`[Список] Изменился ИдСессии ${_nAddedIdSession} ==> ${oNewVariants.nIdSession}`);
+			m_Log.Notice(`[List] SessionId changed ${_nAddedIdSession} ==> ${oNewVariants.nIdSession}`);
 			_bAddDiscontinuity = true;
 			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
 				if (oToAddSegment.nTime > _nAddedTime) {
@@ -4895,7 +4895,7 @@ const m_List = (() => {
 			}
 		} else {
 			if (_sAddedIdVariant !== oSelectedVariant.sIdentifier) {
-				m_Log.Notice(`[Список] Изменился ИдВарианта ${_sAddedIdVariant} ==> ${oSelectedVariant.sIdentifier}`);
+				m_Log.Notice(`[List] VariantId changed ${_sAddedIdVariant} ==> ${oSelectedVariant.sIdentifier}`);
 				_bAddDiscontinuity = true;
 			}
 			for (let oToAddSegment; oToAddSegment = oNewSegments.aoSegments[nIndexToAddSegment]; nIndexToAddSegment++) {
@@ -4909,21 +4909,21 @@ const m_List = (() => {
 		function addSegmentInQueue(oSegment, nSequenceNumber) {
 			beginBroadcast();
 			if (oSegment.bAds) {
-				m_Log.Info(`[Список] Не добавляю рекламу ПорядковыйНомер=${nSequenceNumber}`);
+				m_Log.Info(`[List] Not adding ad SequenceNumber=${nSequenceNumber}`);
 				return;
 			}
 			if (oSegment.nDuration === 0) {
-				m_Log.Warn(`[Список] Не добавляю сегмент ПорядковыйНомер=${nSequenceNumber} Время=${oSegment.nTime} Длительность=0`);
+				m_Log.Warn(`[List] Not adding segment SequenceNumber=${nSequenceNumber} Time=${oSegment.nTime} Duration=0`);
 				return;
 			}
 			if (_nAddedIdSession === oNewVariants.nIdSession && _nAddedSequenceNumber + 1 < nSequenceNumber) {
-				m_Log.Warn(`[Список] Пропущены сегменты с ${_nAddedSequenceNumber + 1} по ${nSequenceNumber - 1}`);
+				m_Log.Warn(`[List] Skipped segments from ${_nAddedSequenceNumber + 1} to ${nSequenceNumber - 1}`);
 				m_Stats.skippedSegments(nSequenceNumber - _nAddedSequenceNumber - 1);
 				_bAddDiscontinuity = true;
 			}
 			const oAdded = g_aoQueue.Add(new Segment(PROCESSING_WAITING_DOWNLOAD, oSegment.sUrl, oSegment.nDuration, oSegment.bDiscontinuity || _bAddDiscontinuity));
 			oAdded.sUrlInit = oSegment.sUrlInit;
-			m_Log[oAdded.bDiscontinuity ? 'Notice' : 'Info'](`[Список] Добавлен сегмент ${oAdded.nNumber} ПорядковыйНомер=${nSequenceNumber} Время=${oSegment.nTime} Длительность=${oAdded.nDuration} Разрыв=${oAdded.bDiscontinuity}`);
+			m_Log[oAdded.bDiscontinuity ? 'Notice' : 'Info'](`[List] Segment added ${oAdded.nNumber} SequenceNumber=${nSequenceNumber} Time=${oSegment.nTime} Duration=${oAdded.nDuration} Discontinuity=${oAdded.bDiscontinuity}`);
 			cSegmentsAdded++;
 			cSecondsAdded += oAdded.nDuration;
 			_sAddedIdBroadcast = oNewVariants.sIdBroadcast;
@@ -4949,10 +4949,10 @@ const m_List = (() => {
 		}
 		if (cSegments !== 0) {
 			nAvgDurationSegment = nDurationList / cSegments;
-			m_Log.Info(`[Список] ДлительностьСегментов=${m_Log.F2(nMinDurationSegment)}<${m_Log.F2(nAvgDurationSegment)}<${m_Log.F2(nMaxDurationSegment)} ДлительностьСписка=${m_Log.F1(nDurationList)} НеЗагружать=${oListSegments.aoSegments.length - cSegments}`);
+			m_Log.Info(`[List] SegmentsDuration=${m_Log.F2(nMinDurationSegment)}<${m_Log.F2(nAvgDurationSegment)}<${m_Log.F2(nMaxDurationSegment)} ListDuration=${m_Log.F1(nDurationList)} DoNotLoad=${oListSegments.aoSegments.length - cSegments}`);
 		} else {
 			nAvgDurationSegment = nMinDurationSegment = nMaxDurationSegment = Math.max(oListSegments.nTargetDuration / 3, 1);
-			m_Log.Warn(`[Список] Предполагаемая длительность сегментов ${m_Log.F1(nAvgDurationSegment)}`);
+			m_Log.Warn(`[List] Expected segment duration ${m_Log.F1(nAvgDurationSegment)}`);
 		}
 		return bShortenedInterval ? nAvgDurationSegment / 2 * 1e3 : nAvgDurationSegment * 1e3 - 16;
 	}
@@ -5027,24 +5027,24 @@ const m_Converter = (() => {
 				break;
 			}
 			if (_nLastLoaded !== -1 && _nLastLoaded + 1 !== oSegment.nNumber) {
-				m_Log.Warn(`[Преобразование] Не загружены сегменты между ${_nLastLoaded} и ${oSegment.nNumber}`);
+				m_Log.Warn(`[Conversion] Segments not loaded between ${_nLastLoaded} and ${oSegment.nNumber}`);
 				oSegment.bDiscontinuity = true;
 			}
 			_nLastLoaded = oSegment.nNumber;
 			if (typeof oSegment.vData == 'number' && _oWorkerStream === null) {
-				m_Log.Info(`[Преобразование] Пропускаю сегмент ${oSegment.nNumber} Состояние=${oSegment.vData}`);
+				m_Log.Info(`[Conversion] Skipping segment ${oSegment.nNumber} State=${oSegment.vData}`);
 				oSegment.nProcessing = PROCESSING_CONVERTED;
 				if (oSegment.vData === STATE_START_BROADCAST) {
 					CreateWorkerStream();
 				}
 			} else {
 				if (typeof oSegment.vData == 'number') {
-					m_Log.Info(`[Преобразование] Отсылаю сегмент ${oSegment.nNumber} Состояние=${oSegment.vData}`);
+					m_Log.Info(`[Conversion] Sending segment ${oSegment.nNumber} State=${oSegment.vData}`);
 					_oWorkerStream.postMessage(oSegment);
 				} else {
 					m_Debug.SaveTransportStream(oSegment);
 					m_Stats.ReceivedRawSegment();
-					m_Log.Info(`[Преобразование] Отсылаю сегмент ${oSegment.nNumber}`);
+					m_Log.Info(`[Conversion] Sending segment ${oSegment.nNumber}`);
 					_oWorkerStream.postMessage(oSegment, [ oSegment.vData ]);
 				}
 				if (++cRemove == 1) {
@@ -5064,7 +5064,7 @@ const m_Converter = (() => {
 		  case 1:
 			Check(aData.length === 2 && IsObject(aData[1]));
 			const oSegment = new Segment(PROCESSING_CONVERTED, aData[1].vData, aData[1].nDuration, aData[1].bDiscontinuity, aData[1].nNumber);
-			m_Log.Info(`[Преобразование] Получен сегмент ${oSegment.nNumber} ПреобразованЗа=${m_Log.F0(oSegment.vData.nConvertedIn)}мс`);
+			m_Log.Info(`[Conversion] Segment received ${oSegment.nNumber} ConvertedIn=${m_Log.F0(oSegment.vData.nConvertedIn)}ms`);
 			if (typeof oSegment.vData != 'number') {
 				m_Stats.ReceivedConvertedSegment(oSegment);
 				if (!oSegment.vData.hasOwnProperty('abMediaSegment')) {
@@ -5105,10 +5105,10 @@ const m_Converter = (() => {
 		}
 	});
 	function HandleErrorConversion(oEvent) {
-		m_Debug.FinishWorkAndSendReport(`Произошло событие ${oEvent.type} в рабочем потоке в строке ${oEvent.lineno}. ${oEvent.message}`);
+		m_Debug.FinishWorkAndSendReport(`Event occurred ${oEvent.type} in the worker at line ${oEvent.lineno}. ${oEvent.message}`);
 	}
 	function CreateWorkerStream() {
-		m_Log.Info('[Преобразование] Создаю рабочий поток');
+		m_Log.Info('[Conversion] Creating the worker');
 		_oWorkerStream = new Worker('/worker.js');
 		_oWorkerStream.addEventListener('message', HandleCompletionConversion);
 		_oWorkerStream.addEventListener('error', HandleErrorConversion);
@@ -5117,7 +5117,7 @@ const m_Converter = (() => {
 	function Stop() {
 		_nLastLoaded = -1;
 		if (_oWorkerStream) {
-			m_Log.Info('[Преобразование] Убиваю рабочий поток');
+			m_Log.Info('[Conversion] Terminating the worker');
 			_oWorkerStream.terminate();
 			_oWorkerStream = null;
 		}
@@ -5143,7 +5143,7 @@ const m_Loader = (() => {
 		if (oCancelPromise && oCancelPromise.bCancelled) {
 			return Promise.reject(CancelPromise.REASON);
 		}
-		m_Log.Info(`[Загрузчик] ${sMethod} ${sTitle} не дольше ${m_Log.F0(nNotLonger)}мс`);
+		m_Log.Info(`[Loader] ${sMethod} ${sTitle} no longer than ${m_Log.F0(nNotLonger)}ms`);
 		m_Twitch.checkAvailabilityUrl(sUrl);
 		const oRequest = new XMLHttpRequest();
 		oRequest._sMethod = sMethod;
@@ -5179,7 +5179,7 @@ const m_Loader = (() => {
 			return false;
 		}
 		if (bAgain) {
-			m_Log.Warn(`[Загрузчик] Повторно загружаю ${oRequest._sTitle}`);
+			m_Log.Warn(`[Loader] Reloading ${oRequest._sTitle}`);
 		}
 		oRequest._cRemainingAttempts--;
 		oRequest.open(oRequest._sMethod, oRequest._sUrl);
@@ -5200,7 +5200,7 @@ const m_Loader = (() => {
 	}
 	function GetHandlerCancelPromise(oRequest) {
 		return () => {
-			m_Log.Info(`[Загрузчик] Отменяю загрузку ${oRequest._sTitle} readyState=${oRequest.readyState}`);
+			m_Log.Info(`[Loader] Cancelling download ${oRequest._sTitle} readyState=${oRequest.readyState}`);
 			oRequest.removeEventListener('abort', HandleError);
 			oRequest.abort();
 			oRequest._fnReject(CancelPromise.REASON);
@@ -5214,13 +5214,13 @@ const m_Loader = (() => {
 		}
 	});
 	const HandleError = AddHandlerExceptions(({target: oRequest, type: sTypeEvent}) => {
-		m_Log.Warn(`[Загрузчик] Не удалось загрузить ${oRequest._sTitle}. Произошло событие ${sTypeEvent}` + ` readyState=${oRequest.readyState}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``));
+		m_Log.Warn(`[Loader] Failed to load ${oRequest._sTitle}. Event occurred ${sTypeEvent}` + ` readyState=${oRequest.readyState}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` WaitingForResponse=${oRequest._nWaitingResponse}ms` : ``));
 		if (sTypeEvent === 'abort' || !PostRequest(oRequest, true)) {
 			if (oRequest.responseType === 'arraybuffer') {
 				m_Stats.LoadedSegment(NaN, NaN, NaN, oRequest._nWaitingResponse);
 			}
 			oRequest._oCancelPromise && oRequest._oCancelPromise.ReplaceHandler(null);
-			oRequest._fnReject(`Произошло событие ${sTypeEvent}`);
+			oRequest._fnReject(`Event occurred ${sTypeEvent}`);
 		}
 	});
 	const HandleCompletionDownload = AddHandlerExceptions(({target: oRequest}) => {
@@ -5229,7 +5229,7 @@ const m_Loader = (() => {
 		if (nCode >= 200 && nCode <= 299 && (oRequest._vTypeData === 'none' || oRequest.response !== null)) {
 			const nDurationDownload = Math.round(performance.now() - oRequest._nTimeSendingRequest);
 			oRequest._oCancelPromise && oRequest._oCancelPromise.ReplaceHandler(null);
-			m_Log.Info(`[Загрузчик] Загрузил ${oRequest._sTitle} за ${nDurationDownload}мс` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``) + (typeof oRequest._vTypeData == 'number' ? ` Отношение=${m_Log.F1(nDurationDownload / oRequest._vTypeData / 1e3)}` : ``) + (nCode === 200 ? `` : ` Код=${nCode} ${oRequest.statusText}`) + (oRequest._vTypeData === 'none' ? '' : oRequest._bLog && IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.responseType === 'arraybuffer' ? ` Размер=${oRequest.response.byteLength}байт` : ` Размер=${oRequest.response.length}символов`));
+			m_Log.Info(`[Loader] Loaded ${oRequest._sTitle} in ${nDurationDownload}ms` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` WaitingForResponse=${oRequest._nWaitingResponse}ms` : ``) + (typeof oRequest._vTypeData == 'number' ? ` Ratio=${m_Log.F1(nDurationDownload / oRequest._vTypeData / 1e3)}` : ``) + (nCode === 200 ? `` : ` Code=${nCode} ${oRequest.statusText}`) + (oRequest._vTypeData === 'none' ? '' : oRequest._bLog && IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.responseType === 'arraybuffer' ? ` Size=${oRequest.response.byteLength}bytes` : ` Size=${oRequest.response.length}characters`));
 			if (oRequest._nNotLonger !== 0) {
 				m_Stats.DownloadedSomething(GetSizeResponse(oRequest));
 			}
@@ -5246,8 +5246,8 @@ const m_Loader = (() => {
 				try {
 					oRequest._fnResolve(JSON.parse(oRequest.response));
 				} catch (vException) {
-					m_Log.Warn(`[Загрузчик] Не удалось разобрать ${oRequest._sTitle}. ${vException}`);
-					oRequest._fnReject('Не удалось разобрать JSON');
+					m_Log.Warn(`[Loader] Failed to parse ${oRequest._sTitle}. ${vException}`);
+					oRequest._fnReject('Failed to parse JSON');
 				}
 				break;
 
@@ -5256,7 +5256,7 @@ const m_Loader = (() => {
 				oRequest._fnResolve(oRequest.response);
 			}
 		} else {
-			m_Log.Warn(`[Загрузчик] Не удалось загрузить ${oRequest._sTitle}. ${CODE_RESPONSE + nCode} ${oRequest.statusText}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` ОжиданиеОтвета=${oRequest._nWaitingResponse}мс` : ``) + (IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.response === null ? ' response=null' : oRequest.responseType === 'arraybuffer' ? ` Размер=${oRequest.response.byteLength}байт` : ` Размер=${oRequest.response.length}символов`));
+			m_Log.Warn(`[Loader] Failed to load ${oRequest._sTitle}. ${CODE_RESPONSE + nCode} ${oRequest.statusText}` + (oRequest._bLog && typeof oRequest._vTypeData == 'number' ? ` WaitingForResponse=${oRequest._nWaitingResponse}ms` : ``) + (IsNonEmptyString(oRequest.response) ? `\n${oRequest.response}` : oRequest.response === null ? ' response=null' : oRequest.responseType === 'arraybuffer' ? ` Size=${oRequest.response.byteLength}bytes` : ` Size=${oRequest.response.length}characters`));
 			if (nCode >= 400 && nCode <= 499 || oRequest.response === null || !PostRequest(oRequest, true)) {
 				if (oRequest.responseType === 'arraybuffer') {
 					m_Stats.LoadedSegment(NaN, NaN, NaN, oRequest._nWaitingResponse);
@@ -5315,7 +5315,7 @@ const m_Loader = (() => {
 			}
 			const nOverflowQueue = m_Settings.Get('nMaxSizeBuffer') + m_Settings.Get('nStretchBuffer');
 			if (nDurationAllDownloads > nOverflowQueue) {
-				m_Log.Warn(`[Загрузчик] Длительность всех загрузок в очереди ${m_Log.F1(nDurationAllDownloads)}с > ${m_Log.F1(nOverflowQueue)}str`);
+				m_Log.Warn(`[Loader] Duration of all downloads in the queue ${m_Log.F1(nDurationAllDownloads)}s > ${m_Log.F1(nOverflowQueue)}s`);
 				HandleFailedDownloadSegment(null);
 				LoadNextSegment();
 				return;
@@ -5323,13 +5323,13 @@ const m_Loader = (() => {
 		}
 		m_Converter.ConvertNextSegment();
 	}
-	// fMP4 initialization segments (#EXT-X-MAP), cached by URL: адрес -> Promise<ArrayBuffer>.
+	// fMP4 initialization segments (#EXT-X-MAP), cached by URL: address -> Promise<ArrayBuffer>.
 	const _mapSegmentsInit = new Map();
 	const MAX_SEGMENTS_INIT = 8;
 	function LoadSegmentInit(sUrl) {
 		let oPromise = _mapSegmentsInit.get(sUrl);
 		if (!oPromise) {
-			oPromise = Load(null, 'GET', sUrl, 1e4, null, null, 'сегмент инициализации', false, 1);
+			oPromise = Load(null, 'GET', sUrl, 1e4, null, null, 'init segment', false, 1);
 			oPromise.catch(() => {
 				_mapSegmentsInit.delete(sUrl);
 			});
@@ -5345,7 +5345,7 @@ const m_Loader = (() => {
 		oSegment.vData = new CancelPromise();
 		oSegment.nProcessing = PROCESSING_LOADING;
 		Promise.all([
-			Load(oSegment.vData, 'GET', sUrl, LoadSegmentNotLonger(oSegment), null, null, `сегмент ${oSegment.nNumber}`, m_Stats.WindowOpen(), oSegment.nDuration),
+			Load(oSegment.vData, 'GET', sUrl, LoadSegmentNotLonger(oSegment), null, null, `segment ${oSegment.nNumber}`, m_Stats.WindowOpen(), oSegment.nDuration),
 			oSegment.sUrlInit ? LoadSegmentInit(oSegment.sUrlInit) : null
 		]).then(([bufData, bufInit]) => {
 			Check(g_aoQueue.includes(oSegment));
@@ -5363,7 +5363,7 @@ const m_Loader = (() => {
 				Check(!g_aoQueue.includes(oSegment));
 				LoadNextSegment();
 			} else if (vReason === CancelPromise.REASON) {
-				m_Log.Info(`[Загрузчик] Отменена загрузка сегмента ${oSegment.nNumber}`);
+				m_Log.Info(`[Loader] Segment download cancelled ${oSegment.nNumber}`);
 				Check(!g_aoQueue.includes(oSegment));
 			} else {
 				throw vReason;
@@ -5398,7 +5398,7 @@ const m_Loader = (() => {
 		m_Stats.SegmentsNotLoaded(cInQueue - g_aoQueue.length);
 	}
 	const handleChangeNetwork = AddHandlerExceptions(oEvent => {
-		m_Log.Warn(`[Загрузчик] Событие ${oEvent.type} navigator.onLine=${navigator.onLine} connection.type=${navigator.connection && navigator.connection.type}`);
+		m_Log.Warn(`[Loader] Event ${oEvent.type} navigator.onLine=${navigator.onLine} connection.type=${navigator.connection && navigator.connection.type}`);
 	});
 	if (navigator.connection) {
 		navigator.connection.addEventListener('onchange' in navigator.connection ? 'change' : 'typechange', handleChangeNetwork);
@@ -5407,7 +5407,7 @@ const m_Loader = (() => {
 		window.addEventListener('offline', handleChangeNetwork);
 	}
 	if (!navigator.onLine) {
-		m_Log.Warn('[Загрузчик] navigator.onLine=false');
+		m_Log.Warn('[Loader] navigator.onLine=false');
 	}
 	return {
 		Load,
@@ -5458,7 +5458,7 @@ const m_Twitch = (() => {
 	}
 	function checkAvailabilityUrl(sUrl) {
 		if (!/^https?:\/\/(?:[^/]+\.)?(?:twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|live-video\.net|akamaized\.net|cloudfront\.net)\//.test(sUrl)) {
-			throw new Error(`Неизвестный адрес: ${sUrl}`);
+			throw new Error(`Unknown address: ${sUrl}`);
 		}
 	}
 	function createUniqueIdentifier(cLength) {
@@ -5476,7 +5476,7 @@ const m_Twitch = (() => {
 		const WAIT_RECEIVING_TOKEN = 3e4;
 		if (getTokenGql._oPromise === null) {
 			getTokenGql._oPromise = new Promise((fnResolve, fnReject) => {
-				m_Log.Notice('[Twitch] Вставляю фрейм для перехвата токена GQL');
+				m_Log.Notice('[Twitch] Inserting frame to intercept the GQL token');
 				const elemIframe = document.createElement('iframe');
 				elemIframe.src = 'https://www.twitch.tv/popout/';
 				elemIframe.id = 'tokengql';
@@ -5484,7 +5484,7 @@ const m_Twitch = (() => {
 				Check(!document.getElementById(elemIframe.id));
 				document.body.appendChild(elemIframe);
 				const nTimer = setTimeout(AddHandlerExceptions(() => {
-					m_Log.Warn('[Twitch] Истекло время получения токена GQL');
+					m_Log.Warn('[Twitch] Timed out getting the GQL token');
 					elemIframe.remove();
 					getTokenGql._oPromise = getTokenGql.fnChangedTokenGql = null;
 					fnReject('DENIED_IN_ACCESS');
@@ -5520,7 +5520,7 @@ const m_Twitch = (() => {
 		let oPromise;
 		if (bPostTokenGql) {
 			if (_sTokenGql !== '' && _nTokenGqlExpiresAfter > Date.now()) {
-				m_Log.Info(`[Twitch] Токен GQL протухнет через ${m_Log.F0((_nTokenGqlExpiresAfter - Date.now()) / 1e3)}str`);
+				m_Log.Info(`[Twitch] Token GQL expires in ${m_Log.F0((_nTokenGqlExpiresAfter - Date.now()) / 1e3)}s`);
 				oHeadersRequest['Client-Integrity'] = _sTokenGql;
 				oPromise = Promise.resolve();
 			} else {
@@ -5538,7 +5538,7 @@ const m_Twitch = (() => {
 			}
 			let oPromise;
 			if (oResult.errors.some(({message}) => message === 'failed integrity check')) {
-				m_Log.Warn('[Twitch] Серверу не понравился токен GQL');
+				m_Log.Warn('[Twitch] The server did not like the GQL token');
 				if (oHeadersRequest['Client-Integrity'] === _sTokenGql && _sTokenGql !== '') {
 					clearTokenGql();
 				}
@@ -5555,26 +5555,26 @@ const m_Twitch = (() => {
 				}
 			} else if (oResult.errors.some(({message}) => message === 'service timeout')) {
 				if (!bRepeatRequest) {
-					m_Log.Warn('[Twitch] Сервер GQL занят');
+					m_Log.Warn('[Twitch] GQL server busy');
 					return oResult;
 				}
 				const retryVia = REPEAT_REQUEST_VIA + REPEAT_REQUEST_VIA / 2 * Math.random();
-				m_Log.Warn(`[Twitch] Сервер GQL занят. Запрос будет повторно отправлен через ${retryVia.toFixed()}мс`);
+				m_Log.Warn(`[Twitch] GQL server busy. The request will be resent in ${retryVia.toFixed()}ms`);
 				oPromise = Wait(oCancelPromise, retryVia);
 			} else {
-				m_Log.Warn('[Twitch] В ответе GQL есть неизвестные ошибки');
+				m_Log.Warn('[Twitch] The GQL response has unknown errors');
 				return oResult;
 			}
 			return oPromise.then(() => m_Loader.Load(oCancelPromise, 'POST', 'https://gql.twitch.tv/gql', nLoadNotLonger, oHeadersRequest, sRequest, sTitleDownload, true, 'json')).then(oResult => {
 				if (oResult.errors) {
 					if (oResult.errors.some(({message}) => message === 'failed integrity check')) {
-						m_Log.Warn('[Twitch] Серверу не понравился токен GQL');
+						m_Log.Warn('[Twitch] The server did not like the GQL token');
 						if (oHeadersRequest['Client-Integrity'] === _sTokenGql && _sTokenGql !== '') {
 							clearTokenGql();
 						}
 						throw 'DENIED_IN_ACCESS';
 					}
-					m_Log.Warn(oResult.errors.some(({message}) => message === 'service timeout') ? '[Twitch] Сервер GQL занят' : '[Twitch] В ответе GQL есть неизвестные ошибки');
+					m_Log.Warn(oResult.errors.some(({message}) => message === 'service timeout') ? '[Twitch] GQL server busy' : '[Twitch] The GQL response has unknown errors');
 				}
 				return oResult;
 			});
@@ -5602,16 +5602,16 @@ const m_Twitch = (() => {
 			input: {
 				targetID: _sIdChannel
 			}
-		}, true, true, true, 'не отслеживать канал').then(oResult => {
+		}, true, true, true, 'unfollow channel').then(oResult => {
 			if (oResult.errors || !oResult.data || !oResult.data.unfollowUser) {
-				throw 'Сервер не смог выполнить операцию';
+				throw 'The server could not perform the operation';
 			}
 			m_Event.PostEvent('twitch-receivedmetadataviewer', {
 				nSubscription: SUBSCRIPTION_UNSTYLED
 			});
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось не отслеживать канал. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to unfollow the channel. ${vReason}`);
 				m_Notification.ShowRear();
 				m_Event.PostEvent('twitch-receivedmetadataviewer', {
 					nSubscription: SUBSCRIPTION_UNAVAILABLE
@@ -5638,16 +5638,16 @@ const m_Twitch = (() => {
 				disableNotifications: nSubscription === SUBSCRIPTION_NOT_NOTIFY,
 				targetID: _sIdChannel
 			}
-		}, true, true, true, 'отслеживать канал').then(oResult => {
+		}, true, true, true, 'follow channel').then(oResult => {
 			if (oResult.errors || !oResult.data || !oResult.data.followUser || !oResult.data.followUser.follow || !oResult.data.followUser.follow.user || oResult.data.followUser.error) {
-				throw 'Сервер не смог выполнить операцию';
+				throw 'The server could not perform the operation';
 			}
 			m_Event.PostEvent('twitch-receivedmetadataviewer', {
 				nSubscription
 			});
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось отслеживать канал. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to follow the channel. ${vReason}`);
 				m_Notification.ShowRear();
 				m_Event.PostEvent('twitch-receivedmetadataviewer', {
 					nSubscription: SUBSCRIPTION_UNAVAILABLE
@@ -5676,12 +5676,12 @@ const m_Twitch = (() => {
 		}).then(aoResults => {
 			for (const oResult of aoResults) {
 				if (oResult.errors || !oResult.data || !oResult.data.recordAdEvent || oResult.data.recordAdEvent.error) {
-					throw `Сервер не смог выполнить операцию: ${m_Log.O(oResult)}`;
+					throw `The server could not perform the operation: ${m_Log.O(oResult)}`;
 				}
 			}
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось отправить данные слежения за рекламой. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to send ad tracking data. ${vReason}`);
 			} else {
 				m_Debug.CaughtException(vReason);
 			}
@@ -5738,7 +5738,7 @@ const m_Twitch = (() => {
 		if (!bNoAds) {
 			const nExpiresVia = GetAbsoluteUrlListVariants._nExpiresAfter - performance.now();
 			if (nExpiresVia > 0) {
-				m_Log.Info(`[Twitch] До протухания токена трансляции осталось ${m_Log.F0(nExpiresVia / 1e3)}str`);
+				m_Log.Info(`[Twitch] Time left until the broadcast token expires ${m_Log.F0(nExpiresVia / 1e3)}s`);
 				return Promise.resolve(`${GetAbsoluteUrlListVariants._sUrl}&p=${Math.floor(Math.random() * 9999999)}`);
 			}
 		}
@@ -5763,18 +5763,17 @@ const m_Twitch = (() => {
 			login: _sCodeChannel,
 			playerType: bNoAds ? 'picture-by-picture' : 'site',
 			disableHTTPS: bWithoutHttps
-		}, true, false, true, `токен трансляции ${+bNoAds}`).then(oResult => {
+		}, true, false, true, `broadcast token ${+bNoAds}`).then(oResult => {
 			const sToken = chain(oResult.data, 'streamPlaybackAccessToken', 'value');
 			const sSignature = chain(oResult.data, 'streamPlaybackAccessToken', 'signature');
-			m_Debug.saveTokenBroadcast(`IdDevice=${_sIdDevice} ТокенЗрителя=${Boolean(_sTokenViewer)}\n${sToken}`, bNoAds);
+			m_Debug.saveTokenBroadcast(`IdDevice=${_sIdDevice} ViewerToken=${Boolean(_sTokenViewer)}\n${sToken}`, bNoAds);
 			if (!IsNonEmptyString(sToken) || !IsNonEmptyString(sSignature)) {
 				if (oResult.errors) {
-					throw 'Сервер не смог выполнить операцию';
+					throw 'The server could not perform the operation';
 				}
 				m_Debug.FinishWorkAndShowMessage('J0203');
 			}
 			const oToken = JSON.parse(sToken);
-			console.log(`[Alt Player] drops: playback token ${bNoAds ? 'picture-by-picture' : 'site'}: user_id=${oToken.user_id} viewer=${_sIdViewer} authorization=${JSON.stringify(oToken.authorization)} device_id=${oToken.device_id}`);
 			Check(oToken.channel === _sCodeChannel);
 			if (oToken.ci_gb) {
 				m_Debug.FinishWorkAndShowMessage('J0217');
@@ -5815,7 +5814,7 @@ const m_Twitch = (() => {
 			}
 			asCodecs.push('h264');
 			getSupportedCodecs._sCodecs = asCodecs.join(',');
-			m_Log.Notice(`[Twitch] Поддерживаемые кодеки: ${getSupportedCodecs._sCodecs}`);
+			m_Log.Notice(`[Twitch] Supported codecs: ${getSupportedCodecs._sCodecs}`);
 		}
 		return getSupportedCodecs._sCodecs;
 	}
@@ -5833,7 +5832,7 @@ const m_Twitch = (() => {
 				Check(IsObject(obj) && IsNonEmptyString(obj.id) && IsNonEmptyString(obj.login) && IsNonEmptyString(obj.authToken));
 				return obj;
 			} catch (_) {}
-			m_Log.Warn(`[Twitch] Не удалось разобрать печеньку авторизации: ${sCookie}`);
+			m_Log.Warn(`[Twitch] Failed to parse the auth cookie: ${sCookie}`);
 		}
 		return {
 			id: '',
@@ -5849,7 +5848,7 @@ const m_Twitch = (() => {
 				Check(IsNonEmptyString(obj.sToken) && Number.isSafeInteger(obj.nExpiresAfter));
 				return [ obj.sToken, obj.nExpiresAfter ];
 			} catch (_) {
-				m_Log.Warn(`[Twitch] Не удалось разобрать печеньку токена GQL: ${sCookie}`);
+				m_Log.Warn(`[Twitch] Failed to parse the GQL token cookie: ${sCookie}`);
 			}
 		}
 		return [ '', 0 ];
@@ -5895,7 +5894,7 @@ const m_Twitch = (() => {
 				parseCookie(1, oCookie);
 			}
 			if (_sIdDevice === '') {
-				m_Log.Warn('[Twitch] Не найден идентификатор устройства');
+				m_Log.Warn('[Twitch] Device identifier not found');
 				_sIdDevice = getUniqueIdentifierDevice();
 			}
 			chrome.cookies.onChanged.addListener(AddHandlerExceptions(({removed, cause, cookie}) => {
@@ -5937,9 +5936,9 @@ const m_Twitch = (() => {
 			}`, {
 			login: _sCodeChannel,
 			skip: _sCodeChannel === _sCodeViewer
-		}, true, false, true, 'метаданные канала').then(oResult => {
+		}, true, false, true, 'channel metadata').then(oResult => {
 			if (!oResult.data) {
-				throw 'В ответе сервера нет метаданных';
+				throw 'No metadata in the server response';
 			}
 			const oUser = oResult.data.user;
 			if (!oUser) {
@@ -5970,7 +5969,7 @@ const m_Twitch = (() => {
 			});
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось получить метаданные канала. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to get channel metadata. ${vReason}`);
 				m_Event.PostEvent('twitch-receivedmetadatachannel', {
 					sName: _sCodeChannel,
 					sAvatar: 'player.svg#svg-missingavatar',
@@ -5989,7 +5988,7 @@ const m_Twitch = (() => {
 	}
 	function UpdateMetadataBroadcast(oCancelPromise, nVia) {
 		Check(_sIdChannel);
-		m_Log.Info(`[Twitch] Загрузка метаданных трансляции начнется через ${m_Log.F0(nVia)}мс`);
+		m_Log.Info(`[Twitch] Broadcast metadata loading starts in ${m_Log.F0(nVia)}ms`);
 		Wait(oCancelPromise, nVia).then(() => {
 			return sendRequestGql(oCancelPromise, `query($id: ID!, $all: Boolean!) {
 					user(id: $id) {
@@ -6016,14 +6015,14 @@ const m_Twitch = (() => {
 				}`, {
 				id: _sIdChannel,
 				all: _sIdBroadcast === ''
-			}, false, false, true, 'метаданные трансляции');
+			}, false, false, true, 'broadcast metadata');
 		}).then(oResult => {
 			const oUser = chain(oResult.data, 'user');
 			const sCodeChannel = chain(oUser, 'login');
 			_sIdGame = String(chain(oUser, 'broadcastSettings', 'game', 'id') || '');
 			_sNameGame = String(chain(oUser, 'broadcastSettings', 'game', 'name') || '');
 			if (sCodeChannel !== _sCodeChannel && IsNonEmptyString(sCodeChannel)) {
-				m_Log.Warn(`[Twitch] Новый код канала ${sCodeChannel}`);
+				m_Log.Warn(`[Twitch] New channel code ${sCodeChannel}`);
 				location.replace(`?channel=${encodeURIComponent(sCodeChannel)}${g_sSplitPane ? `&split=${g_sSplitPane}` : ''}`);
 				return;
 			}
@@ -6032,7 +6031,7 @@ const m_Twitch = (() => {
 			};
 			const sIdBroadcast = chain(oUser, 'stream', 'id');
 			if (_sIdBroadcast === '' && IsNonEmptyString(sIdBroadcast)) {
-				m_Log.Notice(`[Twitch] Идентификатор трансляции ${sIdBroadcast}`);
+				m_Log.Notice(`[Twitch] Broadcast id ${sIdBroadcast}`);
 				_sIdBroadcast = sIdBroadcast;
 				beginWatchingInView();
 				const sIdRecords = chain(oUser, 'stream', 'archiveVideo', 'id');
@@ -6056,10 +6055,10 @@ const m_Twitch = (() => {
 			UpdateMetadataBroadcast(oCancelPromise, INTERVAL_UPDATE_METADATA_BROADCAST);
 		}).catch(AddHandlerExceptions(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось загрузить метаданные трансляции. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to load broadcast metadata. ${vReason}`);
 				UpdateMetadataBroadcast(oCancelPromise, INTERVAL_UPDATE_METADATA_BROADCAST / 2);
 			} else if (vReason === CancelPromise.REASON) {
-				m_Log.Info('[Twitch] Отменено обновление метаданных трансляции');
+				m_Log.Info('[Twitch] Broadcast metadata update cancelled');
 			} else {
 				throw vReason;
 			}
@@ -6076,7 +6075,7 @@ const m_Twitch = (() => {
 			_sIdBroadcast = '';
 		}
 		if (_oCancelUpdateMetadata) {
-			m_Log.Info(`[Twitch] Отменяю цепочку обновления метаданных трансляции ТрансляцияЗавершена=${bBroadcastFinished}`);
+			m_Log.Info(`[Twitch] Cancelling broadcast metadata update chain BroadcastFinished=${bBroadcastFinished}`);
 			_oCancelUpdateMetadata.Cancel();
 			_oCancelUpdateMetadata = null;
 		}
@@ -6084,7 +6083,7 @@ const m_Twitch = (() => {
 	}
 	function beginWatchingInView() {
 		if (_sIdViewer !== '') {
-			m_Log.Info('[Twitch] Начинаю слежение за просмотром');
+			m_Log.Info('[Twitch] Starting watch tracking');
 			Check(_nTimerWatchingInView === 0);
 			_nTimerWatchingInView = setInterval(sendDataWatchingInView, INTERVAL_WATCHING_IN_VIEW);
 			sendDataWatchingInView();
@@ -6092,34 +6091,10 @@ const m_Twitch = (() => {
 	}
 	function finishWatchingInView() {
 		if (_nTimerWatchingInView !== 0) {
-			m_Log.Info('[Twitch] Завершаю слежение за просмотром');
+			m_Log.Info('[Twitch] Finishing watch tracking');
 			clearInterval(_nTimerWatchingInView);
 			_nTimerWatchingInView = 0;
 		}
-	}
-	function logDropSession() {
-		// Diagnostics: what Twitch thinks the current drop session is.
-		sendRequestGql(null, `query($channelID: ID!) {
-				currentUser {
-					dropCurrentSession(channelID: $channelID) {
-						channel {
-							id
-						}
-						game {
-							displayName
-						}
-						currentMinutesWatched
-						requiredMinutesWatched
-						dropID
-					}
-				}
-			}`, {
-			channelID: _sIdChannel
-		}, true, false, false, 'drops session').then(oResult => {
-			console.log('[Alt Player] drops: current session', JSON.stringify(chain(oResult.data, 'currentUser', 'dropCurrentSession')), oResult.errors ? JSON.stringify(oResult.errors) : '');
-		}, vReason => {
-			console.warn('[Alt Player] drops: current session query failed', vReason);
-		});
 	}
 	const sendDataWatchingInView = AddHandlerExceptions(() => {
 		Check(_sIdBroadcast && _sIdChannel && _playSessionId && _sIdViewer);
@@ -6151,16 +6126,13 @@ const m_Twitch = (() => {
 					} : {})
 				} ])
 			}
-		}, false, false, true, 'слежение за просмотром', INTERVAL_WATCHING_IN_VIEW / 2).then(oResult => {
-			const nStatus = chain(oResult.data, 'sendSpadeEvents', 'statusCode');
-			console.log(`[Alt Player] drops: minute-watched sent, status ${nStatus}`, oResult.errors || '');
-			if (nStatus !== 204) {
-				throw 'Сервер вернул неизвестный код';
+		}, false, false, true, 'watch tracking', INTERVAL_WATCHING_IN_VIEW / 2).then(oResult => {
+			if (chain(oResult.data, 'sendSpadeEvents', 'statusCode') !== 204) {
+				throw 'The server returned an unknown code';
 			}
-			logDropSession();
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
-				m_Log.Warn(`[Twitch] Не удалось отправить данные слежения за просмотром. ${vReason}`);
+				m_Log.Warn(`[Twitch] Failed to send watch tracking data. ${vReason}`);
 			} else {
 				m_Debug.CaughtException(vReason);
 			}
@@ -6168,12 +6140,12 @@ const m_Twitch = (() => {
 	});
 	function GetUrlRecordsForCurrentPosition() {
 		if (_sUrlRecords === '') {
-			m_Log.Warn('[Twitch] Адрес записи не известен');
+			m_Log.Warn('[Twitch] Recording address unknown');
 			return '';
 		}
 		const nPosition = m_Player.GetPositionPlaybackBroadcast(false);
 		if (nPosition === -1) {
-			m_Log.Info('[Twitch] Адрес записи создан без позиции воспроизведения');
+			m_Log.Info('[Twitch] Recording address created without playback position');
 			return _sUrlRecords;
 		}
 		return `${_sUrlRecords}?t=${Math.floor(nPosition / 60 / 60)}h${Math.floor(nPosition / 60 % 60)}m${Math.floor(nPosition % 60)}s`;
@@ -6181,10 +6153,10 @@ const m_Twitch = (() => {
 	function CreateClip() {
 		const nPosition = m_Player.GetPositionPlaybackBroadcast(true);
 		if (_sIdBroadcast === '' || nPosition <= 0) {
-			m_Log.Warn(`[Twitch] Недостаточно данных для создания клипа ИдТрансляции=${_sIdBroadcast} Позиция=${nPosition}`);
+			m_Log.Warn(`[Twitch] Not enough data to create a clip BroadcastId=${_sIdBroadcast} Position=${nPosition}`);
 			m_Notification.ShowRear();
 		} else {
-			m_Log.Notice(`[Twitch] Создаю клип ИдТрансляции=${_sIdBroadcast} Позиция=${nPosition} ИдЗрителя=${_sIdViewer}`);
+			m_Log.Notice(`[Twitch] Creating clip BroadcastId=${_sIdBroadcast} Position=${nPosition} ViewerId=${_sIdViewer}`);
 			m_Notification.Show('svg-cut', false);
 			OpenUrlInNewTab(`https://clips.twitch.tv/create?${new URLSearchParams({
 				broadcastID: _sIdBroadcast,
@@ -6386,8 +6358,7 @@ const m_Followed = (() => {
 			if (typeof vReason != 'string') {
 				m_Debug.CaughtException(vReason);
 			}
-			m_Log.Warn(`[Twitch] Не удалось загрузить отслеживаемые каналы. ${vReason}`);
-			console.warn('[Alt Player] followed channels failed:', vReason);
+			m_Log.Warn(`[Twitch] Failed to load followed channels. ${vReason}`);
 			if (!_aoChannels) {
 				_sError = vReason;
 			}
@@ -6442,14 +6413,14 @@ const m_Followed = (() => {
 function FinishWork(bFast) {
 	try {
 		g_bWorkFinished = true;
-		m_Log.Notice('[Запускалка] Завершаю работу');
+		m_Log.Notice('[Launcher] Finishing work');
 		window.stop();
 		if (!bFast) {
 			m_Converter.Stop();
 			m_Player.Stop();
 			m_Trash.Burn();
 		}
-		m_Log.Notice('[Запускалка] Работа завершена');
+		m_Log.Notice('[Launcher] Work finished');
 	} catch (_) {}
 }
 
@@ -6467,7 +6438,7 @@ AddHandlerExceptions(() => {
 		});
 		chrome.runtime.onMessage.addListener(AddHandlerExceptions((oMessage, _, fnReply) => {
 			if (oMessage.sRequest === 'ThisChannelAlreadyOpen') {
-				m_Log.Warn(`[Запускалка] В другой вкладке открыт канал ${oMessage.sChannel}`);
+				m_Log.Warn(`[Launcher] Channel is open in another tab ${oMessage.sChannel}`);
 				if (oMessage.sChannel === sChannel) {
 					fnReply(true);
 				}
@@ -6475,12 +6446,12 @@ AddHandlerExceptions(() => {
 		}));
 	}
 	function HandleUnloadPage(oEvent) {
-		m_Log.Notice(`[Запускалка] window.on${oEvent.type}`);
+		m_Log.Notice(`[Launcher] window.on${oEvent.type}`);
 		FinishWork(true);
 	}
 	function BeginWork() {
 		Check(!g_bWorkFinished);
-		m_Log.Info(`[Запускалка] Начало работы ${performance.now().toFixed()}мс`);
+		m_Log.Info(`[Launcher] Start of work ${performance.now().toFixed()}ms`);
 		window.addEventListener('beforeunload', HandleUnloadPage);
 		m_Control.Start();
 		if (m_Player.Start()) {
