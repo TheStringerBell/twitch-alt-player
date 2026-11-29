@@ -47,14 +47,20 @@ const ourOrigin = chrome.runtime.getURL('');
 
 //! Removes HTTP response headers that prevent the document from loading into <iframe>.
 chrome.webRequest.onHeadersReceived.addListener(response => {
-	if (response.frameId <= 0 || response.parentFrameId !== 0) {
+	if (response.frameId <= 0) {
 		return;
 	}
-	// Only for frames inside our own player page. Otherwise any website could embed these
-	// logged-in Twitch pages (clickjacking, and reading the followed list).
-	const ancestor = Array.isArray(response.frameAncestors) && response.frameAncestors.length ? response.frameAncestors[response.frameAncestors.length - 1].url : response.documentUrl || response.initiator || response.originUrl;
-	if (!ancestor || !ancestor.startsWith(ourOrigin)) {
-		return;
+	// Only for frames inside our own pages (player, or a player pane of split view). Otherwise any
+	// website could embed these logged-in Twitch pages (clickjacking, and reading the followed list).
+	if (Array.isArray(response.frameAncestors) && response.frameAncestors.length) {
+		if (!response.frameAncestors.every(({url}) => typeof url == 'string' && url.startsWith(ourOrigin))) {
+			return;
+		}
+	} else {
+		const parent = response.documentUrl || response.initiator || response.originUrl;
+		if (response.parentFrameId !== 0 || !parent || !parent.startsWith(ourOrigin)) {
+			return;
+		}
 	}
 	return {
 		responseHeaders: response.responseHeaders.filter(({name, value}) => {

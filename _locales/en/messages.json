@@ -1424,5 +1424,17 @@
 	"F0737":
 	{
 		"message": "Could not load followed channels. Try again later."
+	},
+	"A0738":
+	{
+		"message": "Watch side by side with the current stream (split view)"
+	},
+	"F0739":
+	{
+		"message": "Exit split view"
+	},
+	"A0740":
+	{
+		"message": "Close split view and keep watching this stream"
 	}
 }

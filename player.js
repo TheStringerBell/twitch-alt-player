@@ -45,6 +45,21 @@ const SUBSCRIPTION_NOTIFY = 3;
 const CODE_RESPONSE = 'Сервер вернул код ';
 
 let g_nExactTime = NaN;
+// Fork: 'left' or 'right' when this player runs as a pane of our split.html, otherwise ''.
+const g_sSplitPane = (() => {
+	try {
+		const sPane = new URLSearchParams(location.search.slice(1)).get('split');
+		if ((sPane === 'left' || sPane === 'right') && window.top !== window && window.parent === window.top && window.parent.location.href.startsWith(chrome.runtime.getURL('split.html'))) {
+			return sPane;
+		}
+	} catch (_) {}
+	return '';
+})();
+function postToSplit(oMessage) {
+	if (g_sSplitPane) {
+		window.parent.postMessage(Object.assign({}, oMessage), location.origin);
+	}
+}
 
 if (!navigator.clipboard) {
 	navigator.clipboard = {};
@@ -3318,6 +3333,12 @@ const m_Chat = (() => {
 		}
 	}
 	function ToggleStatePanel() {
+		if (g_sSplitPane) {
+			postToSplit({
+				tw5split: 'chat'
+			});
+			return;
+		}
 		const bFullscreenMode = m_FullscreenMode.Enabled();
 		switch (m_Settings.Get('nStateChat')) {
 		  case CHAT_UNLOADED:
@@ -3434,6 +3455,9 @@ const m_Chat = (() => {
 	}
 	HandleChangeFullscreenMode.nStateInRegularMode = -1;
 	function HandleChangeFullscreenMode(bEnabled) {
+		if (g_sSplitPane) {
+			return;
+		}
 		if (bEnabled) {
 			if (HandleChangeFullscreenMode.nStateInRegularMode === -1) {
 				HandleChangeFullscreenMode.nStateInRegularMode = m_Settings.Get('nStateChat');
@@ -3454,8 +3478,11 @@ const m_Chat = (() => {
 		}
 	}
 	function Restore() {
-		// Fork: always open the chat panel when a stream is opened.
-		if (m_Settings.Get('nStateChat') !== CHAT_PANEL) {
+		if (g_sSplitPane) {
+			// Split view has one shared chat column outside the panes.
+			m_Settings.Change('nStateChat', CHAT_UNLOADED, true);
+		} else if (m_Settings.Get('nStateChat') !== CHAT_PANEL) {
+			// Fork: always open the chat panel when a stream is opened.
 			m_Settings.Change('nStateChat', CHAT_PANEL);
 		}
 		ApplyStatePanel();
@@ -5409,11 +5436,11 @@ const m_Twitch = (() => {
 	function GetUrlChannel(bNotRedirect) {
 		return bNotRedirect ? `https://www.twitch.tv/${encodeURIComponent(_sCodeChannel)}?${URL_NOT_REDIRECT}` : `https://www.twitch.tv/${encodeURIComponent(_sCodeChannel)}`;
 	}
-	function GetUrlPanelChat() {
+	function GetUrlPanelChat(sCodeChannel = _sCodeChannel) {
 		if (m_Settings.Get('bFullFeaturedChat')) {
-			return `https://www.twitch.tv/popout/${encodeURIComponent(_sCodeChannel)}/chat?no-mobile-redirect=true&popout=`;
+			return `https://www.twitch.tv/popout/${encodeURIComponent(sCodeChannel)}/chat?no-mobile-redirect=true&popout=`;
 		}
-		return `https://www.twitch.tv/embed/${encodeURIComponent(_sCodeChannel)}/chat?${m_Settings.Get('bDimChat') ? 'darkpopout&' : ''}parent=localhost`;
+		return `https://www.twitch.tv/embed/${encodeURIComponent(sCodeChannel)}/chat?${m_Settings.Get('bDimChat') ? 'darkpopout&' : ''}parent=localhost`;
 	}
 	function GetUrlRecords(sIdRecords) {
 		Check(IsNonEmptyString(sIdRecords));
@@ -5990,7 +6017,7 @@ const m_Twitch = (() => {
 			const sCodeChannel = chain(oUser, 'login');
 			if (sCodeChannel !== _sCodeChannel && IsNonEmptyString(sCodeChannel)) {
 				m_Log.Warn(`[Twitch] Новый код канала ${sCodeChannel}`);
-				location.replace(`?channel=${encodeURIComponent(sCodeChannel)}`);
+				location.replace(`?channel=${encodeURIComponent(sCodeChannel)}${g_sSplitPane ? `&split=${g_sSplitPane}` : ''}`);
 				return;
 			}
 			const oMetadata = {
@@ -6198,6 +6225,7 @@ const m_Twitch = (() => {
 		isAdSegment,
 		getFollowedLive,
 		getCodeChannel,
+		GetUrlPanelChat,
 		sendDataWatchingInAds,
 		GetAbsoluteUrlListVariants,
 		GetAbsoluteUrlListSegments,
@@ -6249,9 +6277,11 @@ const m_Followed = (() => {
 		const sCurrent = m_Twitch.getCodeChannel();
 		const elFragment = document.createDocumentFragment();
 		for (const {sCode, sName, sAvatar, sTitle, sCategory, cViewers} of aoChannels) {
+			const elRow = document.createElement('div');
+			elRow.className = 'followed-row';
 			const elItem = document.createElement('a');
 			elItem.className = sCode === sCurrent ? 'followed-item followed-current' : 'followed-item';
-			elItem.href = GetUrlOurPlayer(sCode);
+			elItem.href = GetUrlOurPlayer(sCode) + (g_sSplitPane ? `&split=${g_sSplitPane}` : '');
 			elItem.title = sCategory ? `${sTitle}\n${sCategory}` : sTitle;
 			const elAvatar = document.createElement('img');
 			elAvatar.className = 'followed-avatar';
@@ -6270,7 +6300,15 @@ const m_Followed = (() => {
 			elViewers.className = 'followed-viewers';
 			elViewers.textContent = m_i18n.FormatNum(cViewers);
 			elItem.append(elAvatar, elInfo, elViewers);
-			elFragment.appendChild(elItem);
+			elRow.appendChild(elItem);
+			if (!g_sSplitPane && sCode !== sCurrent && sCurrent) {
+				const elSplit = document.createElement('a');
+				elSplit.className = 'followed-split';
+				elSplit.href = GetUrlSplit(sCurrent, sCode);
+				elSplit.title = Text('A0738');
+				elRow.appendChild(elSplit);
+			}
+			elFragment.appendChild(elRow);
 		}
 		elList.appendChild(elFragment);
 		elList.scrollTop = nScroll;
@@ -6324,6 +6362,21 @@ const m_Followed = (() => {
 			load();
 		}
 	}
+	function GetUrlSplit(sLeft, sRight) {
+		return `${chrome.runtime.getURL('split.html')}?left=${encodeURIComponent(sLeft)}&right=${encodeURIComponent(sRight)}`;
+	}
+	if (g_sSplitPane) {
+		const elExit = document.createElement('a');
+		elExit.className = 'followed-exitsplit';
+		elExit.target = '_top';
+		elExit.textContent = Text('F0739');
+		elExit.title = Text('A0740');
+		elExit.href = GetUrlOurPlayer((new URLSearchParams(location.search.slice(1)).get('channel') || '').toLowerCase());
+		NodeById('followed').insertBefore(elExit, NodeById('followed-list'));
+		m_Event.AddHandler('twitch-receivedmetadatachannel', () => {
+			elExit.href = GetUrlOurPlayer(m_Twitch.getCodeChannel());
+		});
+	}
 	m_Event.AddHandler('wnd-opened-followed', () => {
 		show();
 		loadIfStale();
@@ -6331,13 +6384,13 @@ const m_Followed = (() => {
 	NodeById('togglefollowed').addEventListener('mouseenter', AddHandlerExceptions(loadIfStale));
 	let bPrefetchScheduled = false;
 	m_Event.AddHandler('twitch-receivedmetadatachannel', () => {
-		if (!bPrefetchScheduled) {
+		if (!bPrefetchScheduled && g_sSplitPane !== 'right') {
 			bPrefetchScheduled = true;
 			setTimeout(AddHandlerExceptions(loadIfStale), PREFETCH_AFTER_START);
 		}
 	});
 	m_Event.AddHandler('control-leftclick', oEvent => {
-		if (oEvent.target.classList.contains('followed-item')) {
+		if (oEvent.target.classList.contains('followed-item') || oEvent.target.classList.contains('followed-split') || oEvent.target.classList.contains('followed-exitsplit')) {
 			m_Window.doClose(false);
 		}
 	});
@@ -6395,7 +6448,7 @@ AddHandlerExceptions(() => {
 		}
 		m_Stats.Start();
 	}
-	if (window.top !== window) {
+	if (window.top !== window && !g_sSplitPane) {
 		return;
 	}
 	if (!navigator.userAgent.includes('Firefox/')) {
@@ -6403,5 +6456,18 @@ AddHandlerExceptions(() => {
 	}
 	const sChannel = (new URLSearchParams(location.search.slice(1)).get('channel') || 'channel').toLowerCase();
 	ThisChannelAlreadyOpen(sChannel);
-	Promise.all([ checkPermissionsExtension(), m_Settings.Restore(), getCurrentTab() ]).then(() => m_Twitch.launch(sChannel)).then(BeginWork).catch(m_Debug.CaughtException);
+	Promise.all([ checkPermissionsExtension(), m_Settings.Restore(), getCurrentTab() ]).then(() => {
+		if (g_sSplitPane) {
+			if (g_sSplitPane === 'right') {
+				// Two streams with sound at once is a mess; the right pane starts muted (not saved).
+				m_Settings.Change('bMute', true, true);
+			}
+			postToSplit({
+				tw5split: 'hello',
+				channel: sChannel,
+				chatUrl: m_Twitch.GetUrlPanelChat(sChannel)
+			});
+		}
+		return m_Twitch.launch(sChannel);
+	}).then(BeginWork).catch(m_Debug.CaughtException);
 })();
