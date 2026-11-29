@@ -14,9 +14,9 @@
       "strict_min_version": "142.0"
     }
   },
-  "name": "Twitch Alt Player (fMP4 fork)",
+  "name": "Alt Player for Twitch",
   "short_name": "Alt Player",
-  "version": "2026.11.29.5",
+  "version": "2026.11.29.6",
   "description": "__MSG_M0001__",
   "icons": {
     "128": "manifest.svg"

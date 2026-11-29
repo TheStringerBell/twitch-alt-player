@@ -3076,7 +3076,7 @@ const m_Control = (() => {
 	}
 	function ShowMetadataChannel(oMetadata) {
 		if (oMetadata.sName !== void 0) {
-			ChangeHeaderDocument(`${oMetadata.sName} - Alternate Player for Twitch.tv`);
+			ChangeHeaderDocument(`${oMetadata.sName} - Alt Player for Twitch`);
 			NodeById('chan-theName').textContent = oMetadata.sName;
 		}
 		if (oMetadata.sAvatar !== void 0) {

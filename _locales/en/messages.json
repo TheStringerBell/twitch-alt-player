@@ -15,7 +15,7 @@
 	},
 	"J0101":
 	{
-		"message": "\n\nClick to open this channel on the Twitch.tv website:\n• To watch this broadcast or video in standard player.\n• To read the full description of the channel.\n• To perform other actions that are not available in the Alternate Player."
+		"message": "\n\nClick to open this channel on the Twitch.tv website:\n• To watch this broadcast or video in standard player.\n• To read the full description of the channel.\n• To perform other actions that are not available in the Alt Player."
 	},
 	"J0102":
 	{
@@ -111,7 +111,7 @@
 	},
 	"J0133":
 	{
-		"message": "Twitch Alt Player (fMP4 fork) extension settings.json"
+		"message": "Alt Player for Twitch extension settings.json"
 	},
 	"J0136":
 	{
@@ -187,7 +187,7 @@
 	},
 	"J0201":
 	{
-		"message": "Your browser is unable to play the video or audio. If this shit happens on all Twitch.tv channels, then your browser does not support H.264 or AAC. In this case, please remove the “Twitch Alt Player (fMP4 fork)” extension from your browser."
+		"message": "Your browser is unable to play the video or audio. If this shit happens on all Twitch.tv channels, then your browser does not support H.264 or AAC. In this case, please remove the “Alt Player for Twitch” extension from your browser."
 	},
 	"J0203":
 	{
@@ -195,7 +195,7 @@
 	},
 	"J0204":
 	{
-		"message": "This version of the “Twitch Alt Player (fMP4 fork)” extension does not work in your browser. Please remove the extension from your browser and install the correct version."
+		"message": "This version of the “Alt Player for Twitch” extension does not work in your browser. Please remove the extension from your browser and install the correct version."
 	},
 	"J0206":
 	{
@@ -216,7 +216,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -227,7 +227,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			},
 			"ADDRESS":
 			{
@@ -250,7 +250,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -261,7 +261,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -272,7 +272,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -383,7 +383,7 @@
 	},
 	"A0529":
 	{
-		"message": "Found a bug in the Twitch Alt Player (fMP4 fork) extension? Have any ideas on how to improve it? Send a message to the extension developer."
+		"message": "Found a bug in the Alt Player for Twitch extension? Have any ideas on how to improve it? Send a message to the extension developer."
 	},
 	"F0530":
 	{
@@ -392,7 +392,7 @@
 	},
 	"A0531":
 	{
-		"message": "If you liked the Twitch Alt Player (fMP4 fork) extension, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development."
+		"message": "If you liked the Alt Player for Twitch extension, then you can thank the developer by donating him some money. Donation will also serve as a great motivation to continue the extension development."
 	},
 	"A0532":
 	{
@@ -912,7 +912,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -944,7 +944,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -955,7 +955,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -974,7 +974,7 @@
 		{
 			"SUBJECT":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -1002,7 +1002,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			}
 		}
 	},
@@ -1060,7 +1060,7 @@
 		{
 			"FULL_EXTENSION_NAME":
 			{
-				"content": "Twitch Alt Player (fMP4 fork)"
+				"content": "Alt Player for Twitch"
 			},
 			"EXTENSION_AUTHOR":
 			{
@@ -1128,7 +1128,7 @@
 	},
 	"J1035":
 	{
-		"message": "The “Twitch Alt Player (fMP4 fork)” extension is available for the Microsoft Edge browser",
+		"message": "The “Alt Player for Twitch” extension is available for the Microsoft Edge browser",
 		"description": "Заголовок новости."
 	},
 	"F1037":
@@ -1158,7 +1158,7 @@
 	},
 	"F1042":
 	{
-		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Twitch Alt Player (fMP4 fork)</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the new address.</p>",
+		"message": "<p>Some time ago, Google removed the extension from its Web Store, because the owners of the Twitch.tv website did not like the name of the extension. Therefore, I decided to change the name of the extension from <cite>Twitch 5</cite> to <cite>Alt Player for Twitch</cite>. Nothing else was changed. The extension is still being developed by the <cite>Alexander Choporov (CoolCmd)</cite>. The extension is available in the Google Web Store at the new address.</p>",
 		"description": "Новость."
 	},
 	"F1043":
@@ -1223,7 +1223,7 @@
 	},
 	"F1064":
 	{
-		"message": "<p>Added <a href='https://help.twitch.tv/s/article/viewer-channel-point-guide' target='_blank' rel='noopener noreferrer'>Channel Points</a> support. You must be logged in on the Twitch.tv website to earn them. Check your login status by clicking the channel icon in the upper right corner of Alternate Player.</p>",
+		"message": "<p>Added <a href='https://help.twitch.tv/s/article/viewer-channel-point-guide' target='_blank' rel='noopener noreferrer'>Channel Points</a> support. You must be logged in on the Twitch.tv website to earn them. Check your login status by clicking the channel icon in the upper right corner of Alt Player.</p>",
 		"description": "Новость."
 	},
 	"F1065":
@@ -1305,7 +1305,7 @@
 	},
 	"F1502":
 	{
-		"message": "<p>To open the Twitch player or category on the Twitch.tv website, click the broadcast or category title at the top of the Alternate Player. Other links can be found in the player menu and in the channel information window.</p>"
+		"message": "<p>To open the Twitch player or category on the Twitch.tv website, click the broadcast or category title at the top of the Alt Player. Other links can be found in the player menu and in the channel information window.</p>"
 	},
 	"F1503":
 	{
@@ -1334,7 +1334,7 @@
 	},
 	"F1510":
 	{
-		"message": "<p>If you have problems with the Twitch Alt Player (fMP4 fork) extension, click “Contact the extension developer” in the player menu.</p>",
+		"message": "<p>If you have problems with the Alt Player for Twitch extension, click “Contact the extension developer” in the player menu.</p>",
 		"description": "Часть справки. Копия F0528."
 	},
 	"F1511":
@@ -1358,7 +1358,7 @@
 	},
 	"F1516":
 	{
-		"message": "<p>To track your followed channels and quickly switch between them, you can install the appropriate extension from your browser's store. Currently, Alternate Player does not yet have a list of followed channels.</p>"
+		"message": "<p>To see which of your followed channels are live and switch between them, click the heart button at the top of the player. Next to each channel there is also a button to watch it side by side with the current stream.</p>"
 	},
 	"F1517":
 	{
@@ -1376,7 +1376,7 @@
 	},
 	"F1572":
 	{
-		"message": "<p>Due to browser limitations, only BetterTTV and FrankerFaceZ browser extensions can work in chat. The Twitch Alt Player (fMP4 fork) extension during its installation required your permission to <b>read</b> the list of installed extensions. This is necessary in order to load into the chat only those extensions that you have installed and enabled in your browser.</p>",
+		"message": "<p>Due to browser limitations, only BetterTTV and FrankerFaceZ browser extensions can work in chat. The Alt Player for Twitch extension during its installation required your permission to <b>read</b> the list of installed extensions. This is necessary in order to load into the chat only those extensions that you have installed and enabled in your browser.</p>",
 		"description": "Часть справки для Chrome. Копия description_xx.txt."
 	},
 	"F1573":
