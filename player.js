@@ -6387,6 +6387,59 @@ const m_Followed = (() => {
 			elExit.href = GetUrlOurPlayer(m_Twitch.getCodeChannel());
 		});
 	}
+	// Box at the top of the popup: open or split any channel by name or twitch.tv link.
+	function parseChannel(sText) {
+		let sCode = sText.trim();
+		const oMatch = /(?:^|\/\/|\b)(?:www\.|m\.)?twitch\.tv\/(?:popout\/)?([^/?#\s]+)/i.exec(sCode);
+		if (oMatch) {
+			sCode = oMatch[1];
+		}
+		sCode = sCode.replace(/^@/, '').toLowerCase();
+		return /^[a-z0-9_]{1,25}$/.test(sCode) ? sCode : '';
+	}
+	function goToChannel(bSplit) {
+		const elInput = NodeById('followed-input');
+		const sCode = parseChannel(elInput.value);
+		const sCurrent = m_Twitch.getCodeChannel();
+		if (!sCode || bSplit && (!sCurrent || sCode === sCurrent)) {
+			elInput.classList.add('followed-input-invalid');
+			elInput.focus();
+			return;
+		}
+		m_Window.doClose(false);
+		if (bSplit) {
+			location.href = GetUrlSplit(sCurrent, sCode);
+		} else {
+			location.href = GetUrlOurPlayer(sCode) + (g_sSplitPane ? `&split=${g_sSplitPane}` : '');
+		}
+	}
+	{
+		const elInput = NodeById('followed-input');
+		elInput.placeholder = Text('F0741');
+		NodeById('followed-open').textContent = Text('F0742');
+		NodeById('followed-open').title = Text(g_sSplitPane ? 'A0745' : 'A0743');
+		const elSplitGo = NodeById('followed-splitgo');
+		elSplitGo.title = Text('A0744');
+		elSplitGo.hidden = !!g_sSplitPane;
+		NodeById('followed-search').addEventListener('submit', oEvent => oEvent.preventDefault());
+		NodeById('followed-open').addEventListener('click', AddHandlerExceptions(() => goToChannel(false)));
+		elSplitGo.addEventListener('click', AddHandlerExceptions(() => goToChannel(true)));
+		const stopKeys = AddHandlerExceptions(oEvent => {
+			// Keep the player's keyboard shortcuts (space, F, M...) out of the text box, except Esc.
+			if (oEvent.keyCode === 27) {
+				return;
+			}
+			oEvent.stopPropagation();
+			if (oEvent.keyCode === 13 && oEvent.type === 'keydown') {
+				oEvent.preventDefault();
+				// Enter: split view from the normal player, switch this pane inside split view.
+				goToChannel(!g_sSplitPane);
+			}
+		});
+		elInput.addEventListener('keydown', stopKeys);
+		elInput.addEventListener('keyup', stopKeys);
+		elInput.addEventListener('input', () => elInput.classList.remove('followed-input-invalid'));
+	}
 	m_Event.AddHandler('wnd-opened-followed', () => {
 		show();
 		loadIfStale();
