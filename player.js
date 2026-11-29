@@ -5431,6 +5431,8 @@ const m_Twitch = (() => {
 	let _sTokenGql = '';
 	let _nTokenGqlExpiresAfter = 0;
 	let _playSessionId = '';
+	let _sIdGame = '';
+	let _sNameGame = '';
 	let _oCancelUpdateMetadata = null;
 	let _nTimerWatchingInView = 0;
 	function GetUrlChannel(bNotRedirect) {
@@ -5772,6 +5774,7 @@ const m_Twitch = (() => {
 				m_Debug.FinishWorkAndShowMessage('J0203');
 			}
 			const oToken = JSON.parse(sToken);
+			console.log(`[Alt Player] drops: playback token ${bNoAds ? 'picture-by-picture' : 'site'}: user_id=${oToken.user_id} viewer=${_sIdViewer} authorization=${JSON.stringify(oToken.authorization)} device_id=${oToken.device_id}`);
 			Check(oToken.channel === _sCodeChannel);
 			if (oToken.ci_gb) {
 				m_Debug.FinishWorkAndShowMessage('J0217');
@@ -5992,6 +5995,8 @@ const m_Twitch = (() => {
 					user(id: $id) {
 						broadcastSettings {
 							game {
+								id
+								name
 								displayName
 								slug
 							}
@@ -6015,6 +6020,8 @@ const m_Twitch = (() => {
 		}).then(oResult => {
 			const oUser = chain(oResult.data, 'user');
 			const sCodeChannel = chain(oUser, 'login');
+			_sIdGame = String(chain(oUser, 'broadcastSettings', 'game', 'id') || '');
+			_sNameGame = String(chain(oUser, 'broadcastSettings', 'game', 'name') || '');
 			if (sCodeChannel !== _sCodeChannel && IsNonEmptyString(sCodeChannel)) {
 				m_Log.Warn(`[Twitch] Новый код канала ${sCodeChannel}`);
 				location.replace(`?channel=${encodeURIComponent(sCodeChannel)}${g_sSplitPane ? `&split=${g_sSplitPane}` : ''}`);
@@ -6090,6 +6097,30 @@ const m_Twitch = (() => {
 			_nTimerWatchingInView = 0;
 		}
 	}
+	function logDropSession() {
+		// Diagnostics: what Twitch thinks the current drop session is.
+		sendRequestGql(null, `query($channelID: ID!) {
+				currentUser {
+					dropCurrentSession(channelID: $channelID) {
+						channel {
+							login
+						}
+						game {
+							displayName
+						}
+						currentMinutesWatched
+						requiredMinutesWatched
+						dropID
+					}
+				}
+			}`, {
+			channelID: _sIdChannel
+		}, true, false, false, 'drops session').then(oResult => {
+			console.log('[Alt Player] drops: current session', JSON.stringify(chain(oResult.data, 'currentUser', 'dropCurrentSession')), oResult.errors ? JSON.stringify(oResult.errors) : '');
+		}, vReason => {
+			console.warn('[Alt Player] drops: current session query failed', vReason);
+		});
+	}
 	const sendDataWatchingInView = AddHandlerExceptions(() => {
 		Check(_sIdBroadcast && _sIdChannel && _playSessionId && _sIdViewer);
 		sendRequestGql(null, `mutation($input: SendSpadeEventsInput!) {
@@ -6102,20 +6133,31 @@ const m_Twitch = (() => {
 				encoding: 'JSON',
 				data: JSON.stringify([ {
 					event: 'minute-watched',
-					properties: {
+					properties: Object.assign({
 						broadcast_id: _sIdBroadcast,
 						channel_id: _sIdChannel,
+						channel: _sCodeChannel,
+						hidden: document.hidden,
 						live: true,
+						location: 'channel',
+						logged_in: true,
+						muted: m_Settings.Get('bMute'),
 						player: 'site',
 						play_session_id: _playSessionId,
-						user_id: _sIdViewer
-					}
+						user_id: Number(_sIdViewer) || _sIdViewer
+					}, _sIdGame ? {
+						game: _sNameGame,
+						game_id: _sIdGame
+					} : {})
 				} ])
 			}
 		}, false, false, true, 'слежение за просмотром', INTERVAL_WATCHING_IN_VIEW / 2).then(oResult => {
-			if (chain(oResult.data, 'sendSpadeEvents', 'statusCode') !== 204) {
+			const nStatus = chain(oResult.data, 'sendSpadeEvents', 'statusCode');
+			console.log(`[Alt Player] drops: minute-watched sent, status ${nStatus}`, oResult.errors || '');
+			if (nStatus !== 204) {
 				throw 'Сервер вернул неизвестный код';
 			}
+			logDropSession();
 		}).catch(vReason => {
 			if (typeof vReason == 'string') {
 				m_Log.Warn(`[Twitch] Не удалось отправить данные слежения за просмотром. ${vReason}`);
