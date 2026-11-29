@@ -1,9 +1,19 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #split{display:flex;height:100%}
-.pane{flex:1 1 0;min-width:0;height:100%;border:0;outline:2px solid transparent;outline-offset:-2px;transition:outline-color .2s}
+.pane{flex:1 1 0;min-width:0;min-height:0;border:0;outline:2px solid transparent;outline-offset:-2px;transition:outline-color .2s}
 .pane+.pane{border-left:1px solid #222}
+.stacked .pane+.pane{border-left:0;border-top:1px solid #222}
 .pane.chat-owner{outline-color:rgba(145,71,255,.7)}
-#chat-column{flex:none;width:340px;height:100%;border-left:1px solid #222;background:#18181b}
-#chat{width:100%;height:100%;border:0}
-body.chat-hidden #chat-column{display:none}
+#panes{flex:1;min-width:0;display:flex}
+.stacked #panes{flex-direction:column}
+#chat-column{flex:none;width:340px;height:100%;border-left:1px solid #222;background:#18181b;display:flex;flex-direction:column}
+#chat{width:100%;flex:1;min-height:0;border:0}
+#toolbar{flex:none;display:flex;gap:4px;padding:4px;border-bottom:1px solid #222}
+#toolbar button{flex:1;padding:3px 6px;border:0;border-radius:3px;font:12px Arial,Helvetica,sans-serif;color:#bbb;background:#26262c;cursor:pointer}
+#toolbar button:hover{color:#fff;background:#34343c}
+#toolbar button.active{color:#fff;background:rgba(145,71,255,.55)}
+body.chat-hidden #chat{display:none}
+body.chat-hidden #chat-column{width:auto}
+body.chat-hidden #toolbar{flex-direction:column;border-bottom:0}
 body.chat-hidden .pane.chat-owner{outline-color:transparent}
+body.chat-hidden #toolbar .label{display:none}

@@ -64,6 +64,24 @@
 		}
 	});
 
+	const LAYOUT_KEY = 'tw5-split-layout';
+	function applyLayout(layout) {
+		const stacked = layout === 'stacked';
+		document.body.classList.toggle('stacked', stacked);
+		document.getElementById('layout-side').classList.toggle('active', !stacked);
+		document.getElementById('layout-stacked').classList.toggle('active', stacked);
+		try {
+			localStorage.setItem(LAYOUT_KEY, stacked ? 'stacked' : 'side');
+		} catch (_) {}
+	}
+	let savedLayout = 'side';
+	try {
+		savedLayout = localStorage.getItem(LAYOUT_KEY) || 'side';
+	} catch (_) {}
+	applyLayout(params.get('layout') || savedLayout);
+	document.getElementById('layout-side').addEventListener('click', () => applyLayout('side'));
+	document.getElementById('layout-stacked').addEventListener('click', () => applyLayout('stacked'));
+
 	const left = cleanChannel(params.get('left'));
 	const right = cleanChannel(params.get('right'));
 	if (!left || !right) {
