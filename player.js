@@ -4218,7 +4218,12 @@ const m_Player = (() => {
 			_oMediaElement.addEventListener(sEvent, WatchInEventsMediaElement);
 		}
 		Check(_oMediaElement.paused);
-		_oMediaElement.play();
+		// Autoplay probe: play() is cancelled right below by pause()/new src, which rejects its promise
+		// with AbortError. That's expected, so don't let it show up as an uncaught error.
+		const oPlayProbe = _oMediaElement.play();
+		if (oPlayProbe) {
+			oPlayProbe.catch(() => {});
+		}
 		if (!_oMediaElement.paused) {
 			_oMediaElement.pause();
 			connectMediaSourceToMediaElement();
