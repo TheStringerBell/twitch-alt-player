@@ -485,21 +485,27 @@ function changeBehaviorChat() {
 	}, true);
 }
 
-// BetterTTV emotes in the chat panel (setting bBttvEmotes, off by default).
+// BetterTTV and 7TV emotes in the chat panel (setting bBttvEmotes, off by default).
 // The emote list comes from background.js, which caches it; images are cached by the browser.
-function enableBttvEmotes(sLogin) {
+function enableThirdPartyEmotes(sLogin) {
 	const SELECTOR_TEXT = 'span.text-fragment, [data-a-target="chat-message-text"]';
 	let mapEmotes = null;
 	let oObserver = null;
 	let bWanted = false;
-	function createEmote(sCode, sId) {
-		const sBase = `https://cdn.betterttv.net/emote/${sId}/`;
+	function createEmote(sCode, [sProvider, sId]) {
 		const elImg = document.createElement('img');
 		elImg.className = 'tw5-bttv-emote';
 		elImg.alt = sCode;
-		elImg.title = sCode;
-		elImg.src = sBase + '1x.webp';
-		elImg.srcset = `${sBase}2x.webp 2x, ${sBase}3x.webp 4x`;
+		elImg.title = sProvider === '7' ? `${sCode} (7TV)` : `${sCode} (BTTV)`;
+		if (sProvider === '7') {
+			const sBase = `https://cdn.7tv.app/emote/${sId}/`;
+			elImg.src = sBase + '1x.webp';
+			elImg.srcset = `${sBase}2x.webp 2x, ${sBase}4x.webp 4x`;
+		} else {
+			const sBase = `https://cdn.betterttv.net/emote/${sId}/`;
+			elImg.src = sBase + '1x.webp';
+			elImg.srcset = `${sBase}2x.webp 2x, ${sBase}3x.webp 4x`;
+		}
 		elImg.decoding = 'async';
 		return elImg;
 	}
@@ -575,13 +581,13 @@ function enableBttvEmotes(sLogin) {
 			return;
 		}
 		chrome.runtime.sendMessage({
-			sRequest: 'BttvEmotes',
+			sRequest: 'ChatEmotes',
 			sLogin
 		}, oReply => {
 			if (chrome.runtime.lastError || !oReply || !Array.isArray(oReply.aEmotes)) {
 				return;
 			}
-			mapEmotes = new Map(oReply.aEmotes);
+			mapEmotes = new Map(oReply.aEmotes.filter(a => Array.isArray(a) && a.length === 3).map(([sCode, sProvider, sId]) => [ sCode, [ sProvider, sId ] ]));
 			start();
 		});
 	}
@@ -616,7 +622,7 @@ AddHandlerExceptions(() => {
 			changeBehaviorChat();
 			const sLogin = parseUrl(location).sCodeChannel.toLowerCase();
 			if (/^[a-z0-9_]{1,25}$/.test(sLogin)) {
-				enableBttvEmotes(sLogin);
+				enableThirdPartyEmotes(sLogin);
 			}
 		}
 		return;

@@ -1459,10 +1459,10 @@
 	},
 	"F0746":
 	{
-		"message": "BetterTTV emotes"
+		"message": "BetterTTV / 7TV emotes"
 	},
 	"A0747":
 	{
-		"message": "Show BetterTTV emotes (global and the channel's) in the chat. The emote lists are downloaded from betterttv.net and kept for a few hours, the images are cached by the browser. BetterTTV learns which channels you open the chat of."
+		"message": "Show BetterTTV and 7TV emotes (global and the channel's) in the chat. The emote lists are downloaded from betterttv.net and 7tv.io and kept for a few hours, the images are cached by the browser. BetterTTV and 7TV learn which channels you open the chat of."
 	}
 }

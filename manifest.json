@@ -16,7 +16,7 @@
   },
   "name": "Alt Player for Twitch",
   "short_name": "Alt Player",
-  "version": "2026.12.5.0",
+  "version": "2026.12.5.1",
   "description": "__MSG_M0001__",
   "icons": {
     "128": "manifest.svg"
@@ -36,7 +36,8 @@
     "*://*.live-video.net/*",
     "*://*.akamaized.net/*",
     "*://*.cloudfront.net/*",
-    "https://api.betterttv.net/*"
+    "https://api.betterttv.net/*",
+    "https://7tv.io/*"
   ],
   "web_accessible_resources": [
     "content.css"
