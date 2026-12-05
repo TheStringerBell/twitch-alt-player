@@ -492,6 +492,7 @@ const m_Settings = (() => {
 		nHeightPanelChat: Setting.CreateRange(250, 100, MAX_VALUE_SETTINGS),
 		bFullFeaturedChat: Setting.Create(true),
 		bDimChat: Setting.Create(false),
+		bBttvEmotes: Setting.Create(false),
 		nSizeInterface: Setting.CreateRange(isMobileDevice() ? 115 : 100, 50, 200),
 		nIntervalAutoHide: Setting.CreateRange(4, .5, 60),
 		bAnimationInterface: Setting.Create(!isMobileDevice()),

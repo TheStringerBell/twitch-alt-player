@@ -485,6 +485,119 @@ function changeBehaviorChat() {
 	}, true);
 }
 
+// BetterTTV emotes in the chat panel (setting bBttvEmotes, off by default).
+// The emote list comes from background.js, which caches it; images are cached by the browser.
+function enableBttvEmotes(sLogin) {
+	const SELECTOR_TEXT = 'span.text-fragment, [data-a-target="chat-message-text"]';
+	let mapEmotes = null;
+	let oObserver = null;
+	let bWanted = false;
+	function createEmote(sCode, sId) {
+		const sBase = `https://cdn.betterttv.net/emote/${sId}/`;
+		const elImg = document.createElement('img');
+		elImg.className = 'tw5-bttv-emote';
+		elImg.alt = sCode;
+		elImg.title = sCode;
+		elImg.src = sBase + '1x.webp';
+		elImg.srcset = `${sBase}2x.webp 2x, ${sBase}3x.webp 4x`;
+		elImg.decoding = 'async';
+		return elImg;
+	}
+	function processText(elText) {
+		if (elText.dataset.tw5Bttv) {
+			return;
+		}
+		elText.dataset.tw5Bttv = '1';
+		const aTextNodes = [];
+		const oWalker = document.createTreeWalker(elText, NodeFilter.SHOW_TEXT);
+		while (oWalker.nextNode()) {
+			aTextNodes.push(oWalker.currentNode);
+		}
+		for (const oNode of aTextNodes) {
+			const asParts = oNode.data.split(/(\s+)/);
+			if (!asParts.some(sPart => mapEmotes.has(sPart))) {
+				continue;
+			}
+			const elFragment = document.createDocumentFragment();
+			for (const sPart of asParts) {
+				if (mapEmotes.has(sPart)) {
+					elFragment.appendChild(createEmote(sPart, mapEmotes.get(sPart)));
+				} else if (sPart) {
+					elFragment.appendChild(document.createTextNode(sPart));
+				}
+			}
+			oNode.replaceWith(elFragment);
+		}
+	}
+	function processTree(elRoot) {
+		if (elRoot.matches && elRoot.matches(SELECTOR_TEXT)) {
+			processText(elRoot);
+		}
+		if (elRoot.querySelectorAll) {
+			for (const elText of elRoot.querySelectorAll(SELECTOR_TEXT)) {
+				processText(elText);
+			}
+		}
+	}
+	function start() {
+		if (!bWanted || !mapEmotes || !mapEmotes.size || oObserver || !document.documentElement) {
+			return;
+		}
+		oObserver = new MutationObserver(aoRecords => {
+			for (const oRecord of aoRecords) {
+				for (const oNode of oRecord.addedNodes) {
+					if (oNode.nodeType === Node.ELEMENT_NODE) {
+						processTree(oNode);
+					}
+				}
+			}
+		});
+		oObserver.observe(document.documentElement, {
+			childList: true,
+			subtree: true
+		});
+		processTree(document.documentElement);
+	}
+	function stop() {
+		if (oObserver) {
+			oObserver.disconnect();
+			oObserver = null;
+		}
+	}
+	function setWanted(bValue) {
+		bWanted = bValue === true;
+		if (!bWanted) {
+			stop();
+			return;
+		}
+		if (mapEmotes) {
+			start();
+			return;
+		}
+		chrome.runtime.sendMessage({
+			sRequest: 'BttvEmotes',
+			sLogin
+		}, oReply => {
+			if (chrome.runtime.lastError || !oReply || !Array.isArray(oReply.aEmotes)) {
+				return;
+			}
+			mapEmotes = new Map(oReply.aEmotes);
+			start();
+		});
+	}
+	chrome.storage.local.get('bBttvEmotes', oItems => {
+		if (!chrome.runtime.lastError) {
+			setWanted(oItems.bBttvEmotes);
+		}
+	});
+	// The setting can be switched while the chat is open.
+	chrome.storage.onChanged.addListener((oChanges, sArea) => {
+		if (sArea === 'local' && oChanges.bBttvEmotes) {
+			setWanted(oChanges.bBttvEmotes.newValue);
+		}
+	});
+}
+
 function removeTailsOldVersion() {
 	const selRemove = document.getElementsByClassName('tw5-js-remove');
 	while (selRemove.length !== 0) {
@@ -501,6 +614,10 @@ AddHandlerExceptions(() => {
 		if (window.top !== window) {
 			changeStyleChat();
 			changeBehaviorChat();
+			const sLogin = parseUrl(location).sCodeChannel.toLowerCase();
+			if (/^[a-z0-9_]{1,25}$/.test(sLogin)) {
+				enableBttvEmotes(sLogin);
+			}
 		}
 		return;
 	}

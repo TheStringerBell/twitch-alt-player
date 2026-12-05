@@ -23,6 +23,8 @@ It is not affiliated with or endorsed by the original author or by Twitch.
   with one shared chat column that follows whichever stream's chat button you press. Open it with
   the split button next to a channel in the followed popup.
 - Twitch Drops progress works (the watch-time event now carries the fields Twitch expects).
+- Optional BetterTTV emotes in the chat (Settings → Chat, off by default). Emote lists are cached
+  for hours (global 24 h, channel 6 h), images are cached by the browser.
 
 **Privacy and security**
 - No requests or links to the original author's servers (no update check, no crash reports,
@@ -38,10 +40,12 @@ It is not affiliated with or endorsed by the original author or by Twitch.
 
 ## What is sent to Twitch
 
-The extension talks only to Twitch and its video servers, using your Twitch login cookie:
+Unless you turn on BetterTTV emotes, the extension talks only to Twitch and its video servers, using your Twitch login cookie:
 the usual stream requests, a "minute-watched" event once a minute (needed for channel points,
 watch streaks and Drops) and ad-impression events for ad breaks it hides.
 `autoclaim.js` clicks the channel points bonus chest on twitch.tv pages.
+With BetterTTV emotes on, it also fetches emote lists from `api.betterttv.net` (global, and the channel
+whose chat you open) and emote images from `cdn.betterttv.net`, so BetterTTV sees your IP and those channels.
 
 ## Build
 

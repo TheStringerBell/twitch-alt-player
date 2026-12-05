@@ -2492,6 +2492,10 @@ const m_Control = (() => {
 			ApplyAnimationInterface();
 			break;
 
+		  case 'bttvemotes':
+			m_Settings.Change('bBttvEmotes', elClick.checked);
+			break;
+
 		  case 'scaleimage':
 			m_Settings.Change('bScaleImage', elClick.checked);
 			ApplyScalingImage();
@@ -2809,6 +2813,7 @@ const m_Control = (() => {
 		document.querySelector(`input[name="stateclosedchat"][value="${m_Settings.Get('nStateClosedChat')}"]`).checked = true;
 		NodeById('urlchat').selectedIndex = m_Settings.Get('bFullFeaturedChat') ? 0 : m_Settings.Get('bDimChat') ? 2 : 1;
 		NodeById('scaleimage').checked = m_Settings.Get('bScaleImage');
+		NodeById('bttvemotes').checked = m_Settings.Get('bBttvEmotes');
 		NodeById('animationinterface').checked = m_Settings.Get('bAnimationInterface');
 		NodeById('changevolumewheel').value = m_Settings.Get('bChangeVolumeWheel') ? m_Settings.Get('nStepChangeVolumeWheel') : '';
 		const bAutoPlacement = m_Settings.Get('bAutoPlacementChat');
