@@ -3194,9 +3194,10 @@ const m_Control = (() => {
 		if (oMetadata.sTitleGame !== void 0) {
 			const node = NodeById('categorybroadcast');
 			if (oMetadata.sTitleGame) {
-				// Fork: plain selectable text (not a link), so it can be selected and searched via the context menu.
+				// Fork: always a real link, so right-click offers the browser's "Search for '<game>'" on its text.
 				node.textContent = oMetadata.sTitleGame;
-				node.title = node.previousElementSibling.title = oMetadata.sTitleGame;
+				node.title = node.previousElementSibling.title = oMetadata.sTitleGame + Text('J0102');
+				node.href = oMetadata.sUrlGame || `https://www.twitch.tv/search?term=${encodeURIComponent(oMetadata.sTitleGame)}`;
 				ShowElement(node, true);
 				ShowElement(node.previousElementSibling, true);
 			} else {
