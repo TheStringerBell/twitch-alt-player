@@ -29,6 +29,8 @@
     "webRequest",
     "webRequestBlocking",
     "clipboardWrite",
+    "menus",
+    "search",
     "*://*.twitch.tv/*",
     "*://*.twitchcdn.net/*",
     "*://*.ttvnw.net/*",

@@ -1645,6 +1645,91 @@ const m_Menu = (() => {
 	};
 })();
 
+const m_LinkMenu = (() => {
+	// Fork: Firefox builds its video context menu (no link items, no "Search for") for links that sit
+	// above the video, e.g. the channel title and the game in the top panel. So we show our own items.
+	const IDS = [ 'tw5-link-search', 'tw5-link-open', 'tw5-link-copy' ];
+	let _oLast = null;
+	let _oShown = null;
+	function escapeTitle(sText) {
+		return sText.replace(/&/g, '&&');
+	}
+	function setVisible(bVisible) {
+		return Promise.all(IDS.map(sId => browser.menus.update(sId, {
+			visible: bVisible
+		})));
+	}
+	document.addEventListener('contextmenu', oEvent => {
+		const elLink = oEvent.target.closest && oEvent.target.closest('.panel a[href]');
+		const sText = elLink ? elLink.textContent.trim() : '';
+		_oLast = sText ? {
+			sText,
+			sUrl: elLink.href,
+			nTime: performance.now()
+		} : null;
+	}, true);
+	browser.menus.onShown.addListener(AddHandlerExceptions(() => {
+		// Every open player page gets this event; only the one that saw the right-click reacts.
+		if (!_oLast || performance.now() - _oLast.nTime > 2e3) {
+			_oShown = null;
+			return;
+		}
+		_oShown = _oLast;
+		_oLast = null;
+		const sShort = _oShown.sText.length > 40 ? _oShown.sText.slice(0, 39) + '…' : _oShown.sText;
+		Promise.all([
+			browser.menus.update('tw5-link-search', {
+				visible: true,
+				title: escapeTitle(`${Text('F0748')} “${sShort}”`)
+			}),
+			browser.menus.update('tw5-link-open', {
+				visible: true,
+				title: Text('F0749')
+			}),
+			browser.menus.update('tw5-link-copy', {
+				visible: true,
+				title: escapeTitle(`${Text('F0750')} “${sShort}”`)
+			})
+		]).then(() => browser.menus.refresh()).catch(() => {});
+	}));
+	browser.menus.onHidden.addListener(AddHandlerExceptions(() => {
+		if (_oShown) {
+			setVisible(false).catch(() => {});
+		}
+	}));
+	browser.menus.onClicked.addListener(AddHandlerExceptions(oInfo => {
+		if (!_oShown || !IDS.includes(oInfo.menuItemId)) {
+			return;
+		}
+		const {sText, sUrl} = _oShown;
+		switch (oInfo.menuItemId) {
+		  case 'tw5-link-search':
+			// Open the tab first and search in it, so the player tab is never navigated away.
+			browser.tabs.create({
+				active: true,
+				openerTabId: Number.isNaN(getCurrentTab.nIdTab) ? void 0 : getCurrentTab.nIdTab
+			}).then(oTab => browser.search.search({
+				query: sText,
+				tabId: oTab.id
+			})).catch(vReason => m_Log.Warn(`[LinkMenu] Search failed: ${vReason}`));
+			break;
+
+		  case 'tw5-link-open':
+			browser.tabs.create({
+				url: sUrl,
+				active: false,
+				openerTabId: Number.isNaN(getCurrentTab.nIdTab) ? void 0 : getCurrentTab.nIdTab
+			}).catch(vReason => m_Log.Warn(`[LinkMenu] Opening the link failed: ${vReason}`));
+			break;
+
+		  case 'tw5-link-copy':
+			navigator.clipboard.writeText(sText).catch(vReason => m_Log.Warn(`[LinkMenu] Copying failed: ${vReason}`));
+			break;
+		}
+	}));
+	return {};
+})();
+
 const m_FullscreenMode = (() => {
 	let _sRequestFullscreen = 'requestFullscreen';
 	let _sExitFullscreen = 'exitFullscreen';

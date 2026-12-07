@@ -214,3 +214,18 @@ chrome.runtime.onMessage.addListener((oMessage, oSender, fnReply) => {
 		return true;
 	}
 });
+
+// Fork: own right-click items for links in the player's panels. Firefox shows its video context menu
+// (Take Snapshot...) for anything above a <video>, without the usual link items like "Search for".
+// The player page decides when to show these items and handles the clicks (see m_LinkMenu).
+browser.menus.removeAll().then(() => {
+	for (const id of [ 'tw5-link-search', 'tw5-link-open', 'tw5-link-copy' ]) {
+		browser.menus.create({
+			id,
+			title: id,
+			contexts: [ 'all' ],
+			documentUrlPatterns: [ chrome.runtime.getURL('player.html') + '*' ],
+			visible: false
+		});
+	}
+});

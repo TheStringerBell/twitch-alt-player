@@ -1464,5 +1464,17 @@
 	"A0747":
 	{
 		"message": "Show BetterTTV and 7TV emotes (global and the channel's) in the chat. The emote lists are downloaded from betterttv.net and 7tv.io and kept for a few hours, the images are cached by the browser. BetterTTV and 7TV learn which channels you open the chat of."
+	},
+	"F0748":
+	{
+		"message": "Search for"
+	},
+	"F0749":
+	{
+		"message": "Open link in new tab"
+	},
+	"F0750":
+	{
+		"message": "Copy"
 	}
 }
