@@ -1906,7 +1906,12 @@ const m_AutoHide = (() => {
 	const handleTimer = AddHandlerExceptions(() => {
 		Check(_nTimer !== 0);
 		const nHideVia = _nHideAfter - performance.now();
-		if (nHideVia > 50) {
+		if (document.querySelector('.panel:hover')) {
+			// Fork: keep the panels while the pointer rests on them, otherwise they become click-through
+			// and e.g. a right-click on the category link lands on the video instead of the link.
+			_nTimer = setTimeout(handleTimer, 500);
+			_nHideAfter = 0;
+		} else if (nHideVia > 50) {
 			_nTimer = setTimeout(handleTimer, nHideVia);
 			_nHideAfter = 0;
 		} else {
@@ -1945,6 +1950,7 @@ const m_AutoHide = (() => {
 	function Start() {
 		interceptMovePointer();
 		_elAutoHide.addEventListener('click', handleClick);
+		_elAutoHide.addEventListener('contextmenu', handleClick);
 		_elAutoHide.addEventListener('mouseleave', handleLeavePointer);
 		NodeById('speed').addEventListener('pointerdown', handleChoiceSpeed);
 	}
