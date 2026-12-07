@@ -3194,13 +3194,9 @@ const m_Control = (() => {
 		if (oMetadata.sTitleGame !== void 0) {
 			const node = NodeById('categorybroadcast');
 			if (oMetadata.sTitleGame) {
+				// Fork: plain selectable text (not a link), so it can be selected and searched via the context menu.
 				node.textContent = oMetadata.sTitleGame;
-				node.title = node.previousElementSibling.title = oMetadata.sTitleGame + Text('J0102');
-				if (oMetadata.sUrlGame) {
-					node.href = oMetadata.sUrlGame;
-				} else {
-					node.removeAttribute('href');
-				}
+				node.title = node.previousElementSibling.title = oMetadata.sTitleGame;
 				ShowElement(node, true);
 				ShowElement(node.previousElementSibling, true);
 			} else {
