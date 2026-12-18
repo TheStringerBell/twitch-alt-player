@@ -122,8 +122,25 @@ function ResolveRelativeUrl(sRelativeUrl, sAbsoluteBaseUrl) {
 	return new URL(sRelativeUrl, sAbsoluteBaseUrl).href;
 }
 
+let g_sHeaderDocument = document.title;
+
+let g_bBroadcastEndedTab = false;
+
 function ChangeHeaderDocument(sHeader) {
-	document.title = sHeader;
+	g_sHeaderDocument = sHeader;
+	document.title = g_bBroadcastEndedTab ? `\u26D4 ENDED \u00B7 ${sHeader}` : sHeader;
+}
+
+function MarkTabBroadcastEnded(bEnded) {
+	if (g_bBroadcastEndedTab === bEnded) {
+		return;
+	}
+	g_bBroadcastEndedTab = bEnded;
+	ChangeHeaderDocument(g_sHeaderDocument);
+	const elIcon = document.querySelector('link[rel=icon]');
+	if (elIcon) {
+		elIcon.href = bEnded ? 'ended.svg' : 'manifest.svg';
+	}
 }
 
 function checkPermissionsExtension() {
@@ -3110,6 +3127,7 @@ const m_Control = (() => {
 		document.body.setAttribute('data-stateval', nNewState);
 		ChangeButton('togglebroadcast', nNewState === STATE_STOPPED || nNewState === STATE_REPLAY);
 		m_Event.PostEvent('control-changedstate', nNewState);
+		MarkTabBroadcastEnded(nNewState === STATE_FINISHING_BROADCAST);
 		switch (nNewState) {
 		  case STATE_START:
 			ShowMetadataBroadcast({
